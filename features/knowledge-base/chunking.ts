@@ -10,7 +10,6 @@ export const CHUNK_OVERLAP_CHARS = 100;
 export function normalizeDocument(raw: string): string {
   return raw
     .replace(/\r\n?/g, "\n")
-    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
     .replace(/<\/?[a-z][^>]*>/gi, "") // strip HTML tags
     .replace(/[ \t]+\n/g, "\n")

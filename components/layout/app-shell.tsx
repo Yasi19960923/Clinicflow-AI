@@ -32,6 +32,19 @@ const ICONS = {
   calendar: CalendarDays, services: Stethoscope, knowledgeBase: BookOpen, aiAgent: Bot, automations: Workflow, analytics: ChartColumn, settings: Settings, demo: FlaskConical,
 } as const;
 
+function subscribeSidebar(cb: () => void) {
+  window.addEventListener("cf-sidebar", cb);
+  window.addEventListener("storage", cb);
+  return () => { window.removeEventListener("cf-sidebar", cb); window.removeEventListener("storage", cb); };
+}
+function readSidebar() {
+  try {
+    return localStorage.getItem("cf_sidebar") === "collapsed";
+  } catch {
+    return false;
+  }
+}
+
 type Notification = { id: string; title: string; body: string; category: string; link_path: string | null; created_at: string; read: boolean };
 
 function NavList({ nav, collapsed, onNavigate }: { nav: NavItem[]; collapsed: boolean; onNavigate?: () => void }) {
@@ -65,18 +78,13 @@ function NavList({ nav, collapsed, onNavigate }: { nav: NavItem[]; collapsed: bo
 export function AppShell({ nav, user, org, orgs, unreadNotifications, locale, children }: ShellProps) {
   const t = useTranslations();
   const router = useRouter();
-  const [collapsed, setCollapsed] = React.useState(false);
+  const collapsed = React.useSyncExternalStore(subscribeSidebar, readSidebar, () => false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [cmdOpen, setCmdOpen] = React.useState(false);
   const [notifications, setNotifications] = React.useState<Notification[] | null>(null);
   const [unread, setUnread] = React.useState(unreadNotifications);
 
   React.useEffect(() => {
-    try {
-      setCollapsed(localStorage.getItem("cf_sidebar") === "collapsed");
-    } catch {
-      /* storage unavailable */
-    }
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -101,14 +109,12 @@ export function AppShell({ nav, user, org, orgs, unreadNotifications, locale, ch
   }, []);
 
   const toggleCollapsed = () => {
-    setCollapsed((c) => {
-      try {
-        localStorage.setItem("cf_sidebar", c ? "expanded" : "collapsed");
-      } catch {
-        /* ignore */
-      }
-      return !c;
-    });
+    try {
+      localStorage.setItem("cf_sidebar", collapsed ? "expanded" : "collapsed");
+    } catch {
+      /* storage unavailable: preference not persisted */
+    }
+    window.dispatchEvent(new Event("cf-sidebar"));
   };
 
   const setPref = async (body: Record<string, string>) => {

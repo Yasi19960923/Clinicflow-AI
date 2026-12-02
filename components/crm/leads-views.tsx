@@ -51,7 +51,12 @@ export function KanbanBoard({ leads, canWrite }: { leads: LeadCard[]; canWrite: 
   const router = useRouter();
   const [items, setItems] = React.useState(leads);
   const [dragId, setDragId] = React.useState<string | null>(null);
-  React.useEffect(() => setItems(leads), [leads]);
+  const [prevLeads, setPrevLeads] = React.useState(leads);
+  if (prevLeads !== leads) {
+    // Sync with fresh server data (render-phase update pattern; no effect needed).
+    setPrevLeads(leads);
+    setItems(leads);
+  }
 
   const move = async (id: string, stage: string) => {
     const lead = items.find((l) => l.id === id);

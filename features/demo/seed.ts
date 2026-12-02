@@ -296,7 +296,7 @@ export async function seedOrganization(tx: Tx, opts: SeedOptions): Promise<{ org
     const svcSlug = prov.services[i % prov.services.length]!;
     const svc = services.find((s) => s.slug === svcSlug)!;
     const key = `${prov.id}|${dayOffset}`;
-    const startMin = nextFree.get(key) ?? 14 * 60 + 30; // 14:30 local — inside every weekday's hours
+    const startMin = nextFree.get(key) ?? rng.pick([14 * 60 + 30, 15 * 60, 16 * 60, 17 * 60]); // inside every weekday's hours (Fri opens 14:00, Sun closes 18:00)
     nextFree.set(key, startMin + svc.duration + svc.buffer + 15);
     const startsAt = dubaiTime(now, dayOffset, Math.floor(startMin / 60), startMin % 60);
     const endsAt = new Date(startsAt.getTime() + svc.duration * 60_000);
