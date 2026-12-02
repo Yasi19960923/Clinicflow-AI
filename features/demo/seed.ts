@@ -256,7 +256,7 @@ export async function seedOrganization(tx: Tx, opts: SeedOptions): Promise<{ org
     fired.forEach((rule, k) => {
       const pts = ({ APPOINTMENT_REQUEST: 30, CONSULTATION_INTEREST: 20, CONTACT_INFO_PROVIDED: 15, SERVICE_INQUIRY: 10, FOLLOW_UP_RESPONSE: 10, REPEAT_ENGAGEMENT: 10, CONTACT_PREFERENCE_CONFIRMED: 5 } as const)[rule];
       running = Math.min(100, running + pts);
-      scoreEvents.push({ organization_id: orgId, lead_id: id, rule_key: rule, points: pts, reason: rule.replaceAll("_", " ").toLowerCase(), score_after: running, created_at: new Date(created.getTime() + k * HOUR) });
+      scoreEvents.push({ organization_id: orgId, lead_id: id, rule_key: rule, points: pts, reason: rule.replaceAll("_", " ").toLowerCase(), score_after: running, created_at: new Date(Math.min(now.getTime(), created.getTime() + k * HOUR)) });
     });
     const lastInteraction = new Date(Math.min(now.getTime(), created.getTime() + rng.int(1, 72) * HOUR));
     const nextFollowUp = ["NEW", "CONTACTED", "QUALIFIED"].includes(stage) ? new Date(now.getTime() + rng.int(-24, 96) * HOUR) : null;
@@ -271,7 +271,7 @@ export async function seedOrganization(tx: Tx, opts: SeedOptions): Promise<{ org
       created_at: created, updated_at: lastInteraction,
     });
     const path = stage === "LOST" ? ["NEW", "CONTACTED", "LOST"] : stageOrder.slice(0, stageIdx + 1);
-    path.forEach((s, k) => stageHistory.push({ organization_id: orgId, lead_id: id, from_stage: k === 0 ? null : path[k - 1], to_stage: s, changed_by: k === 0 ? null : rng.pick(agentPool), change_source: k === 0 ? "SYSTEM" : rng.pick(["USER", "AI", "AUTOMATION"]), created_at: new Date(created.getTime() + k * 6 * HOUR) }));
+    path.forEach((s, k) => stageHistory.push({ organization_id: orgId, lead_id: id, from_stage: k === 0 ? null : path[k - 1], to_stage: s, changed_by: k === 0 ? null : rng.pick(agentPool), change_source: k === 0 ? "SYSTEM" : rng.pick(["USER", "AI", "AUTOMATION"]), created_at: new Date(Math.min(now.getTime() - (path.length - k) * 60_000, created.getTime() + k * 6 * HOUR)) }));
     if (rng.chance(0.3)) leadTags.push({ organization_id: orgId, lead_id: id, tag_id: rng.pick(tagIds) });
     if (rng.chance(0.25)) noteRows.push({ organization_id: orgId, lead_id: id, author_id: rng.pick(agentPool), body: rng.pick(["Prefers evening appointments.", "Asked about parking at Jumeirah.", "Requested a call back after 5pm.", "Interested in a package — reception to confirm pricing.", "Prefers Arabic-speaking staff."]), created_at: new Date(created.getTime() + 2 * HOUR) });
   }
