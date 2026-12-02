@@ -3,7 +3,7 @@
  * Start the app first (pnpm build && pnpm start, or pnpm dev) with seeded data.
  *   APP_URL=http://localhost:3000 pnpm screenshots
  */
-import { chromium, devices } from "playwright";
+import { chromium, devices } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
 const base = process.env.APP_URL ?? "http://localhost:3000";

@@ -6,6 +6,12 @@
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
+| Inbox | AI playground | Website widget |
+|---|---|---|
+| ![Inbox](docs/screenshots/inbox.png) | ![AI playground](docs/screenshots/ai-agent-playground.png) | ![Widget](docs/screenshots/website-widget.png) |
+| **CRM pipeline** | **Calendar** | **Arabic (RTL)** |
+| ![Pipeline](docs/screenshots/crm-pipeline.png) | ![Calendar](docs/screenshots/calendar.png) | ![RTL](docs/screenshots/dashboard-arabic-rtl.png) |
+
 ## The problem
 Aesthetic, dermatology and dental clinics receive inquiries around the clock on WhatsApp, the website, Instagram and email. Reception teams answer the same administrative questions (prices, hours, locations) all day, follow-ups get missed, no-shows are handled manually, and conversations are scattered across apps — while clinical questions must still reach qualified humans quickly.
 
@@ -144,6 +150,8 @@ Synthetic data only; live messaging and real patient data are disabled by defaul
 - Realtime uses polling (4–30 s) locally; Supabase Realtime is prepared (publication) but not wired in the UI.
 - CSP allows `'unsafe-inline'` scripts (Next.js bootstrap); nonce-based CSP is on the roadmap.
 - The mock AI provider uses keyword intent detection; eval results do not represent live-model quality.
+- Arabic: navigation, auth, widget, AI replies, templates and knowledge are localized and layouts are RTL, but most dashboard page body strings are still English.
+- n8n: 12/12 workflows imported into n8n 2.49.9 and 11/11 trigger-based workflows executed against the app via the n8n CLI; the Docker Compose stack itself was not run here.
 - Full list: [`docs/final-audit.md`](docs/final-audit.md) and [`docs/production-readiness.md`](docs/production-readiness.md).
 
 ## Roadmap

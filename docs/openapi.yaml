@@ -1,0 +1,134 @@
+openapi: 3.1.0
+info:
+  title: ClinicFlow AI API
+  version: 0.2.0
+  description: Main endpoints of the ClinicFlow AI portfolio application. All tenant data is resolved from the authenticated session; clients never send organization IDs. Full route table in docs/api.md.
+servers:
+  - url: http://localhost:3000
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: cf_session }
+    widgetToken: { type: http, scheme: bearer }
+    cronSecret: { type: http, scheme: bearer }
+    hmac: { type: apiKey, in: header, name: x-clinicflow-signature, description: "sha256=HMAC_SHA256(secret, '<x-clinicflow-timestamp>.<raw body>'), ±5 min" }
+    metaSignature: { type: apiKey, in: header, name: X-Hub-Signature-256 }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          required: [code, message, correlationId]
+          properties: { code: { type: string }, message: { type: string }, details: {}, correlationId: { type: string, format: uuid } }
+    LeadCreate:
+      type: object
+      required: [fullName]
+      properties:
+        fullName: { type: string, maxLength: 120 }
+        phone: { type: [string, "null"] }
+        email: { type: [string, "null"], format: email }
+        preferredLanguage: { type: string, enum: [en, ar] }
+        source: { type: string, enum: [MANUAL, WHATSAPP, WEBSITE, INSTAGRAM, FACEBOOK, EMAIL, PHONE, WALK_IN, GOOGLE_ADS, META_ADS, REFERRAL] }
+        serviceId: { type: [string, "null"], format: uuid }
+        branchId: { type: [string, "null"], format: uuid }
+        assignedTo: { type: [string, "null"], format: uuid }
+        ignoreDuplicates: { type: boolean }
+    AppointmentCreate:
+      type: object
+      required: [contactId, serviceId, branchId, startsAt]
+      properties:
+        contactId: { type: string, format: uuid }
+        serviceId: { type: string, format: uuid }
+        branchId: { type: string, format: uuid }
+        providerId: { type: [string, "null"], format: uuid }
+        startsAt: { type: string, format: date-time }
+        status: { type: string, enum: [REQUESTED, CONFIRMED] }
+        idempotencyKey: { type: string }
+  responses:
+    Error: { description: Error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+paths:
+  /api/health:
+    get: { summary: Health check, responses: { "200": { description: OK }, "503": { description: Degraded } } }
+  /api/leads:
+    get:
+      summary: List leads
+      security: [{ session: [] }]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: stage, in: query, schema: { type: string } }
+        - { name: source, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 10, maximum: 200 } }
+      responses: { "200": { description: Paged leads }, "401": { $ref: "#/components/responses/Error" } }
+    post:
+      summary: Create lead (with duplicate detection)
+      security: [{ session: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/LeadCreate" } } } }
+      responses: { "201": { description: Created }, "409": { description: Possible duplicates require confirmation }, "422": { $ref: "#/components/responses/Error" } }
+  /api/appointments:
+    post:
+      summary: Book appointment (transactional, double-booking protected)
+      security: [{ session: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/AppointmentCreate" } } } }
+      responses: { "201": { description: Booked }, "409": { description: SLOT_UNAVAILABLE } }
+  /api/appointments/availability:
+    get:
+      summary: Available slots
+      security: [{ session: [] }]
+      parameters:
+        - { name: serviceId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: branchId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: date, in: query, schema: { type: string, format: date } }
+        - { name: days, in: query, schema: { type: integer, maximum: 14 } }
+      responses: { "200": { description: Slots } }
+  /api/appointments/{id}/reschedule:
+    post:
+      summary: Atomic reschedule (original preserved on conflict)
+      security: [{ session: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { content: { application/json: { schema: { type: object, required: [startsAt], properties: { startsAt: { type: string, format: date-time }, providerId: { type: string }, expectedVersion: { type: integer } } } } } }
+      responses: { "200": { description: Rescheduled }, "409": { description: Conflict / slot unavailable } }
+  /api/conversations/{id}/messages:
+    post:
+      summary: Human reply or internal note
+      security: [{ session: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { content: { application/json: { schema: { type: object, required: [kind], properties: { kind: { enum: [REPLY, NOTE] }, body: { type: string }, templateKey: { type: string } } } } } }
+      responses: { "201": { description: Sent }, "422": { description: POLICY_BLOCKED (window, consent) } }
+  /api/chat/session:
+    post:
+      summary: Create website widget session
+      requestBody: { content: { application/json: { schema: { type: object, required: [org], properties: { org: { type: string }, locale: { enum: [en, ar] } } } } } }
+      responses: { "201": { description: "Session token (Bearer for /api/chat/*)" } }
+  /api/chat/message:
+    post:
+      summary: Send website chat message
+      security: [{ widgetToken: [] }]
+      requestBody: { content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string, maxLength: 1000 } } } } } }
+      responses: { "200": { description: AI reply or human-owned notice } }
+  /api/webhooks/whatsapp:
+    get:
+      summary: Meta verification challenge
+      parameters:
+        - { name: hub.mode, in: query, schema: { type: string } }
+        - { name: hub.verify_token, in: query, schema: { type: string } }
+        - { name: hub.challenge, in: query, schema: { type: string } }
+      responses: { "200": { description: Challenge echoed }, "403": { description: Rejected } }
+    post:
+      summary: WhatsApp notifications
+      security: [{ metaSignature: [] }]
+      responses: { "200": { description: Accepted }, "401": { description: Invalid signature } }
+  /api/internal/scheduler:
+    post: { summary: Scheduler tick, security: [{ cronSecret: [] }], responses: { "200": { description: Worker summary } } }
+  /api/internal/jobs/claim:
+    post:
+      summary: Claim N8N-executor jobs with a lease
+      security: [{ hmac: [] }]
+      requestBody: { content: { application/json: { schema: { type: object, required: [workerId], properties: { workerId: { type: string }, limit: { type: integer }, jobTypes: { type: array, items: { type: string } } } } } } }
+      responses: { "200": { description: Claimed jobs } }
+  /api/internal/jobs/execute:
+    post:
+      summary: Execute a leased job with ClinicFlow handlers
+      security: [{ hmac: [] }]
+      requestBody: { content: { application/json: { schema: { type: object, required: [jobId, workerId], properties: { jobId: { type: string, format: uuid }, workerId: { type: string } } } } } }
+      responses: { "200": { description: Outcome }, "409": { description: Not leased to this worker } }
