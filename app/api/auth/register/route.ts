@@ -19,5 +19,6 @@ export const POST = publicHandler(async (req) => {
     return ok({ message: "Check your email to verify your account." });
   }
   await registerLocalUser(body.email, body.password, body.fullName);
-  return ok({ message: "If this email can be registered, a verification link has been sent." });
+  const dev = env().APP_MODE === "development";
+  return ok({ message: `If this email can be registered, a verification link has been sent.${dev ? " Local development: open /dev/mailbox to find it." : ""}` });
 });

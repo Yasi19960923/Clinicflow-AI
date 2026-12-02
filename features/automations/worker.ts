@@ -68,6 +68,7 @@ export async function runScheduler(opts: { orgId?: string; now?: Date } = {}): P
         ["follow_up_scan", "wf06_lead_follow_up", `follow_up_scan:${bucket15}`],
         ["failure_recovery_scan", "wf10_integration_failure_recovery", `failure_recovery_scan:${bucket10}`],
         ["daily_summary", "wf09_daily_operations_summary", `daily_summary:${day}`],
+        ["retention_purge", "system_retention", `retention_purge:${day}`],
       ] as const) {
         if (await enqueueJob(tx, { orgId: o.id, jobType, workflowKey: wf, payload: {}, dedupKey: key })) scheduled++;
       }

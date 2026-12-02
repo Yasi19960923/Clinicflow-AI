@@ -12,6 +12,7 @@ import type { Channel } from "@/features/conversations/policy";
 import { formatSlotLocal } from "@/features/appointments/availability";
 import { indexDocument } from "@/features/knowledge-base/indexing";
 import type { JobRow } from "@/features/automations/jobs";
+import { purgeExpiredData } from "@/features/privacy/retention";
 
 export class HandlerError extends Error {
   constructor(public readonly code: string, public readonly retryable: boolean, message?: string) {
@@ -285,6 +286,12 @@ const handlers: Record<string, Handler> = {
       on conflict do nothing`);
     steps.push({ step: "aggregate_metrics", status: "ok" }, { step: "notify_managers", status: "ok" });
     return { output: m ?? {} };
+  },
+
+  async retention_purge(job, steps) {
+    const r = await purgeExpiredData({ orgId: job.organization_id });
+    steps.push({ step: "apply_retention_policy", status: "ok", detail: `${r.webhookEvents} webhook events, ${r.aiInteractions} AI logs, ${r.messagesRedacted} messages redacted, ${r.auditLogs} audit entries` });
+    return { output: r };
   },
 
   async failure_recovery_scan(job, steps) {
