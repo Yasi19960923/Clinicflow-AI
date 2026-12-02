@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can, PERMISSIONS, ROLES, ROLE_DESCRIPTIONS } from "@/lib/permissions";
 import { PageHeader, formatDateTime, relativeTime } from "@/components/shared/page";
@@ -29,7 +29,7 @@ const INTEGRATION_DESC: Record<string, string> = {
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const sp = await searchParams;
-  const ctx = await requireAuth();
+  const ctx = await requirePage();
   const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : "organization";
   const data = await withUser(ctx.userId, async (tx) => {
     switch (tab) {

@@ -1,5 +1,5 @@
 import { BookOpen } from "lucide-react";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { PageHeader, StatusBadge, formatDateTime, EmptyState } from "@/components/shared/page";
@@ -11,7 +11,7 @@ export const metadata = { title: "Knowledge base" };
 
 export default async function KnowledgeBasePage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
   const sp = await searchParams;
-  const ctx = await requireAuth();
+  const ctx = await requirePage();
   const s = sp.q ? `%${sp.q.slice(0, 80).replace(/[%_\\]/g, "\\$&")}%` : null;
   const status = ["DRAFT", "IN_REVIEW", "PUBLISHED", "ARCHIVED"].includes(sp.status ?? "") ? sp.status! : null;
   const docs = await withUser(ctx.userId, (tx) => tx<Array<{ id: string; title: string; category: string; language: string; status: string; current_version: number; body: string; updated_at: Date; usage_count: number; index_status: string; chunks: number; versions: Array<{ version: number; status: string; created_at: string }> }>>`

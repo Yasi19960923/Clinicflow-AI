@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AlertTriangle, CalendarCheck, Clock, Headset, Inbox, ListTodo, Sparkles, Target, TrendingUp, Users } from "lucide-react";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { pct } from "@/lib/utils";
 import { getBreakdowns, getKpis, getSeries, rangeFromPreset } from "@/features/analytics/queries";
@@ -21,7 +21,7 @@ function duration(seconds: number | null) {
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const ctx = await requireAuth();
+  const ctx = await requirePage();
   const range = rangeFromPreset(sp.range, new Date(), { from: sp.from, to: sp.to });
   const filters = { from: range.from, to: range.to, branchId: sp.branch && /^[0-9a-f-]{36}$/.test(sp.branch) ? sp.branch : null, channel: sp.channel ?? null, category: sp.category ?? null };
   const data = await withUser(ctx.userId, async (tx) => {
@@ -52,6 +52,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="mx-auto max-w-7xl">
+      {sp.denied === "1" && <p role="alert" className="mb-4 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm text-warning">You don&apos;t have permission to open that page with your current role.</p>}
       <PageHeader title="Dashboard" description={`${ctx.org.organizationName} · ${formatDateTime(range.from, "en", { dateStyle: "medium" })} – ${formatDateTime(range.to, "en", { dateStyle: "medium" })} (Asia/Dubai)`} synthetic={data.synthetic} />
       <FilterBar branches={data.branches.map((b) => ({ value: b.id, label: b.name }))} />
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 import { withUser } from "@/lib/db";
 import { getSessionUser, ORG_COOKIE } from "@/lib/auth/session";
@@ -63,5 +64,17 @@ export async function requireAuth(permission?: Permission): Promise<OrgAuthConte
   if (!ctx) throw unauthenticated();
   if (!ctx.orgId || !ctx.org) throw new AppError("FORBIDDEN", "No active organization membership. Complete onboarding first.");
   if (permission && !can(ctx.role, permission)) throw forbidden();
+  return ctx as OrgAuthContext;
+}
+
+/**
+ * Page-level guard for Server Components: redirects instead of throwing
+ * (layouts and pages render in parallel, so the page must not throw on auth).
+ */
+export async function requirePage(permission?: Permission): Promise<OrgAuthContext> {
+  const ctx = await getAuthContext();
+  if (!ctx) redirect("/login");
+  if (!ctx.orgId || !ctx.org) redirect("/onboarding");
+  if (permission && !can(ctx.role, permission)) redirect("/dashboard?denied=1");
   return ctx as OrgAuthContext;
 }

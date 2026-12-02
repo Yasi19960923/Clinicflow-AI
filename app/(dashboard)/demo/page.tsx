@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { PageHeader } from "@/components/shared/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Simulator, ScenarioButton, ScenarioBadge } from "@/components/demo/demo-client";
@@ -14,7 +14,7 @@ const SCENARIOS = [
 ];
 
 export default async function DemoPage() {
-  await requireAuth();
+  await requirePage();
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader title="Demo center" description="Guided scenarios and channel simulators. Everything here uses the real application services with mock providers and synthetic data." />

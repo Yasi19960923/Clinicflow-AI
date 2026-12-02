@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Mail, MessageSquare, Phone } from "lucide-react";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { teamMembers } from "@/features/leads/queries";
@@ -16,7 +16,7 @@ export const metadata = { title: "Lead" };
 export default async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const ctx = await requireAuth("leads:read");
+  const ctx = await requirePage("leads:read");
   const d = await withUser(ctx.userId, async (tx) => {
     const [lead] = await tx<Array<{ id: string; reference: string; stage: string; source: string; score: number; score_override: number | null; assigned_to: string | null; service_id: string | null; branch_id: string | null; next_follow_up_at: Date | null; archived_at: Date | null; created_at: Date; lost_reason: string | null; utm_source: string | null; utm_medium: string | null; utm_campaign: string | null; contact_id: string; full_name: string; phone_e164: string | null; email: string | null; preferred_language: string }>>`
       select l.*, c.full_name, c.phone_e164, c.email, c.preferred_language from leads l join contacts c on c.id = l.contact_id where l.id = ${id} and l.organization_id = ${ctx.orgId}`;

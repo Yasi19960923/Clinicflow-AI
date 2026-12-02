@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Users } from "lucide-react";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { listLeads, leadListQuery, teamMembers } from "@/features/leads/queries";
@@ -15,7 +15,7 @@ export const metadata = { title: "Leads" };
 
 export default async function LeadsPage({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
-  const ctx = await requireAuth("leads:read");
+  const ctx = await requirePage("leads:read");
   const view = sp.view === "pipeline" ? "pipeline" : "table";
   const parsed = leadListQuery.safeParse(sp);
   const q = parsed.success ? parsed.data : leadListQuery.parse({});

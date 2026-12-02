@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ListTodo } from "lucide-react";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { PageHeader, StatusBadge, formatDateTime, EmptyState } from "@/components/shared/page";
@@ -14,7 +14,7 @@ const STATUSES = ["SCHEDULED", "PENDING_APPROVAL", "SENT", "COMPLETED", "SKIPPED
 
 export default async function FollowUpsPage({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   const sp = await searchParams;
-  const ctx = await requireAuth("inbox:read");
+  const ctx = await requirePage("inbox:read");
   const status = STATUSES.includes(sp.status ?? "") ? sp.status! : null;
   const rows = await withUser(ctx.userId, (tx) => tx<Array<{ id: string; title: string; kind: string; status: string; due_at: Date; channel: string; template_key: string | null; sequence_step: number; skip_reason: string | null; contact: string; contact_id: string; lead_id: string | null; assignee: string | null }>>`
     select f.id, f.title, f.kind, f.status, f.due_at, f.channel, f.template_key, f.sequence_step, f.skip_reason, c.full_name as contact, c.id as contact_id, f.lead_id, p.full_name as assignee

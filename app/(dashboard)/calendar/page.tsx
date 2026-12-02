@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { PageHeader, StatusBadge } from "@/components/shared/page";
 import { Card } from "@/components/ui/card";
@@ -20,7 +20,7 @@ const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const ctx = await requireAuth("appointments:read");
+  const ctx = await requirePage("appointments:read");
   const view: View = (["day", "week", "month", "agenda"] as const).includes(sp.view as View) ? (sp.view as View) : "week";
   const anchor = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : localDate(new Date());
   const branch = sp.branch && /^[0-9a-f-]{36}$/.test(sp.branch) ? sp.branch : null;

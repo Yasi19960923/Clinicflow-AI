@@ -1,5 +1,5 @@
 import { Bot } from "lucide-react";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { env } from "@/lib/env";
@@ -16,7 +16,7 @@ import { AiConfigForm, Playground } from "@/components/ai/ai-client";
 export const metadata = { title: "AI agent" };
 
 export default async function AiAgentPage() {
-  const ctx = await requireAuth();
+  const ctx = await requirePage();
   const range = rangeFromPreset("30d");
   const e = env();
   const live = Boolean(e.OPENAI_API_KEY);

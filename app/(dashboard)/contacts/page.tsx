@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Contact } from "lucide-react";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { PageHeader, EmptyState, relativeTime } from "@/components/shared/page";
 import { Card } from "@/components/ui/card";
@@ -13,7 +13,7 @@ export const metadata = { title: "Contacts" };
 
 export default async function ContactsPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
   const sp = await searchParams;
-  const ctx = await requireAuth("leads:read");
+  const ctx = await requirePage("leads:read");
   const page = Math.max(1, Number(sp.page) || 1);
   const q = (sp.q ?? "").slice(0, 100);
   const s = q ? `%${q.replace(/[%_\\]/g, "\\$&")}%` : null;

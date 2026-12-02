@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { findDuplicates } from "@/features/contacts/phone";
@@ -14,7 +14,7 @@ export const metadata = { title: "Contact" };
 export default async function ContactDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const ctx = await requireAuth("leads:read");
+  const ctx = await requirePage("leads:read");
   const d = await withUser(ctx.userId, async (tx) => {
     const [c] = await tx<Array<{ id: string; full_name: string; phone_e164: string | null; email: string | null; preferred_language: string; created_at: Date; merged_into_id: string | null }>>`select id, full_name, phone_e164, email, preferred_language, created_at, merged_into_id from contacts where id = ${id} and organization_id = ${ctx.orgId}`;
     if (!c) return null;

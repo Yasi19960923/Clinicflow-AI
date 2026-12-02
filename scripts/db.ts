@@ -78,9 +78,21 @@ async function runSqlTests(baseUrl: string) {
   console.log(`${files.length} SQL test file(s) passed`);
 }
 
+async function ensureDatabase(dbUrl: string) {
+  const name = dbUrl.split("/").pop()!.split("?")[0]!;
+  if (!/^[a-z0-9_]+$/.test(name)) throw new Error("Unexpected database name");
+  const admin = postgres(dbUrl.replace(/\/[^/]+$/, "/postgres"), { onnotice: () => {} });
+  try {
+    if ((await admin`select 1 from pg_database where datname = ${name}`).length === 0) await admin.unsafe(`create database ${name}`);
+  } finally {
+    await admin.end();
+  }
+}
+
 async function main() {
   const cmd = process.argv[2];
   if (cmd === "test") return runSqlTests(url);
+  if (cmd === "migrate" || cmd === "reset") await ensureDatabase(url).catch(() => undefined); // hosted DBs: may lack CREATEDB, ignore
   const sql = postgres(url, { onnotice: () => {} });
   try {
     if (cmd === "migrate") await migrate(sql);

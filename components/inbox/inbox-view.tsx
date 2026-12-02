@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, AtSign, Globe, Inbox as InboxIcon, Mail, MessageCircle, MessagesSquare, Bot, UserRound } from "lucide-react";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
@@ -15,7 +15,7 @@ import { InboxSearch } from "@/components/inbox/inbox-search";
 const CHANNEL_ICON = { WHATSAPP: MessageCircle, WEBSITE: Globe, EMAIL: Mail, INSTAGRAM: AtSign, FACEBOOK: MessagesSquare } as const;
 
 export async function InboxView({ conversationId, sp }: { conversationId?: string; sp: Record<string, string | undefined> }) {
-  const ctx = await requireAuth("inbox:read");
+  const ctx = await requirePage("inbox:read");
   const data = await withUser(ctx.userId, async (tx) => {
     const list = await listConversations(tx, ctx.orgId, { status: sp.status, q: sp.q, mine: sp.mine, userId: ctx.userId });
     if (!conversationId || !/^[0-9a-f-]{36}$/.test(conversationId)) return { list, detail: null };

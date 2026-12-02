@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Headset } from "lucide-react";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { PageHeader, StatusBadge, formatDateTime, relativeTime, EmptyState } from "@/components/shared/page";
@@ -11,7 +11,7 @@ export const metadata = { title: "Handover queue" };
 
 export default async function HandoverPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const sp = await searchParams;
-  const ctx = await requireAuth("inbox:read");
+  const ctx = await requirePage("inbox:read");
   const resolved = sp.show === "resolved";
   const clinicalOnly = ctx.role === "CLINICIAN";
   const rows = await withUser(ctx.userId, (tx) => tx<Array<{ id: string; conversation_id: string; reason: string; status: string; priority: string; summary: string; requires_clinician: boolean; created_at: Date; resolved_at: Date | null; contact: string; channel: string; assignee: string | null; requested_by: string }>>`

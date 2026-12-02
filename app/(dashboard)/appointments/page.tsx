@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CalendarClock } from "lucide-react";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { PageHeader, EmptyState, StatusBadge, formatDateTime } from "@/components/shared/page";
@@ -14,7 +14,7 @@ const STATUSES = ["REQUESTED", "PENDING_CONFIRMATION", "CONFIRMED", "CHECKED_IN"
 
 export default async function AppointmentsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const ctx = await requireAuth("appointments:read");
+  const ctx = await requirePage("appointments:read");
   const when = sp.when === "past" ? "past" : "upcoming";
   const status = sp.status && STATUSES.includes(sp.status) ? sp.status : null;
   const branch = sp.branch && /^[0-9a-f-]{36}$/.test(sp.branch) ? sp.branch : null;

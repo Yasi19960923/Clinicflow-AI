@@ -1,4 +1,4 @@
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { formatPriceRange } from "@/lib/utils";
@@ -11,7 +11,7 @@ import { ServiceDialog } from "@/components/settings/service-form";
 export const metadata = { title: "Services" };
 
 export default async function ServicesPage() {
-  const ctx = await requireAuth();
+  const ctx = await requirePage();
   const d = await withUser(ctx.userId, async (tx) => ({
     services: await tx<Array<{ id: string; name: string; name_ar: string | null; description: string; category: string; duration_minutes: number; buffer_minutes: number; price_min_fils: number | null; price_max_fils: number | null; price_is_approved: boolean; requires_consultation: boolean; is_active: boolean; is_published: boolean; branch_ids: string[]; provider_ids: string[] }>>`
       select s.*, coalesce((select array_agg(branch_id) from service_branches sb where sb.service_id = s.id), '{}') as branch_ids,

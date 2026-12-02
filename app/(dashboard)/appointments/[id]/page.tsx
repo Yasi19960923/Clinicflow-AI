@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { PageHeader, StatusBadge, formatDateTime } from "@/components/shared/page";
@@ -14,7 +14,7 @@ export const metadata = { title: "Appointment" };
 export default async function AppointmentDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const ctx = await requireAuth("appointments:read");
+  const ctx = await requirePage("appointments:read");
   const d = await withUser(ctx.userId, async (tx) => {
     const [a] = await tx<Array<{ id: string; reference: string; starts_at: Date; ends_at: Date; status: string; version: number; admin_notes: string | null; cancellation_reason: string | null; calendar_sync_status: string; external_calendar_event_id: string | null; source_channel: string; service_id: string; branch_id: string; provider_id: string; contact_id: string; lead_id: string | null; contact: string; phone_e164: string | null; service: string; branch: string; provider: string; created_at: Date; started: boolean }>>`
       select a.*, a.starts_at < now() as started, c.full_name as contact, c.phone_e164, s.name as service, b.name as branch, p.display_name as provider

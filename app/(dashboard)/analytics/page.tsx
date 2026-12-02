@@ -1,5 +1,5 @@
 import { Download } from "lucide-react";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { pct, safeDivide } from "@/lib/utils";
@@ -16,7 +16,7 @@ export const metadata = { title: "Analytics" };
 
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
-  const ctx = await requireAuth("analytics:view");
+  const ctx = await requirePage("analytics:view");
   const r = rangeFromPreset(sp.range, new Date(), { from: sp.from, to: sp.to });
   const f = { from: r.from, to: r.to, branchId: sp.branch && /^[0-9a-f-]{36}$/.test(sp.branch) ? sp.branch : null, channel: sp.channel ?? null, category: sp.category ?? null };
   const d = await withUser(ctx.userId, async (tx) => {

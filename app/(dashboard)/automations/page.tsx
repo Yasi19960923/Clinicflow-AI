@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireAuth } from "@/lib/auth/context";
+import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { env } from "@/lib/env";
@@ -16,7 +16,7 @@ type Wf = { id: string; key: string; name: string; description: string; trigger_
 
 export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ wf?: string; exec?: string }> }) {
   const sp = await searchParams;
-  const ctx = await requireAuth("automations:view");
+  const ctx = await requirePage("automations:view");
   const n8n = Boolean(env().N8N_BASE_URL);
   const d = await withUser(ctx.userId, async (tx) => {
     const wfs = await tx<Wf[]>`
