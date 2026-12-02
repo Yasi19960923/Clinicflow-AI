@@ -1,0 +1,181 @@
+{
+  "name": "ClinicFlow 01 — Incoming WhatsApp Message",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF01 Incoming message\nAccepts an ALREADY signature-verified, normalized message event (header-auth webhook) and hands it to ClinicFlow's pipeline: contact lookup, preferences, human-ownership lock, lead create/update, AI safety checks, reply or handover.\nDefault deployment: Meta → ClinicFlow /api/webhooks/whatsapp directly (built-in executor). Use this workflow when n8n is the ingestion point.",
+        "height": 200,
+        "width": 520
+      },
+      "id": "55ee94c4-8b6e-44f0-ae33-29c498a3aa3b",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "clinicflow-incoming-message",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1e5c9ee9-b24f-4bba-a719-c84ca0c56538",
+      "name": "Normalized message event",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "f46ba384-ac98-4e5e-a31f-f3152d89923c"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reject events that are not normalized, verified message events.\nconst out = [];\nfor (const item of $input.all()) {\n  const b = item.json.body ?? item.json;\n  const ok = b && typeof b.organizationId === 'string' && ['WHATSAPP','EMAIL','INSTAGRAM','FACEBOOK','WEBSITE'].includes(b.channel) && typeof b.from === 'string' && typeof b.text === 'string' && typeof b.externalId === 'string' && b.text.length <= 4000;\n  if (!ok) throw new Error('Invalid normalized message event');\n  out.push({ json: { organizationId: b.organizationId, channel: b.channel, from: b.from, name: b.name, text: b.text, externalId: b.externalId } });\n}\nreturn out;"
+      },
+      "id": "9c4742a7-e776-4a62-a190-fa859823240b",
+      "name": "Validate event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sign the request: HMAC-SHA256 over \"<timestamp>.<body>\" (see lib/security/machine-auth.ts).\n// Requires NODE_FUNCTION_ALLOW_BUILTIN=crypto and CLINICFLOW_INTERNAL_API_SECRET in the n8n environment.\nconst crypto = require('crypto');\nconst out = [];\nfor (const item of $input.all()) {\n  const body = JSON.stringify({ organizationId: item.json.organizationId, channel: item.json.channel, from: item.json.from, name: item.json.name, text: item.json.text, externalId: item.json.externalId });\n  const ts = Math.floor(Date.now() / 1000).toString();\n  const sig = 'sha256=' + crypto.createHmac('sha256', $env.CLINICFLOW_INTERNAL_API_SECRET).update(ts + '.' + body).digest('hex');\n  out.push({ json: { ...item.json, __body: body, __ts: ts, __sig: sig } });\n}\nreturn out;"
+      },
+      "id": "6d951582-a112-4714-aa5e-b5b5ac5b9192",
+      "name": "Sign message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLINICFLOW_BASE_URL }}/api/internal/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-clinicflow-timestamp",
+              "value": "={{ $json.__ts }}"
+            },
+            {
+              "name": "x-clinicflow-signature",
+              "value": "={{ $json.__sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.__body }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "ce6b6e67-cbe4-4905-ac89-bc03d572b2fc",
+      "name": "Process in ClinicFlow (contact, lead, AI, safety, reply/handover)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { received: true, conversationId: $json.data.conversationId, aiOutcome: $json.data.aiOutcome } }}",
+        "options": {}
+      },
+      "id": "92aec485-a0cc-47ef-a235-a2c9054fc28e",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Normalized message event": {
+      "main": [
+        [
+          {
+            "node": "Validate event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate event": {
+      "main": [
+        [
+          {
+            "node": "Sign message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign message": {
+      "main": [
+        [
+          {
+            "node": "Process in ClinicFlow (contact, lead, AI, safety, reply/handover)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process in ClinicFlow (contact, lead, AI, safety, reply/handover)": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "clinicflowWorkflowKey": "wf01_incoming_whatsapp",
+    "testedN8nVersion": "2.49.9"
+  },
+  "tags": []
+}

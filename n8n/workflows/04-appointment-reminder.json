@@ -1,0 +1,180 @@
+{
+  "name": "ClinicFlow 04 — Appointment Reminder",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF04 Appointment reminder\nEvery 5 minutes ticks the ClinicFlow scheduler. Due reminder jobs verify the appointment is still CONFIRMED and current (version), check preferences and channel rules, send the approved reminder, and are duplicate-safe via idempotency keys `reminder-msg:<id>:v<version>:<offset>h`.",
+        "height": 200,
+        "width": 520
+      },
+      "id": "8fd1d2e1-dc74-4d04-a66c-437c7e528381",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/5 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "e3e20ec0-0436-4e94-aeb4-57594b76a0f0",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLINICFLOW_BASE_URL }}/api/internal/scheduler",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "authorization",
+              "value": "=Bearer {{ $env.CLINICFLOW_CRON_SECRET }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "577cfc6e-2619-48d9-abc1-87473f7a5064",
+      "name": "Tick ClinicFlow scheduler",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "938c2aa5-fbdb-433a-a650-817f15f3a7eb",
+              "leftValue": "={{ $json.data.deadLettered }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5cda6f66-5b52-4a44-ac6e-9c3dd0d5571c",
+      "name": "Any dead-letters?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "eb4a101d-bc9b-40c0-acd2-fb56c29f9355",
+      "name": "Escalate (configure alert channel)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        720,
+        -80
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "4fccf829-9bc9-4cbb-a631-2ba3b74e0377",
+      "name": "Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        720,
+        80
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Tick ClinicFlow scheduler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tick ClinicFlow scheduler": {
+      "main": [
+        [
+          {
+            "node": "Any dead-letters?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any dead-letters?": {
+      "main": [
+        [
+          {
+            "node": "Escalate (configure alert channel)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "clinicflowWorkflowKey": "wf04_appointment_reminder",
+    "testedN8nVersion": "2.49.9"
+  },
+  "tags": []
+}

@@ -1,0 +1,8 @@
+{
+  "organizationId": "00000000-0000-0000-0000-000000000000",
+  "channel": "WHATSAPP",
+  "from": "971500000001",
+  "name": "Fictional Customer",
+  "text": "How much is a dermatology consultation?",
+  "externalId": "wamid.EXAMPLE123"
+}

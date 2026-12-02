@@ -1,0 +1,38 @@
+# Local development stack for the SEPARATELY OPERATED n8n automation engine.
+# ClinicFlow (Next.js) runs outside this file (pnpm dev / Vercel). n8n must not
+# run inside Vercel serverless functions.
+#
+#   cp .env.example .env   # set N8N_ENCRYPTION_KEY, N8N_BASIC_AUTH_*, CLINICFLOW_* values
+#   docker compose up -d
+#   docker compose exec n8n n8n import:workflow --separate --input=/workflows
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.49.9   # pinned; matches meta.testedN8nVersion in the workflow JSON
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"               # bound to localhost only
+    environment:
+      N8N_HOST: localhost
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      GENERIC_TIMEZONE: Asia/Dubai
+      TZ: Asia/Dubai
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?set N8N_ENCRYPTION_KEY}   # encrypts n8n credentials at rest
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_SECURE_COOKIE: "false"             # local http only; use true behind TLS
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto     # Code nodes sign ClinicFlow internal requests (HMAC)
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"   # workflows read CLINICFLOW_* from the environment
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"          # hours — keep execution data (which may reference ids) for 7 days
+      CLINICFLOW_BASE_URL: ${CLINICFLOW_BASE_URL:-http://host.docker.internal:3000}
+      CLINICFLOW_INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?set INTERNAL_API_SECRET}
+      CLINICFLOW_CRON_SECRET: ${CRON_SECRET:?set CRON_SECRET}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+
+volumes:
+  n8n_data:

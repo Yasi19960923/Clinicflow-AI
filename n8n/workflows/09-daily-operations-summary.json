@@ -1,0 +1,180 @@
+{
+  "name": "ClinicFlow 09 — Daily Operations Summary",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF09 Daily operations summary\n07:00 Asia/Dubai (03:00 UTC). ClinicFlow aggregates organization-scoped metrics and notifies managers in-app.",
+        "height": 200,
+        "width": 520
+      },
+      "id": "04b7c5cd-78a3-42a5-aea6-575a2f1edc9b",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 3 * * *"
+            }
+          ]
+        }
+      },
+      "id": "efb75476-67d5-4b1c-a093-7826389a235a",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLINICFLOW_BASE_URL }}/api/internal/scheduler",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "authorization",
+              "value": "=Bearer {{ $env.CLINICFLOW_CRON_SECRET }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "7a0b23f2-c386-4f11-a817-701ae5ec8d89",
+      "name": "Tick ClinicFlow scheduler",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "6933822b-8b65-4604-a974-2fc4d011deb3",
+              "leftValue": "={{ $json.data.deadLettered }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1b741ce1-8592-4095-ab85-947bf10ed64b",
+      "name": "Any dead-letters?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "67f901bd-03e5-49e4-abf4-c0128a65ded6",
+      "name": "Escalate (configure alert channel)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        720,
+        -80
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "96887a43-7845-4715-a769-a59c5e2933b6",
+      "name": "Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        720,
+        80
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Tick ClinicFlow scheduler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tick ClinicFlow scheduler": {
+      "main": [
+        [
+          {
+            "node": "Any dead-letters?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any dead-letters?": {
+      "main": [
+        [
+          {
+            "node": "Escalate (configure alert channel)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "clinicflowWorkflowKey": "wf09_daily_operations_summary",
+    "testedN8nVersion": "2.49.9"
+  },
+  "tags": []
+}

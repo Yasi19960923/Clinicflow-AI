@@ -1,0 +1,180 @@
+{
+  "name": "ClinicFlow 10 — Integration Failure Recovery",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF10 Failure recovery\nRetries FAILED jobs whose exponential-backoff time has passed (idempotency keys prevent duplicate effects); jobs that exhaust max attempts move to DEAD_LETTER and raise a notification. The IF branch lets you wire an external alert.",
+        "height": 200,
+        "width": 520
+      },
+      "id": "429d264d-c2ba-42f8-a077-60d1649a84f2",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/10 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "643833e9-5b6c-440e-a7e2-c9d20039182c",
+      "name": "Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLINICFLOW_BASE_URL }}/api/internal/scheduler",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "authorization",
+              "value": "=Bearer {{ $env.CLINICFLOW_CRON_SECRET }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "5e570fa7-59a8-4a04-a8a6-168c3a8bab37",
+      "name": "Tick ClinicFlow scheduler",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "6589afc9-169c-4ca0-a23c-a09518696ef4",
+              "leftValue": "={{ $json.data.deadLettered }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f80c0cdc-b10d-49c2-a914-e0a4c4f1c3f5",
+      "name": "Any dead-letters?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "fb2c1f57-2e74-4094-a807-770f96381e13",
+      "name": "Escalate (configure alert channel)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        720,
+        -80
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "0342997e-e81b-4ae4-a53d-ef61f59a17df",
+      "name": "Done",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        720,
+        80
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Tick ClinicFlow scheduler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tick ClinicFlow scheduler": {
+      "main": [
+        [
+          {
+            "node": "Any dead-letters?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any dead-letters?": {
+      "main": [
+        [
+          {
+            "node": "Escalate (configure alert channel)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "clinicflowWorkflowKey": "wf10_integration_failure_recovery",
+    "testedN8nVersion": "2.49.9"
+  },
+  "tags": []
+}

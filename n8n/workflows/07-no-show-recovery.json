@@ -1,0 +1,234 @@
+{
+  "name": "ClinicFlow 07 — No-Show Recovery",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF07 No-show recovery\nFor appointments explicitly marked NO_SHOW: create a staff task and, if the contact consented, offer rescheduling with the approved template.",
+        "height": 200,
+        "width": 520
+      },
+      "id": "ba2da669-42b4-45b8-a95f-2ae18af1575c",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "* * * * *"
+            }
+          ]
+        }
+      },
+      "id": "ab023f5d-f24a-4a43-a294-3dce7d707eeb",
+      "name": "Every minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sign the request: HMAC-SHA256 over \"<timestamp>.<body>\" (see lib/security/machine-auth.ts).\n// Requires NODE_FUNCTION_ALLOW_BUILTIN=crypto and CLINICFLOW_INTERNAL_API_SECRET in the n8n environment.\nconst crypto = require('crypto');\nconst out = [];\nfor (const item of $input.all()) {\n  const body = JSON.stringify({ workerId: 'n8n-wf07_no_show_recovery', limit: 10, jobTypes: [\"no_show_recovery\"] });\n  const ts = Math.floor(Date.now() / 1000).toString();\n  const sig = 'sha256=' + crypto.createHmac('sha256', $env.CLINICFLOW_INTERNAL_API_SECRET).update(ts + '.' + body).digest('hex');\n  out.push({ json: { ...item.json, __body: body, __ts: ts, __sig: sig } });\n}\nreturn out;"
+      },
+      "id": "80b15fab-1c5e-4fe9-aa06-97bbf90dc0a8",
+      "name": "Sign claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLINICFLOW_BASE_URL }}/api/internal/jobs/claim",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-clinicflow-timestamp",
+              "value": "={{ $json.__ts }}"
+            },
+            {
+              "name": "x-clinicflow-signature",
+              "value": "={{ $json.__sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.__body }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "fbde87d3-48bc-4e37-a55f-6de2989f0b9a",
+      "name": "Claim jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "data.jobs",
+        "options": {}
+      },
+      "id": "59386b03-fc7d-4ad3-a684-1bcaf70d3282",
+      "name": "Split jobs",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sign the request: HMAC-SHA256 over \"<timestamp>.<body>\" (see lib/security/machine-auth.ts).\n// Requires NODE_FUNCTION_ALLOW_BUILTIN=crypto and CLINICFLOW_INTERNAL_API_SECRET in the n8n environment.\nconst crypto = require('crypto');\nconst out = [];\nfor (const item of $input.all()) {\n  const body = JSON.stringify({ jobId: item.json.id, workerId: 'n8n-wf07_no_show_recovery' });\n  const ts = Math.floor(Date.now() / 1000).toString();\n  const sig = 'sha256=' + crypto.createHmac('sha256', $env.CLINICFLOW_INTERNAL_API_SECRET).update(ts + '.' + body).digest('hex');\n  out.push({ json: { ...item.json, __body: body, __ts: ts, __sig: sig } });\n}\nreturn out;"
+      },
+      "id": "30aff1a2-1a65-4f64-aed6-23af00df7e83",
+      "name": "Sign execute",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLINICFLOW_BASE_URL }}/api/internal/jobs/execute",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-clinicflow-timestamp",
+              "value": "={{ $json.__ts }}"
+            },
+            {
+              "name": "x-clinicflow-signature",
+              "value": "={{ $json.__sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.__body }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "3a29923f-f54d-49ce-a795-2e3ab351b8cf",
+      "name": "Execute in ClinicFlow",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Every minute": {
+      "main": [
+        [
+          {
+            "node": "Sign claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign claim": {
+      "main": [
+        [
+          {
+            "node": "Claim jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim jobs": {
+      "main": [
+        [
+          {
+            "node": "Split jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split jobs": {
+      "main": [
+        [
+          {
+            "node": "Sign execute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign execute": {
+      "main": [
+        [
+          {
+            "node": "Execute in ClinicFlow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "clinicflowWorkflowKey": "wf07_no_show_recovery",
+    "testedN8nVersion": "2.49.9"
+  },
+  "tags": []
+}

@@ -1,0 +1,256 @@
+{
+  "name": "ClinicFlow 08 — AI Human Handover",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## WF08 Human handover\nAutomated replies are paused transactionally (owner_type=HUMAN). This workflow assigns the least-loaded authorized staff member (clinicians for clinical items), notifies the team and keeps only a minimal administrative summary.",
+        "height": 200,
+        "width": 520
+      },
+      "id": "3a22b770-0c80-425b-ac0d-75eb035b5e8e",
+      "name": "About this workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "* * * * *"
+            }
+          ]
+        }
+      },
+      "id": "0b1739ad-de4c-45fc-ab73-fa6030e11417",
+      "name": "Every minute",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sign the request: HMAC-SHA256 over \"<timestamp>.<body>\" (see lib/security/machine-auth.ts).\n// Requires NODE_FUNCTION_ALLOW_BUILTIN=crypto and CLINICFLOW_INTERNAL_API_SECRET in the n8n environment.\nconst crypto = require('crypto');\nconst out = [];\nfor (const item of $input.all()) {\n  const body = JSON.stringify({ workerId: 'n8n-wf08_ai_human_handover', limit: 10, jobTypes: [\"handover_notify\"] });\n  const ts = Math.floor(Date.now() / 1000).toString();\n  const sig = 'sha256=' + crypto.createHmac('sha256', $env.CLINICFLOW_INTERNAL_API_SECRET).update(ts + '.' + body).digest('hex');\n  out.push({ json: { ...item.json, __body: body, __ts: ts, __sig: sig } });\n}\nreturn out;"
+      },
+      "id": "d8c49b71-4a86-41c3-a1e1-eb1ac6148769",
+      "name": "Sign claim",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLINICFLOW_BASE_URL }}/api/internal/jobs/claim",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-clinicflow-timestamp",
+              "value": "={{ $json.__ts }}"
+            },
+            {
+              "name": "x-clinicflow-signature",
+              "value": "={{ $json.__sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.__body }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "b8c3624b-6a06-4494-ae49-f919c272e99b",
+      "name": "Claim jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "data.jobs",
+        "options": {}
+      },
+      "id": "6cc7b2c2-fef9-4d1d-a047-eaa206fa4a39",
+      "name": "Split jobs",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "54e3f5ce-a0cf-40b6-ad04-e3277f798d58",
+      "name": "Page on-call staff (optional — configure)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sign the request: HMAC-SHA256 over \"<timestamp>.<body>\" (see lib/security/machine-auth.ts).\n// Requires NODE_FUNCTION_ALLOW_BUILTIN=crypto and CLINICFLOW_INTERNAL_API_SECRET in the n8n environment.\nconst crypto = require('crypto');\nconst out = [];\nfor (const item of $input.all()) {\n  const body = JSON.stringify({ jobId: item.json.id, workerId: 'n8n-wf08_ai_human_handover' });\n  const ts = Math.floor(Date.now() / 1000).toString();\n  const sig = 'sha256=' + crypto.createHmac('sha256', $env.CLINICFLOW_INTERNAL_API_SECRET).update(ts + '.' + body).digest('hex');\n  out.push({ json: { ...item.json, __body: body, __ts: ts, __sig: sig } });\n}\nreturn out;"
+      },
+      "id": "c1a165c3-6934-41bc-a93e-4287125de8f6",
+      "name": "Sign execute",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLINICFLOW_BASE_URL }}/api/internal/jobs/execute",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-clinicflow-timestamp",
+              "value": "={{ $json.__ts }}"
+            },
+            {
+              "name": "x-clinicflow-signature",
+              "value": "={{ $json.__sig }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.__body }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "dcab80c3-3858-4c1f-a7e6-28ea73d08882",
+      "name": "Execute in ClinicFlow",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1320,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Every minute": {
+      "main": [
+        [
+          {
+            "node": "Sign claim",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign claim": {
+      "main": [
+        [
+          {
+            "node": "Claim jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim jobs": {
+      "main": [
+        [
+          {
+            "node": "Split jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split jobs": {
+      "main": [
+        [
+          {
+            "node": "Page on-call staff (optional — configure)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Page on-call staff (optional — configure)": {
+      "main": [
+        [
+          {
+            "node": "Sign execute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign execute": {
+      "main": [
+        [
+          {
+            "node": "Execute in ClinicFlow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "clinicflowWorkflowKey": "wf08_ai_human_handover",
+    "testedN8nVersion": "2.49.9"
+  },
+  "tags": []
+}

@@ -1,0 +1,4 @@
+# Example CODEOWNERS — replace with real GitHub handles before enabling branch protection.
+# *                       @clinicflow-maintainers
+# /supabase/migrations/   @clinicflow-db-owners
+# /features/ai-agent/     @clinicflow-ai-safety
