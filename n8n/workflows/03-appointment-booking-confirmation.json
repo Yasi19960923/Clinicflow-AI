@@ -157,6 +157,17 @@
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {},
+      "id": "3c2a61a2-49c8-4264-aa79-d028d774aef8",
+      "name": "Run now (manual test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ]
     }
   ],
   "connections": {
@@ -209,6 +220,17 @@
         [
           {
             "node": "Execute in ClinicFlow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now (manual test)": {
+      "main": [
+        [
+          {
+            "node": "Sign claim",
             "type": "main",
             "index": 0
           }

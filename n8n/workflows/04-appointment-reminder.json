@@ -118,10 +118,32 @@
         720,
         80
       ]
+    },
+    {
+      "parameters": {},
+      "id": "b7042f56-707e-4d28-a892-93aeec930355",
+      "name": "Run now (manual test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ]
     }
   ],
   "connections": {
     "Schedule": {
+      "main": [
+        [
+          {
+            "node": "Tick ClinicFlow scheduler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now (manual test)": {
       "main": [
         [
           {

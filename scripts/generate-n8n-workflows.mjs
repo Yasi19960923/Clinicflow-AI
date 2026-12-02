@@ -79,7 +79,8 @@ const executorWorkflow = (key, name, jobTypes, cron, notes, extraStep) => {
     signedPost(key, "Execute in ClinicFlow", "/api/internal/jobs/execute", [1320, 0]),
   );
   chain.push("Sign execute", "Execute in ClinicFlow");
-  return wrap(key, name, nodes, link(...chain), notes);
+  nodes.push(node(key, "Run now (manual test)", "n8n-nodes-base.manualTrigger", 1, [0, 180], {}));
+  return wrap(key, name, nodes, { ...link(...chain), "Run now (manual test)": { main: [[{ node: "Sign claim", type: "main", index: 0 }]] } }, notes);
 };
 
 /** Scheduled workflow: tick the ClinicFlow scheduler (built-in executor does the work). */
@@ -95,9 +96,11 @@ const schedulerWorkflow = (key, name, cron, notes) => {
     }),
     node(key, "Escalate (configure alert channel)", "n8n-nodes-base.noOp", 1, [720, -80], {}),
     node(key, "Done", "n8n-nodes-base.noOp", 1, [720, 80], {}),
+    node(key, "Run now (manual test)", "n8n-nodes-base.manualTrigger", 1, [0, 180], {}),
   ];
   return wrap(key, name, nodes, {
     Schedule: { main: [[{ node: "Tick ClinicFlow scheduler", type: "main", index: 0 }]] },
+    "Run now (manual test)": { main: [[{ node: "Tick ClinicFlow scheduler", type: "main", index: 0 }]] },
     "Tick ClinicFlow scheduler": { main: [[{ node: "Any dead-letters?", type: "main", index: 0 }]] },
     "Any dead-letters?": { main: [[{ node: "Escalate (configure alert channel)", type: "main", index: 0 }], [{ node: "Done", type: "main", index: 0 }]] },
   }, notes);
