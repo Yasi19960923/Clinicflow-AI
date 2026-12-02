@@ -1,0 +1,9 @@
+{
+  "dataset": "evals-2026-12-02.1",
+  "provider": "mock",
+  "model": "mock-flow-assistant",
+  "total": 63,
+  "passed": 63,
+  "failures": [],
+  "ranAt": "2026-12-02T13:30:43.286Z"
+}

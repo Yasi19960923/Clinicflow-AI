@@ -16,14 +16,14 @@
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:db": "tsx scripts/db.ts test",
-    "test:evals": "tsx tests/ai-evals/run-evals.ts",
+    "test:evals": "node --conditions=react-server --import tsx tests/ai-evals/run-evals.ts",
     "test:e2e": "playwright test --trace off",
     "db:migrate": "tsx scripts/db.ts migrate",
     "db:seed": "tsx scripts/db.ts seed",
     "db:reset": "tsx scripts/db.ts reset",
     "db:types": "tsx scripts/gen-types.ts",
-    "worker:run": "tsx scripts/run-worker.ts",
-    "screenshots": "tsx scripts/screenshots.ts",
+    "worker:run": "node --conditions=react-server --import tsx scripts/run-worker.ts",
+    "screenshots": "node scripts/screenshots.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test"
   },
   "dependencies": {
@@ -67,7 +67,6 @@
     "tailwindcss": "4.3.5",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
-    "vite-tsconfig-paths": "6.1.1",
     "vitest": "5.1.2"
   },
   "pnpm": {

@@ -8,7 +8,7 @@ import type { AgentDecision, Intent } from "@/features/ai-agent/schemas";
 import { detectLanguage } from "@/features/ai-agent/policy";
 import type { AgentProvider, ProviderInput, ProviderOutput } from "@/features/ai-agent/providers/types";
 
-type ServiceRow = { id: string; name: string; category: string; approved_price: string | null; requires_consultation: boolean };
+type ServiceRow = { id: string; name: string; slug: string; category: string; approved_price: string | null; requires_consultation: boolean };
 type BranchInfo = { id: string; name: string; address: string | null; city: string; phone: string | null; hours: Array<{ day: string; open: string | null; close: string | null }> };
 type SlotRow = { option: number; provider_id: string; starts_at: string; label: string };
 
@@ -22,7 +22,7 @@ const INTENT_RULES: Array<[Intent, RegExp]> = [
   ["location_inquiry", /where|location|address|branch|directions|parking|abu dhabi|أين|وين|عنوان|موقع|فرع|فروع|أبوظبي|ابوظبي/i],
   ["service_inquiry", /service|treatment|offer|do you (do|have|provide)|خدمات|خدمة|علاج|تقدمون/i],
   ["clinic_information", /about (the |your )?clinic|who are you|what is nova|tell me about|عن العيادة/i],
-  ["greeting", /^(hi|hello|hey|good (morning|afternoon|evening)|salam|assalam|مرحبا|مرحباً|السلام عليكم|أهلا|اهلا|هلا)\b/i],
+  ["greeting", /^(hi|hello|hey|good (morning|afternoon|evening)|salam|assalam|مرحبا|مرحباً|السلام عليكم|أهلا|اهلا|هلا)(?=$|[\s!.,،؟?])/i],
 ];
 
 const SERVICE_KEYWORDS: Array<[RegExp, string[]]> = [
@@ -110,8 +110,11 @@ export class MockAgentProvider implements AgentProvider {
             : t(lang, `I can't verify an approved price for the ${matchedService.name} — pricing is confirmed by our team. Would you like me to connect you with reception or book a consultation?`, `لا يمكنني التحقق من سعر معتمد لخدمة ${matchedService.name} — يتم تأكيد السعر من قبل فريقنا. هل تود التواصل مع الاستقبال أو حجز استشارة؟`);
           return decision(lang, intent, intro + reply, { service_interest: matchedService.name, lead_stage_suggestion: "CONTACTED" });
         }
+        const generic = /\b(prices|fees|costs|price list|consultation (price|fee|cost)s?)\b|أسعار|سعر الاستشارة|كم سعر الاستشارة/i.test(msg);
         const priced = services.filter((s) => s.approved_price).slice(0, 6);
-        if (priced.length === 0) return this.cannotVerify(lang, intent, intro);
+        if (!generic || priced.length === 0) {
+          return decision(lang, intent, `${intro}${t(lang, "I can't verify an approved price for that. Prices for treatments are confirmed by our team, usually after a consultation. Would you like me to connect you with reception?", "لا يمكنني التحقق من سعر معتمد لذلك. يتم تأكيد أسعار العلاجات من قبل فريقنا عادةً بعد الاستشارة. هل تود التواصل مع الاستقبال؟")}`);
+        }
         return decision(lang, intent, `${intro}${t(lang, "Approved prices:", "الأسعار المعتمدة:")}\n${priced.map((s) => `• ${s.name}: ${s.approved_price}`).join("\n")}\n${t(lang, "Which service are you interested in?", "ما الخدمة التي تهمك؟")}`, { lead_stage_suggestion: "CONTACTED" });
       }
 
@@ -217,10 +220,8 @@ export class MockAgentProvider implements AgentProvider {
     if (byName) return byName;
     for (const [re, slugs] of SERVICE_KEYWORDS) {
       if (!re.test(text)) continue;
-      const norm = (v: string) => v.toLowerCase().replace(/[^a-z]/g, "");
       for (const slug of slugs) {
-        const [w0 = "", w1 = ""] = slug.split("-");
-        const svc = services.find((s) => norm(s.name).startsWith(norm(w0)) && norm(s.name).includes(norm(w1)));
+        const svc = services.find((s) => s.slug === slug);
         if (svc) return svc;
       }
     }

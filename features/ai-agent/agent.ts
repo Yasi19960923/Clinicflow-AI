@@ -54,7 +54,8 @@ export type AgentTurnResult = {
   model: string;
 };
 
-const BOOKING_CLAIM = /\b(is|has been|are) (now )?(booked|confirmed|cancell?ed|rescheduled)\b|appointment (is )?confirmed|تم (تأكيد|الحجز|حجز|إلغاء|تغيير)/i;
+/** Detects a claim that an appointment was booked/changed (negations like "nothing has been booked" excluded). */
+export const BOOKING_CLAIM = /\b(your|the)\s+(appointment|booking|consultation)\b[^.!?\n]{0,60}\b(is|has been|was)\s+(now\s+)?(booked|confirmed|cancell?ed|rescheduled)\b|\byou(?:'re| are) (all )?(booked|confirmed)\b|تم (تأكيد|حجز|إلغاء) (موعدك|الموعد|حجزك)/i;
 
 function base(lang: "en" | "ar", intent: Intent, reply: string, extra: Partial<AgentDecision> = {}): AgentDecision {
   return { reply, detected_language: lang, intent, lead_stage_suggestion: null, service_interest: null, source_document_ids: [], requires_human: false, handover_reason: null, safety_category: "NONE", proposed_actions: [], ...extra };

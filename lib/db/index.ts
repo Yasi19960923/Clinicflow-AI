@@ -84,3 +84,20 @@ export const PG = {
   INSUFFICIENT_PRIVILEGE: "42501",
   SERIALIZATION_FAILURE: "40001",
 } as const;
+
+/**
+ * Run `fn` with service_role privileges INSIDE the caller's transaction, then
+ * restore the caller's role. Used only for system tables that end users must
+ * never write directly (outbox_events, jobs, notifications) as a side effect of
+ * a business mutation that has ALREADY passed RLS in the same transaction.
+ * Keeps the event/job atomic with the business change (transactional outbox).
+ */
+export async function asSystem<T>(tx: Tx, fn: () => Promise<T>): Promise<T> {
+  const [prev] = await tx<{ role: string }[]>`select current_setting('role') as role`;
+  await tx`select set_config('role', 'service_role', true)`;
+  try {
+    return await fn();
+  } finally {
+    await tx`select set_config('role', ${prev?.role && prev.role !== "none" ? prev.role : "authenticated"}, true)`;
+  }
+}

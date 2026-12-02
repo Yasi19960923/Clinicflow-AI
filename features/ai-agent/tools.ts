@@ -95,12 +95,12 @@ export const TOOLS = [
     input: z.object({ category: z.enum(["DERMATOLOGY", "AESTHETIC", "LASER", "SKIN_CARE", "DENTAL", "GENERAL"]).nullable().optional() }),
     mutating: false,
     run: async (ctx, i) => {
-      const rows = await ctx.tx<Array<{ id: string; name: string; name_ar: string | null; category: string; duration_minutes: number; requires_consultation: boolean; price_min_fils: number | null; price_max_fils: number | null; price_is_approved: boolean }>>`
-        select id, name, name_ar, category, duration_minutes, requires_consultation, price_min_fils, price_max_fils, price_is_approved
+      const rows = await ctx.tx<Array<{ id: string; name: string; name_ar: string | null; slug: string; category: string; duration_minutes: number; requires_consultation: boolean; price_min_fils: number | null; price_max_fils: number | null; price_is_approved: boolean }>>`
+        select id, name, name_ar, slug, category, duration_minutes, requires_consultation, price_min_fils, price_max_fils, price_is_approved
         from services where organization_id = ${ctx.orgId} and is_active and is_published
           and (${i.category ?? null}::text is null or category = ${i.category ?? null}) order by category, name`;
       return rows.map((s) => ({
-        id: s.id, name: ctx.locale === "ar" && s.name_ar ? s.name_ar : s.name, category: s.category, duration_minutes: s.duration_minutes,
+        id: s.id, name: ctx.locale === "ar" && s.name_ar ? s.name_ar : s.name, slug: s.slug, category: s.category, duration_minutes: s.duration_minutes,
         requires_consultation: s.requires_consultation,
         approved_price: s.price_is_approved ? formatPriceRange(s.price_min_fils, s.price_max_fils, ctx.locale) : null,
       }));
