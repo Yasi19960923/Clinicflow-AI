@@ -87,13 +87,13 @@ export function ChatWidget({ org, clinicName, embedded = false, initialLocale = 
       </header>
       <div className="flex items-start gap-2 border-b border-border bg-accent-soft/60 px-4 py-2 text-[11px] text-muted-foreground"><ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden /><span>{t.disclosure} {t.privacy}</span></div>
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3" aria-live="polite">
-        <div className="max-w-[85%] rounded-2xl rounded-bl-sm bg-muted px-3 py-2 text-sm">{t.welcome(clinicName)}</div>
+        <div className="max-w-[85%] rounded-2xl rounded-es-sm bg-muted px-3 py-2 text-sm">{t.welcome(clinicName)}</div>
         {msgs.map((m) => (
           <div key={m.id} className={cn("flex", m.from === "customer" ? "justify-end" : m.from === "system" ? "justify-center" : "justify-start")}>
             {m.failed ? (
               <button type="button" onClick={() => send(m.text, m.id)} className="max-w-[85%] rounded-2xl border border-danger/40 px-3 py-2 text-start text-sm"><span dir="auto">{m.text}</span><span className="mt-1 flex items-center gap-1 text-[11px] text-danger"><RotateCcw className="size-3" />{t.error}</span></button>
             ) : (
-              <div dir="auto" className={cn("max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm", m.from === "customer" ? "rounded-br-sm bg-primary text-primary-foreground" : m.from === "system" ? "bg-transparent text-xs text-muted-foreground" : "rounded-bl-sm bg-muted")}>
+              <div dir="auto" className={cn("max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm", m.from === "customer" ? "rounded-ee-sm bg-primary text-primary-foreground" : m.from === "system" ? "bg-transparent text-xs text-muted-foreground" : "rounded-es-sm bg-muted")}>
                 {m.from === "staff" && <span className="mb-0.5 block text-[10px] font-semibold text-primary">{t.staff}</span>}{m.text}
               </div>
             )}

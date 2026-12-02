@@ -1,0 +1,76 @@
+{
+  "marketing": {
+    "metaTitle": "ClinicFlow AI — AI customer service, CRM & appointment automation for clinics",
+    "metaDescription": "Automate patient communication across WhatsApp and website chat, manage leads in a clinic CRM, and book consultations with an AI assistant that hands clinical questions to humans. Portfolio project with synthetic data.",
+    "jsonLdDescription": "AI-powered healthcare customer communication, CRM, appointment management and automation (portfolio project).",
+    "nav": "Marketing", "navCapabilities": "Capabilities", "navHow": "How it works", "navSecurity": "Security", "navFaq": "FAQ", "signIn": "Sign in", "sandboxNote": "Each visitor gets an isolated sandbox that expires after 4 hours.",
+    "problemsTitle": "The front desk is the bottleneck",
+    "problems": [
+      { "title": "Slow replies lose consultations", "body": "Inquiries arrive on WhatsApp at 11pm and wait until reception opens." },
+      { "title": "Repetitive questions", "body": "Prices, opening hours and locations consume most front-desk time." },
+      { "title": "Missed follow-ups and no-shows", "body": "Interested leads go cold and reminders are sent manually, if at all." },
+      { "title": "Scattered channels", "body": "Website, WhatsApp, Instagram and email live in separate apps with no shared history." }
+    ],
+    "capTitle": "One connected workspace", "capSubtitle": "Every capability below is implemented in this repository and works in the demo with mock providers.",
+    "capabilities": [
+      { "title": "Omnichannel inbox", "body": "WhatsApp, website chat, email, Instagram and Facebook in one three-column inbox with AI drafts, notes and assignment." },
+      { "title": "Flow Assistant (AI)", "body": "Answers administrative FAQs from approved knowledge only, quotes approved prices, and books consultations after explicit confirmation." },
+      { "title": "Clinic CRM", "body": "Lead pipeline with explainable engagement scoring, stage history, duplicate detection, CSV import/export and follow-up tasks." },
+      { "title": "Booking engine", "body": "Provider availability, buffers, holidays and database-enforced double-booking protection, with atomic rescheduling." },
+      { "title": "n8n automations", "body": "Twelve importable workflows plus a built-in executor: reminders, follow-ups, no-show recovery, handovers and failure recovery." },
+      { "title": "Tenant isolation", "body": "PostgreSQL Row Level Security on every table, composite tenant foreign keys and server-side permission checks." }
+    ],
+    "howTitle": "How ClinicFlow AI works",
+    "steps": [
+      { "title": "Customer asks", "body": "A message arrives on WhatsApp or the website widget. The webhook is signature-verified and de-duplicated." },
+      { "title": "Safety first", "body": "Deterministic rules detect urgent, clinical and prompt-injection messages before any AI call." },
+      { "title": "AI answers from approved data", "body": "Flow Assistant uses scoped tools — knowledge base, services, availability — never free-form database access." },
+      { "title": "Server confirms bookings", "body": "Bookings execute only after an explicit YES, inside a transaction protected by an exclusion constraint." },
+      { "title": "Automations take over", "body": "Confirmation, reminders, calendar sync and CRM updates run as idempotent, retryable jobs." }
+    ],
+    "aiTitle": "An AI assistant that knows its limits",
+    "aiPoints": ["Identifies itself as an AI in every new conversation", "Quotes only approved prices from the service catalog", "Never confirms a booking the backend hasn't confirmed", "Routes clinical and urgent questions to humans with fixed safety replies", "Ignores prompt-injection attempts in messages and documents", "Replies in English or Arabic"],
+    "exampleLabel": "Example conversation", "example1": "Is laser hair removal safe during pregnancy?",
+    "example2": "I'm an AI assistant, so I can't give medical advice or assess whether a treatment is suitable for you. I've asked a member of our clinical team to follow up with you.",
+    "exampleHandover": "Handover created · AI paused for this conversation", "example3": "How much is a dermatology consultation?",
+    "example4": "A Dermatology Consultation is AED 350 (approved clinic price). Would you like me to check available times?",
+    "autoTitle": "Automation workflows",
+    "workflows": ["Incoming WhatsApp message", "Website lead capture", "Booking confirmation", "24h & 2h reminders", "Rescheduling", "Lead follow-up", "No-show recovery", "AI human handover", "Daily operations summary", "Failure recovery", "Contact opt-out", "Knowledge sync"],
+    "autoNote": "Each workflow ships as importable n8n JSON and runs on the built-in executor when n8n isn't connected — with real execution history, retries with backoff and a dead-letter queue.",
+    "secTitle": "Security and privacy approach",
+    "security": [
+      { "title": "Defense in depth", "body": "Server-side permission checks plus deny-by-default RLS on every tenant table. Client-supplied organization IDs are never trusted." },
+      { "title": "Verified webhooks", "body": "X-Hub-Signature-256 over the raw body, timing-safe comparison, dedup keys, idempotent status processing." },
+      { "title": "Synthetic data only", "body": "Live messaging and real patient data are disabled by default. No healthcare compliance certification is claimed." }
+    ],
+    "faqTitle": "FAQ",
+    "faqs": [
+      { "q": "Is this used by a real clinic?", "a": "No. ClinicFlow AI is an independent portfolio project. Nova Aesthetic Clinic is fictional and every record in the demo is synthetic." },
+      { "q": "Does the AI give medical advice?", "a": "No. It handles administrative tasks only. Clinical, medication, suitability and urgent questions are routed to humans with fixed safety replies, enforced by deterministic rules rather than the model." },
+      { "q": "Does the demo send real WhatsApp messages?", "a": "No. Demo mode uses a WhatsApp simulator that exercises the same webhook parser and pipeline as the live adapter. Live messaging is disabled by default." },
+      { "q": "Which integrations are live?", "a": "None are live-tested in this build. WhatsApp Cloud API, OpenAI, email, calendar and CRM adapters are implemented with mock providers; docs/integrations.md lists each status honestly." },
+      { "q": "Is it compliant with UAE health-data regulations?", "a": "No compliance is claimed. Real patient use would require an independent regulatory, privacy, security and clinical assessment (see the privacy documentation)." }
+    ],
+    "ctaTitle": "See the full journey in two minutes", "ctaBody": "Send a simulated WhatsApp message, watch Flow Assistant book a consultation, and follow the reminder workflow.",
+    "ctaWidget": "Try the website chat widget on a fictional clinic site", "footerNote": "Independent portfolio project · Nova Aesthetic Clinic is fictional · All data synthetic · Not for real patient use.",
+    "footerNav": "Footer", "privacy": "Privacy", "previewLabel": "Product preview: inbox", "previewHeader": "Inbox · Nova Aesthetic Clinic (fictional)",
+    "previewRows": [
+      { "name": "Mariam Al Suwaidi", "channel": "WhatsApp", "preview": "Booked laser consultation", "status": "Booked", "tone": "success" },
+      { "name": "Rohan Patel", "channel": "Website", "preview": "Asked about dermatology prices", "status": "AI replied", "tone": "primary" },
+      { "name": "Hessa Al Ketbi", "channel": "WhatsApp", "preview": "Clinical question", "status": "Handover", "tone": "warning" },
+      { "name": "Emma Walker", "channel": "Instagram", "preview": "Opening hours (Arabic)", "status": "Resolved", "tone": "neutral" }
+    ],
+    "previewFooter": "Flow Assistant drafted 3 replies · 1 handover awaiting a clinician",
+    "privacyMetaTitle": "Privacy notice", "privacyMetaDescription": "How the ClinicFlow AI portfolio demo handles data.", "privacyTitle": "Privacy notice", "home": "Home",
+    "privacySections": [
+      { "title": "Portfolio project, synthetic data only.", "body": "ClinicFlow AI is an independent engineering portfolio project. “Nova Aesthetic Clinic” and all people, phone numbers, appointments and prices in the demo are fictional. Do not enter real personal or health information." },
+      { "title": "Demo workspaces.", "body": "Each visitor receives an isolated, temporary sandbox organization that is deleted automatically after about 4 hours. We store only what you type into the demo, plus a hashed IP address used for rate limiting." },
+      { "title": "AI assistant.", "body": "The demo uses a deterministic mock AI provider unless the operator configures an OpenAI key. If configured, requests use store: false; this minimizes application-state storage but does not guarantee zero provider retention." },
+      { "title": "No external messaging.", "body": "In demo mode no WhatsApp, email or social messages are sent; delivery states are labeled “simulated”." },
+      { "title": "Cookies.", "body": "Strictly necessary cookies only: a signed session cookie, the selected workspace, language and theme." },
+      { "title": "No compliance claims.", "body": "This software is not certified under DHA, DoH, MOHAP, HIPAA, GDPR or UAE health-data regulations and must not be used for real patient data without an independent regulatory, privacy, security and clinical assessment." }
+    ],
+    "demoSiteBanner": "Fictional demonstration website for portfolio purposes · not a real clinic ·", "demoSiteBack": "Back to ClinicFlow AI",
+    "demoSiteStart": "Start an isolated demo workspace to chat with this clinic's AI assistant. Conversations will appear in your own sandbox inbox.", "demoSiteMeta": "Nova Aesthetic Clinic (fictional demo website)"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "appointments": {
+    "title": "المواعيد", "metaTitle": "موعد", "description": "جميع الأوقات بتوقيت دبي.", "calendarView": "عرض التقويم", "filters": "تصفية المواعيد", "upcoming": "القادمة", "past": "السابقة",
+    "allStatuses": "جميع الحالات", "empty": "لا توجد مواعيد", "emptyDescription": "لا شيء يطابق عوامل التصفية هذه.", "when": "الموعد", "contact": "جهة الاتصال", "service": "الخدمة", "provider": "مقدّم الخدمة",
+    "branch": "الفرع", "status": "الحالة", "calendar": "التقويم", "via": "عبر {channel}", "detailDescription": "{ref} · {date} (توقيت دبي)", "details": "التفاصيل", "contactLabel": "جهة الاتصال:",
+    "leadLabel": "العميل المحتمل:", "viewLead": "عرض العميل المحتمل", "providerLabel": "مقدّم الخدمة:", "branchLabel": "الفرع:", "timeLabel": "الوقت:", "bookedVia": "حُجز عبر:", "calendarSync": "مزامنة التقويم:",
+    "mockCalendar": "تقويم تجريبي — ليس حدثاً حقيقياً في تقويم Google", "adminNotes": "ملاحظات إدارية:", "cancellationReason": "سبب الإلغاء:", "confirmationVia": "التأكيد عبر {channel}: {status} · {date}",
+    "statusHistory": "سجل الحالات", "automationJobs": "مهام الأتمتة", "runs": "موعد التشغيل {date}"
+  },
+  "booking": {
+    "chooseFirst": "اختر خدمة وفرعاً لعرض المواعيد المتاحة.", "fromDate": "ابتداءً من تاريخ", "loadingSlots": "جارٍ تحميل المواعيد المتاحة…", "noSlots": "لا توجد مواعيد متاحة خلال الأيام الثلاثة القادمة. جرّب تاريخاً أو فرعاً آخر.",
+    "availableSlots": "المواعيد المتاحة", "confirmedToast": "تم تأكيد الموعد {ref}", "requestedToast": "تم طلب الموعد {ref}", "newAppointment": "موعد جديد", "bookTitle": "حجز موعد",
+    "bookDescription": "يُعاد التحقق من التوفر على الخادم، وتمنع قاعدة البيانات الحجز المزدوج.", "change": "تغيير", "contact": "جهة الاتصال", "contactSearch": "ابحث بالاسم أو الهاتف أو البريد…",
+    "service": "الخدمة", "select": "اختر…", "branch": "الفرع", "status": "الحالة", "statusConfirmed": "مؤكَّد (يرسل التأكيد ويجدول التذكيرات)", "statusRequested": "مطلوب (بانتظار التأكيد)",
+    "adminNotes": "ملاحظات إدارية", "adminNotesHint": "بدون تفاصيل طبية.", "cancel": "إلغاء", "confirmedDone": "تم تأكيد الموعد", "confirm": "تأكيد", "checkedInDone": "تم تسجيل الحضور", "checkIn": "تسجيل الحضور",
+    "completedDone": "تم التحديد كمكتمل", "complete": "إكمال", "noShowConfirm": "تحديده كعدم حضور؟ سيؤدي ذلك إلى تشغيل مسار استعادة عدم الحضور.", "noShowDone": "تم التحديد كعدم حضور", "noShow": "لم يحضر",
+    "reschedule": "تغيير الموعد", "rescheduleTitle": "تغيير موعد", "rescheduleDescription": "إذا تعذّر تثبيت الوقت الجديد يبقى الموعد الأصلي دون تغيير.",
+    "rescheduledDone": "تم تغيير الموعد", "move": "نقل الموعد", "cancelPrompt": "سبب الإلغاء (إداري)", "cancelledDone": "تم إلغاء الموعد", "cancelAppointment": "إلغاء الموعد"
+  },
+  "calendar": {
+    "title": "التقويم", "description": "توقيت دبي · المواعيد الملغاة مخفية", "previous": "السابق", "next": "التالي", "today": "اليوم", "view": "طريقة عرض التقويم",
+    "views": { "day": "يوم", "week": "أسبوع", "month": "شهر", "agenda": "جدول الأعمال" }, "allBranches": "جميع الفروع", "more": "+{n} أخرى", "emptyAgenda": "لا توجد مواعيد خلال الأيام الأربعة عشر القادمة."
+  },
+  "services": {
+    "title": "الخدمات", "description": "كتالوج وأسعار عرض وهمية (بالدرهم الإماراتي). الأسئلة المتعلقة بملاءمة الخدمة لشخص بعينه تُحال دائماً إلى استشارة مع مختص.", "service": "الخدمة", "category": "الفئة",
+    "duration": "المدة", "price": "السعر", "status": "الحالة", "branchesProviders": "الفروع / مقدمو الخدمة", "edit": "تعديل", "consultationRequired": "تتطلب استشارة", "minutes": "{n} دقيقة", "buffer": "+{n} دقيقة فاصلة",
+    "approved": "معتمد", "notApproved": "غير معتمد — لن يذكره المساعد الذكي", "published": "منشورة", "draft": "مسودة", "inactive": "غير نشطة", "counts": "{branches} فروع · {providers} مقدمي خدمة",
+    "editNamed": "تعديل {name}", "newService": "خدمة جديدة", "editService": "تعديل الخدمة", "formDescription": "لا يذكر المساعد الذكي إلا الخدمات المنشورة ذات الأسعار المعتمدة.",
+    "updatedToast": "تم تحديث الخدمة", "createdToast": "تم إنشاء الخدمة", "nameEn": "الاسم (بالإنجليزية)", "nameAr": "الاسم (بالعربية)", "durationMin": "المدة (دقيقة)", "bufferMin": "الفاصل (دقيقة)",
+    "priceFrom": "السعر من (درهم)", "priceTo": "السعر إلى (درهم)", "adminDescription": "وصف إداري", "adminDescriptionHint": "بدون توصيات علاجية أو ادعاءات بنتائج.",
+    "priceApprovedLabel": "السعر معتمد للعملاء", "requiresConsultation": "تتطلب استشارة", "active": "نشطة", "branches": "الفروع", "providers": "مقدمو الخدمة", "cancel": "إلغاء", "save": "حفظ الخدمة"
+  }
+}

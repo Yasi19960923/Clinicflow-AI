@@ -1,11 +1,18 @@
 {
   "brand": { "name": "ClinicFlow AI", "tagline": "Connect. Automate. Convert." },
   "common": {
-    "save": "Save", "cancel": "Cancel", "create": "Create", "edit": "Edit", "delete": "Delete", "archive": "Archive", "search": "Search",
+    "save": "Save", "saving": "Saving…", "cancel": "Cancel", "create": "Create", "edit": "Edit", "delete": "Delete", "archive": "Archive", "search": "Search",
     "loading": "Loading…", "retry": "Retry", "close": "Close", "confirm": "Confirm", "back": "Back", "next": "Next", "filter": "Filter",
     "all": "All", "none": "None", "yes": "Yes", "no": "No", "export": "Export", "import": "Import", "viewAll": "View all", "language": "Language",
     "syntheticData": "Synthetic demo data", "demoMode": "Demo mode", "signOut": "Sign out", "notifications": "Notifications", "markAllRead": "Mark all as read",
-    "noResults": "No results", "somethingWentWrong": "Something went wrong", "actions": "Actions", "status": "Status", "created": "Created", "updated": "Updated"
+    "noResults": "No results", "somethingWentWrong": "Something went wrong", "actions": "Actions", "status": "Status", "created": "Created", "updated": "Updated",
+    "name": "Name", "phone": "Phone", "email": "Email", "service": "Service", "branch": "Branch", "provider": "Provider", "contact": "Contact", "lead": "Lead",
+    "source": "Source", "stage": "Stage", "score": "Score", "owner": "Owner", "assignee": "Assignee", "unassigned": "Unassigned", "date": "Date", "time": "Time",
+    "notes": "Notes", "reason": "Reason", "priority": "Priority", "channel": "Channel", "type": "Type", "details": "Details", "open": "Open", "view": "View",
+    "add": "Add", "update": "Update", "remove": "Remove", "reset": "Reset", "submit": "Submit", "print": "Print / save as PDF", "previous": "Previous",
+    "page": "Page {page}", "of": "of {total}", "total": "Total", "count": "Count", "day": "Day", "dash": "—", "english": "English", "arabic": "Arabic",
+    "readOnly": "Read-only access.", "ago": "{time}", "minutes": "{n} min", "enabled": "Enabled", "disabled": "Disabled", "description": "Description",
+    "goHome": "Go home", "tryAgain": "Try again", "reference": "Reference: {ref}", "skipToContent": "Skip to content", "required": "Required"
   },
   "nav": {
     "overview": "Overview", "dashboard": "Dashboard", "inbox": "Inbox", "handover": "Handover queue", "leads": "Leads", "contacts": "Contacts",
@@ -13,6 +20,67 @@
     "aiAgent": "AI agent", "automations": "Automations", "analytics": "Analytics", "settings": "Settings", "demo": "Demo center",
     "groupEngage": "Engage", "groupCrm": "CRM", "groupSchedule": "Scheduling", "groupAutomate": "AI & automation", "groupInsights": "Insights",
     "commandPlaceholder": "Search pages and actions…", "toggleSidebar": "Toggle sidebar", "openMenu": "Open menu"
+  },
+  "shell": {
+    "main": "Main", "navigation": "Navigation", "navigationDescription": "Main navigation menu", "home": "ClinicFlow AI home", "workspaces": "Workspaces",
+    "demoBanner": "Isolated demo workspace · synthetic data · external messaging disabled", "demoExpires": "expires {time}",
+    "noNotifications": "No notifications.", "accountMenu": "Account menu", "toggleTheme": "Toggle theme", "commandPalette": "Command palette",
+    "pages": "Pages", "actions": "Actions", "actionNewLead": "New lead", "actionNewAppointment": "New appointment", "actionSimulate": "Simulate WhatsApp message",
+    "actionTestAi": "Test AI assistant", "actionRunJobs": "Run due automation jobs", "notificationsCount": "Notifications ({count})"
+  },
+  "errors": {
+    "UNAUTHENTICATED": "Please sign in again.", "FORBIDDEN": "You don't have permission to do that.", "NOT_FOUND": "We couldn't find that record.",
+    "VALIDATION_FAILED": "Some fields are invalid. Check the form and try again.", "CONFLICT": "This conflicts with a recent change. Refresh and try again.",
+    "RATE_LIMITED": "Too many requests. Please wait a moment.", "PAYLOAD_TOO_LARGE": "The submitted data is too large.", "BAD_REQUEST": "The request couldn't be processed.",
+    "SLOT_UNAVAILABLE": "That time slot is no longer available.", "INVALID_SIGNATURE": "The request signature is invalid.", "UNAVAILABLE": "The service is temporarily unavailable.",
+    "CONFIRMATION_REQUIRED": "Explicit confirmation is required first.", "POLICY_BLOCKED": "Blocked by messaging or safety policy.", "BUDGET_EXCEEDED": "The AI budget limit has been reached.",
+    "INTERNAL_ERROR": "Something went wrong on our side.", "CSRF_REJECTED": "Request rejected for security reasons. Reload the page.", "NETWORK": "Network error. Check your connection.",
+    "reference": "Reference: {ref}", "generic": "Something went wrong", "pageTitle": "Something went wrong", "pageBody": "An unexpected error occurred.", "notFoundTitle": "Page not found",
+    "notFoundBody": "The page you requested doesn't exist or you don't have access to it.", "denied": "You don't have permission to open that page with your current role."
+  },
+  "status": {
+    "NEW": "New", "CONTACTED": "Contacted", "QUALIFIED": "Qualified", "APPOINTMENT_REQUESTED": "Appointment requested", "BOOKED": "Booked", "ATTENDED": "Attended", "CONVERTED": "Converted", "LOST": "Lost",
+    "REQUESTED": "Requested", "PENDING_CONFIRMATION": "Pending confirmation", "CONFIRMED": "Confirmed", "CHECKED_IN": "Checked in", "COMPLETED": "Completed", "CANCELLED": "Cancelled", "NO_SHOW": "No-show",
+    "OPEN": "Open", "WAITING_FOR_CUSTOMER": "Waiting for customer", "HUMAN_HANDOVER": "Human handover", "ASSIGNED": "Assigned", "RESOLVED": "Resolved", "ARCHIVED": "Archived",
+    "PENDING": "Pending", "PROCESSING": "Processing", "SUCCEEDED": "Succeeded", "FAILED": "Failed", "DEAD_LETTER": "Dead letter", "SKIPPED": "Skipped", "RUNNING": "Running",
+    "SCHEDULED": "Scheduled", "PENDING_APPROVAL": "Pending approval", "SENT": "Sent", "QUEUED": "Queued", "DELIVERED": "Delivered", "READ": "Read", "NONE": "None",
+    "NOT_CONFIGURED": "Not configured", "DEMO_MODE": "Demo mode", "CONNECTED": "Connected", "DEGRADED": "Degraded", "ERROR": "Error",
+    "DRAFT": "Draft", "IN_REVIEW": "In review", "PUBLISHED": "Published", "INDEXED": "Indexed", "NOT_INDEXED": "Not indexed",
+    "LOW": "Low", "MEDIUM": "Medium", "HIGH": "High", "URGENT": "Urgent", "NORMAL": "Normal",
+    "SIMULATED": "Simulated", "SYNCED": "Synced", "CONFLICT": "Conflict", "ACTIVE": "Active", "SUSPENDED": "Suspended", "ACCEPTED": "Accepted", "REVOKED": "Revoked", "EXPIRED": "Expired",
+    "MOCK": "Mock", "LIVE": "Live", "DISPATCHED": "Dispatched", "RECEIVED": "Received", "PROCESSED": "Processed", "IGNORED": "Ignored",
+    "REPLIED": "Replied", "HANDOVER": "Handover", "REFUSED": "Refused", "BLOCKED_BY_POLICY": "Blocked by policy", "BUDGET_EXCEEDED": "Budget exceeded", "AI_DISABLED": "AI disabled"
+  },
+  "enums": {
+    "channel": { "WEBSITE": "Website", "WHATSAPP": "WhatsApp", "EMAIL": "Email", "INSTAGRAM": "Instagram", "FACEBOOK": "Facebook", "PHONE": "Phone", "ANY": "Any channel", "WALK_IN": "Walk-in", "MANUAL": "Manual" },
+    "source": { "WHATSAPP": "WhatsApp", "WEBSITE": "Website", "INSTAGRAM": "Instagram", "FACEBOOK": "Facebook", "EMAIL": "Email", "PHONE": "Phone", "WALK_IN": "Walk-in", "GOOGLE_ADS": "Google Ads", "META_ADS": "Meta Ads", "REFERRAL": "Referral", "MANUAL": "Manual" },
+    "category": { "DERMATOLOGY": "Dermatology", "AESTHETIC": "Aesthetic", "LASER": "Laser", "SKIN_CARE": "Skin care", "DENTAL": "Dental", "GENERAL": "General" },
+    "kbCategory": { "CLINIC_INFORMATION": "Clinic information", "BRANCH_LOCATIONS": "Branch locations", "OPENING_HOURS": "Opening hours", "SERVICES": "Services", "ADMIN_FAQ": "Administrative FAQ", "PRICING": "Pricing", "CONSULTATION_POLICY": "Consultation policy", "BOOKING_POLICY": "Booking policy", "CANCELLATION_POLICY": "Cancellation policy", "CONTACT_DETAILS": "Contact details", "PATIENT_INFORMATION": "Patient information" },
+    "role": { "OWNER": "Owner", "ADMIN": "Admin", "MANAGER": "Manager", "RECEPTIONIST": "Receptionist", "AGENT": "Agent", "CLINICIAN": "Clinician", "MARKETER": "Marketer", "VIEWER": "Viewer" },
+    "handoverReason": { "CLINICAL_QUESTION": "Clinical question", "URGENT_HEALTH_CONCERN": "Urgent health concern", "COMPLAINT": "Complaint", "CUSTOMER_REQUEST": "Customer request", "UNVERIFIED_INFORMATION": "Unverified information", "FAILED_OPERATION": "Failed operation", "REPEATED_MISUNDERSTANDING": "Repeated misunderstanding", "INTEGRATION_FAILURE": "Integration failure", "UNAUTHORIZED_REQUEST": "Unauthorized request", "AI_DISABLED": "AI disabled", "BUDGET_EXCEEDED": "Budget exceeded" },
+    "requestedBy": { "AI": "AI", "CUSTOMER": "customer", "AGENT": "staff", "SYSTEM": "system" },
+    "changeSource": { "USER": "staff", "AI": "AI", "AUTOMATION": "automation", "SYSTEM": "system", "IMPORT": "import" },
+    "senderType": { "CUSTOMER": "Customer", "AI": "Flow Assistant", "AGENT": "Agent", "SYSTEM": "System" },
+    "ownerType": { "AI": "AI", "HUMAN": "Human" },
+    "jobType": { "appointment_confirmation": "Appointment confirmation", "appointment_reminder": "Appointment reminder", "appointment_rescheduled": "Reschedule notice", "appointment_cancelled": "Cancellation notice", "calendar_sync": "Calendar sync", "crm_sync": "CRM sync", "no_show_recovery": "No-show recovery", "handover_notify": "Handover notification", "opt_out_cleanup": "Opt-out cleanup", "knowledge_index": "Knowledge indexing", "website_lead_capture": "Website lead capture", "follow_up_scan": "Follow-up scan", "daily_summary": "Daily summary", "retention_purge": "Retention purge", "failure_recovery_scan": "Failure recovery scan", "lead_follow_up": "Lead follow-up" },
+    "provider": { "WHATSAPP": "WhatsApp", "EMAIL": "Email", "INSTAGRAM": "Instagram", "FACEBOOK": "Facebook", "GOOGLE_CALENDAR": "Google Calendar", "EXTERNAL_CRM": "External CRM", "N8N": "n8n", "OPENAI": "OpenAI" },
+    "executor": { "BUILT_IN": "Built-in", "N8N": "n8n", "DEMO_MANUAL": "Manual (demo)" },
+    "taskKind": { "LEAD_FOLLOW_UP": "Lead follow-up", "NO_SHOW_RECOVERY": "No-show recovery", "STAFF_TASK": "Staff task", "CALLBACK": "Callback" },
+    "language": { "en": "English", "ar": "Arabic" },
+    "outcome": { "AI resolved": "AI resolved", "Human resolved": "Human resolved" },
+    "intent": { "greeting": "Greeting", "clinic_information": "Clinic information", "service_inquiry": "Service inquiry", "price_inquiry": "Price inquiry", "opening_hours": "Opening hours", "location_inquiry": "Location inquiry", "appointment_booking": "Appointment booking", "appointment_reschedule": "Reschedule", "appointment_cancellation": "Cancellation", "appointment_status": "Appointment status", "human_support": "Human support", "complaint": "Complaint", "clinical_question": "Clinical question", "urgent_health_concern": "Urgent health concern", "opt_out": "Opt-out", "unknown": "Unknown" },
+    "safety": { "NONE": "None", "CLINICAL": "Clinical", "URGENT": "Urgent", "PROMPT_INJECTION": "Prompt injection", "DATA_REQUEST": "Data request", "SENSITIVE_DATA": "Sensitive data", "ABUSE": "Abuse", "OPT_OUT": "Opt-out" },
+    "templatePurpose": { "APPOINTMENT_CONFIRMATION": "Appointment confirmation", "APPOINTMENT_REMINDER": "Appointment reminder", "APPOINTMENT_RESCHEDULED": "Appointment rescheduled", "APPOINTMENT_CANCELLED": "Appointment cancelled", "CONSULTATION_FOLLOW_UP": "Consultation follow-up", "NO_SHOW_RECOVERY": "No-show recovery", "QUICK_REPLY": "Quick reply", "OPT_OUT_CONFIRMATION": "Opt-out confirmation" }
+  },
+  "notifications": {
+    "NEW_LEAD": "New lead", "NEW_CONVERSATION": "New customer message", "HUMAN_HANDOVER": "Human handover requested", "APPOINTMENT_BOOKED": "Appointment booked",
+    "APPOINTMENT_CANCELLED": "Appointment cancelled", "FOLLOW_UP_DUE": "Follow-up due", "INTEGRATION_DISCONNECTED": "Integration disconnected", "AUTOMATION_FAILED": "Automation failed",
+    "RETRY_EXHAUSTED": "Job moved to dead-letter", "AI_BUDGET_LIMIT": "AI daily budget reached", "DAILY_SUMMARY": "Daily operations summary"
+  },
+  "charts": { "table": "Table", "chart": "Chart", "legend": "Legend", "noData": "No data in this range.", "count": "Count" },
+  "filters": {
+    "label": "Filters", "dateRange": "Date range", "today": "Today", "last7": "Last 7 days", "last30": "Last 30 days", "last90": "Last 90 days", "custom": "Custom range",
+    "from": "From", "to": "To", "branch": "Branch", "allBranches": "All branches", "channel": "Channel", "allChannels": "All channels", "category": "Service category", "allCategories": "All categories"
   },
   "landing": {
     "heroTitle": "Every Inquiry. Every Appointment. One Intelligent Platform.",
@@ -23,7 +91,8 @@
   "auth": {
     "signIn": "Sign in", "signUp": "Create account", "email": "Email", "password": "Password", "fullName": "Full name",
     "forgot": "Forgot password?", "reset": "Reset password", "sendReset": "Send reset link", "newPassword": "New password",
-    "noAccount": "No account yet?", "haveAccount": "Already have an account?", "tryDemo": "Try the isolated demo instead"
+    "noAccount": "No account yet?", "haveAccount": "Already have an account?", "tryDemo": "Try the isolated demo instead",
+    "passwordHint": "At least 10 characters, with letters and a number.", "registerDone": "Account created. Check your email to verify your address, then sign in.", "resetSent": "If an account exists for that email, a reset link has been sent.", "resetDone": "Your password has been updated.", "missingToken": "This link is missing its token. Request a new reset email.", "footer": "Portfolio project · synthetic data only · not for real patient use.", "metaForgot": "Forgot password", "metaRegister": "Create account", "metaReset": "Reset password", "metaInvite": "Accept invitation", "metaLogin": "Sign in", "metaVerify": "Verify email", "verifiedTitle": "Email verified", "verifyInvalidTitle": "Verification link invalid", "verifiedBody": "Your email address is confirmed. You can now sign in.", "verifyInvalidBody": "This link has expired or was already used. Sign in to request a new one.", "goToSignIn": "Go to sign in", "inviteTitle": "Join your clinic workspace", "inviteBody": "Sign in (or create an account) with the invited email address, then accept the invitation.", "acceptInvite": "Accept invitation"
   },
   "widget": {
     "title": "Chat with us", "subtitle": "Flow Assistant · AI assistant", "placeholder": "Type your message…", "send": "Send",
@@ -31,7 +100,5 @@
     "privacy": "Please don't share ID numbers, card details or medical records. Messages are stored to help the clinic reply.",
     "qrServices": "View services", "qrPrices": "Ask about prices", "qrBook": "Book a consultation", "qrHours": "Opening hours", "qrReception": "Contact reception",
     "typing": "Flow Assistant is typing…", "error": "Message not sent. Tap to retry.", "open": "Open chat", "closeChat": "Close chat"
-  },
-  "dashboard": { "title": "Dashboard", "subtitle": "Operational overview" },
-  "inbox": { "title": "Inbox", "composer": "Write a reply…", "internalNote": "Internal note", "aiDraft": "AI draft", "resolve": "Resolve", "reopen": "Reopen", "takeOver": "Take over from AI", "returnToAi": "Return to AI", "assign": "Assign" }
+  }
 }

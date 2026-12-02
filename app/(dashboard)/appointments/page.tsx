@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { CalendarClock } from "lucide-react";
+import { getLocale, getTranslations } from "next-intl/server";
+import { asUiLocale, enumLabeler, statusLabeler } from "@/lib/i18n/labels";
 import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
@@ -9,12 +11,18 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { NewAppointmentDialog } from "@/components/appointments/booking-dialog";
 import { Badge } from "@/components/ui/badge";
 
-export const metadata = { title: "Appointments" };
+export async function generateMetadata() {
+  return { title: (await getTranslations("nav"))("appointments") };
+}
 const STATUSES = ["REQUESTED", "PENDING_CONFIRMATION", "CONFIRMED", "CHECKED_IN", "COMPLETED", "CANCELLED", "NO_SHOW"];
 
 export default async function AppointmentsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const ctx = await requirePage("appointments:read");
+  const locale = asUiLocale(await getLocale());
+  const t = await getTranslations("appointments");
+  const label = enumLabeler(await getTranslations("enums"));
+  const statusLabel = statusLabeler(await getTranslations("status"));
   const when = sp.when === "past" ? "past" : "upcoming";
   const status = sp.status && STATUSES.includes(sp.status) ? sp.status : null;
   const branch = sp.branch && /^[0-9a-f-]{36}$/.test(sp.branch) ? sp.branch : null;
@@ -33,27 +41,27 @@ export default async function AppointmentsPage({ searchParams }: { searchParams:
   const link = (k: string, v: string | null) => { const n = new URLSearchParams(Object.entries(sp).filter(([, x]) => x) as [string, string][]); if (v) n.set(k, v); else n.delete(k); n.delete("new"); return `?${n.toString()}`; };
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Appointments" description="All times shown in Asia/Dubai." actions={<>
-        <Link href="/calendar" className="text-sm text-primary hover:underline">Calendar view</Link>
+      <PageHeader title={t("title")} description={t("description")} actions={<>
+        <Link href="/calendar" className="text-sm text-primary hover:underline">{t("calendarView")}</Link>
         {can(ctx.role, "appointments:write") && <NewAppointmentDialog services={d.services.map((s) => ({ value: s.id, label: s.name }))} branches={d.branches.map((s) => ({ value: s.id, label: s.name }))} initialContact={d.contact ? { id: d.contact.id, name: d.contact.full_name } : null} />}
       </>} />
-      <div className="mb-4 flex flex-wrap gap-2 text-xs">
-        {(["upcoming", "past"] as const).map((w) => <Link key={w} href={link("when", w)} className={`rounded-full border px-3 py-1 ${when === w ? "border-primary bg-accent-soft text-primary" : "border-border"}`}>{w === "upcoming" ? "Upcoming" : "Past"}</Link>)}
-        <span className="mx-1 text-border">|</span>
-        <Link href={link("status", null)} className={`rounded-full border px-3 py-1 ${!status ? "border-primary bg-accent-soft text-primary" : "border-border"}`}>All statuses</Link>
-        {STATUSES.map((s) => <Link key={s} href={link("status", s)} className={`rounded-full border px-3 py-1 ${status === s ? "border-primary bg-accent-soft text-primary" : "border-border"}`}>{s.replaceAll("_", " ").toLowerCase()}</Link>)}
-        <span className="mx-1 text-border">|</span>
+      <nav aria-label={t("filters")} className="mb-4 flex flex-wrap gap-2 text-xs">
+        {(["upcoming", "past"] as const).map((w) => <Link key={w} href={link("when", w)} aria-current={when === w ? "page" : undefined} className={`rounded-full border px-3 py-1 ${when === w ? "border-primary bg-accent-soft text-primary" : "border-border"}`}>{w === "upcoming" ? t("upcoming") : t("past")}</Link>)}
+        <span aria-hidden className="mx-1 text-border">|</span>
+        <Link href={link("status", null)} className={`rounded-full border px-3 py-1 ${!status ? "border-primary bg-accent-soft text-primary" : "border-border"}`}>{t("allStatuses")}</Link>
+        {STATUSES.map((s) => <Link key={s} href={link("status", s)} className={`rounded-full border px-3 py-1 ${status === s ? "border-primary bg-accent-soft text-primary" : "border-border"}`}>{statusLabel(s)}</Link>)}
+        <span aria-hidden className="mx-1 text-border">|</span>
         {d.branches.map((b) => <Link key={b.id} href={link("branch", branch === b.id ? null : b.id)} className={`rounded-full border px-3 py-1 ${branch === b.id ? "border-primary bg-accent-soft text-primary" : "border-border"}`}>{b.name}</Link>)}
-      </div>
-      {d.rows.length === 0 ? <EmptyState icon={<CalendarClock />} title="No appointments" description="Nothing matches these filters." /> : (
+      </nav>
+      {d.rows.length === 0 ? <EmptyState icon={<CalendarClock />} title={t("empty")} description={t("emptyDescription")} /> : (
         <Card><Table>
-          <THead><tr><TH>When</TH><TH>Contact</TH><TH className="hidden md:table-cell">Service</TH><TH className="hidden lg:table-cell">Provider</TH><TH className="hidden md:table-cell">Branch</TH><TH>Status</TH><TH className="hidden lg:table-cell">Calendar</TH></tr></THead>
+          <THead><tr><TH>{t("when")}</TH><TH>{t("contact")}</TH><TH className="hidden md:table-cell">{t("service")}</TH><TH className="hidden lg:table-cell">{t("provider")}</TH><TH className="hidden md:table-cell">{t("branch")}</TH><TH>{t("status")}</TH><TH className="hidden lg:table-cell">{t("calendar")}</TH></tr></THead>
           <TBody>{d.rows.map((a) => <TR key={a.id}>
-            <TD className="whitespace-nowrap"><Link href={`/appointments/${a.id}`} className="font-medium hover:text-primary">{formatDateTime(a.starts_at, "en", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })}</Link><div className="text-xs text-muted-foreground">{a.reference}</div></TD>
-            <TD>{a.contact}<div className="text-xs text-muted-foreground">via {a.source_channel.toLowerCase()}</div></TD>
+            <TD className="whitespace-nowrap"><Link href={`/appointments/${a.id}`} className="font-medium hover:text-primary">{formatDateTime(a.starts_at, locale, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })}</Link><div className="text-xs text-muted-foreground">{a.reference}</div></TD>
+            <TD>{a.contact}<div className="text-xs text-muted-foreground">{t("via", { channel: label("channel", a.source_channel) })}</div></TD>
             <TD className="hidden md:table-cell">{a.service}</TD><TD className="hidden lg:table-cell">{a.provider}</TD><TD className="hidden md:table-cell">{a.branch}</TD>
             <TD><StatusBadge value={a.status} /></TD>
-            <TD className="hidden lg:table-cell"><Badge tone={a.calendar_sync_status === "FAILED" ? "danger" : a.calendar_sync_status === "SIMULATED" ? "info" : "neutral"}>{a.calendar_sync_status.toLowerCase().replace("_", " ")}</Badge></TD>
+            <TD className="hidden lg:table-cell"><Badge tone={a.calendar_sync_status === "FAILED" ? "danger" : a.calendar_sync_status === "SIMULATED" ? "info" : "neutral"}>{statusLabel(a.calendar_sync_status)}</Badge></TD>
           </TR>)}</TBody>
         </Table></Card>
       )}

@@ -1,5 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
+import { MESSAGES } from "@/messages";
 
 export const LOCALES = ["en", "ar"] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -19,6 +20,5 @@ export default getRequestConfig(async () => {
     const accept = (await headers()).get("accept-language") ?? "";
     if (/^ar\b/i.test(accept)) locale = "ar";
   }
-  const messages = (await import(`../../messages/${locale}.json`)).default;
-  return { locale, messages, timeZone: "Asia/Dubai" };
+  return { locale, messages: MESSAGES[locale], timeZone: "Asia/Dubai" };
 });

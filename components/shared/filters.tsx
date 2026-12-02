@@ -1,11 +1,15 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { NativeSelect, Input } from "@/components/ui/input";
+import { enumLabeler } from "@/lib/i18n/labels";
 
 export type Option = { value: string; label: string };
 
 /** URL-driven filter bar (one row above charts). */
 export function FilterBar({ branches, showChannel = true, showCategory = true }: { branches: Option[]; showChannel?: boolean; showCategory?: boolean }) {
+  const t = useTranslations("filters");
+  const label = enumLabeler(useTranslations("enums"));
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -17,34 +21,34 @@ export function FilterBar({ branches, showChannel = true, showCategory = true }:
   };
   const range = params.get("range") ?? "30d";
   return (
-    <div className="no-print mb-5 flex flex-wrap items-end gap-2" role="group" aria-label="Filters">
-      <label className="grid gap-1 text-xs text-muted-foreground">Date range
+    <div className="no-print mb-5 flex flex-wrap items-end gap-2" role="group" aria-label={t("label")}>
+      <label className="grid gap-1 text-xs text-muted-foreground">{t("dateRange")}
         <NativeSelect value={range} onChange={(e) => set("range", e.target.value)} className="h-8 w-36">
-          <option value="today">Today</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option><option value="custom">Custom range</option>
+          <option value="today">{t("today")}</option><option value="7d">{t("last7")}</option><option value="30d">{t("last30")}</option><option value="90d">{t("last90")}</option><option value="custom">{t("custom")}</option>
         </NativeSelect>
       </label>
       {range === "custom" && (
         <>
-          <label className="grid gap-1 text-xs text-muted-foreground">From<Input type="date" className="h-8 w-38" defaultValue={params.get("from") ?? ""} onChange={(e) => set("from", e.target.value)} /></label>
-          <label className="grid gap-1 text-xs text-muted-foreground">To<Input type="date" className="h-8 w-38" defaultValue={params.get("to") ?? ""} onChange={(e) => set("to", e.target.value)} /></label>
+          <label className="grid gap-1 text-xs text-muted-foreground">{t("from")}<Input type="date" className="h-8 w-38" defaultValue={params.get("from") ?? ""} onChange={(e) => set("from", e.target.value)} /></label>
+          <label className="grid gap-1 text-xs text-muted-foreground">{t("to")}<Input type="date" className="h-8 w-38" defaultValue={params.get("to") ?? ""} onChange={(e) => set("to", e.target.value)} /></label>
         </>
       )}
-      <label className="grid gap-1 text-xs text-muted-foreground">Branch
+      <label className="grid gap-1 text-xs text-muted-foreground">{t("branch")}
         <NativeSelect value={params.get("branch") ?? ""} onChange={(e) => set("branch", e.target.value)} className="h-8 w-40">
-          <option value="">All branches</option>{branches.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
+          <option value="">{t("allBranches")}</option>{branches.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
         </NativeSelect>
       </label>
       {showChannel && (
-        <label className="grid gap-1 text-xs text-muted-foreground">Channel
+        <label className="grid gap-1 text-xs text-muted-foreground">{t("channel")}
           <NativeSelect value={params.get("channel") ?? ""} onChange={(e) => set("channel", e.target.value)} className="h-8 w-36">
-            <option value="">All channels</option>{["WHATSAPP", "WEBSITE", "EMAIL", "INSTAGRAM", "FACEBOOK"].map((c) => <option key={c} value={c}>{c.charAt(0) + c.slice(1).toLowerCase()}</option>)}
+            <option value="">{t("allChannels")}</option>{["WHATSAPP", "WEBSITE", "EMAIL", "INSTAGRAM", "FACEBOOK"].map((c) => <option key={c} value={c}>{label("channel", c)}</option>)}
           </NativeSelect>
         </label>
       )}
       {showCategory && (
-        <label className="grid gap-1 text-xs text-muted-foreground">Service category
+        <label className="grid gap-1 text-xs text-muted-foreground">{t("category")}
           <NativeSelect value={params.get("category") ?? ""} onChange={(e) => set("category", e.target.value)} className="h-8 w-40">
-            <option value="">All categories</option>{["DERMATOLOGY", "AESTHETIC", "LASER", "SKIN_CARE", "DENTAL", "GENERAL"].map((c) => <option key={c} value={c}>{c.replace("_", " ").toLowerCase()}</option>)}
+            <option value="">{t("allCategories")}</option>{["DERMATOLOGY", "AESTHETIC", "LASER", "SKIN_CARE", "DENTAL", "GENERAL"].map((c) => <option key={c} value={c}>{label("category", c)}</option>)}
           </NativeSelect>
         </label>
       )}

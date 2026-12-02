@@ -1,7 +1,9 @@
 "use client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { mutate } from "@/lib/api/client";
+import { enumLabeler } from "@/lib/i18n/labels";
 import { Button } from "@/components/ui/button";
 import { Field, Input, NativeSelect } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
@@ -9,35 +11,38 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
 type Pref = { channel: string; marketingOptIn: boolean; serviceOptIn: boolean; optedOut: boolean };
 
 export function ContactEditor({ id, fullName, phone, email, language, prefs, canWrite }: { id: string; fullName: string; phone: string | null; email: string | null; language: string; prefs: Pref[]; canWrite: boolean }) {
+  const t = useTranslations("contacts");
+  const label = enumLabeler(useTranslations("enums"));
   const router = useRouter();
   const [state, setState] = React.useState(prefs);
   const save = async (body: Record<string, unknown>, success: string) => { if (await mutate(`/api/contacts/${id}`, body, { method: "PATCH", success })) router.refresh(); };
   return (
     <div className="grid gap-4">
-      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); save({ fullName: f.get("fullName"), phone: f.get("phone") || null, email: f.get("email") || null, preferredLanguage: f.get("lang") }, "Contact saved"); }}>
-        <Field label="Full name" htmlFor="fullName"><Input id="fullName" name="fullName" defaultValue={fullName} disabled={!canWrite} required /></Field>
-        <Field label="Preferred language" htmlFor="lang"><NativeSelect id="lang" name="lang" defaultValue={language} disabled={!canWrite}><option value="en">English</option><option value="ar">Arabic</option></NativeSelect></Field>
-        <Field label="Mobile" htmlFor="phone"><Input id="phone" name="phone" defaultValue={phone ?? ""} disabled={!canWrite} /></Field>
-        <Field label="Email" htmlFor="email"><Input id="email" name="email" type="email" defaultValue={email ?? ""} disabled={!canWrite} /></Field>
-        {canWrite && <div className="sm:col-span-2"><Button type="submit" size="sm">Save contact</Button></div>}
+      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); save({ fullName: f.get("fullName"), phone: f.get("phone") || null, email: f.get("email") || null, preferredLanguage: f.get("lang") }, t("savedToast")); }}>
+        <Field label={t("fullName")} htmlFor="fullName"><Input id="fullName" name="fullName" defaultValue={fullName} disabled={!canWrite} required /></Field>
+        <Field label={t("preferredLanguage")} htmlFor="lang"><NativeSelect id="lang" name="lang" defaultValue={language} disabled={!canWrite}><option value="en">{label("language", "en")}</option><option value="ar">{label("language", "ar")}</option></NativeSelect></Field>
+        <Field label={t("mobile")} htmlFor="phone"><Input id="phone" name="phone" dir="ltr" defaultValue={phone ?? ""} disabled={!canWrite} /></Field>
+        <Field label={t("email")} htmlFor="email"><Input id="email" name="email" type="email" dir="ltr" defaultValue={email ?? ""} disabled={!canWrite} /></Field>
+        {canWrite && <div className="sm:col-span-2"><Button type="submit" size="sm">{t("save")}</Button></div>}
       </form>
       <fieldset className="grid gap-2">
-        <legend className="mb-1 text-sm font-medium">Communication preferences & consent</legend>
-        <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-xs text-muted-foreground"><tr><th className="py-1 text-start">Channel</th><th className="py-1 text-start">Follow-ups (consent)</th><th className="py-1 text-start">Service messages</th><th className="py-1 text-start">Status</th></tr></thead>
+        <legend className="mb-1 text-sm font-medium">{t("prefsTitle")}</legend>
+        <div className="relative overflow-x-auto"><table className="w-full text-sm"><thead className="text-xs text-muted-foreground"><tr><th scope="col" className="py-1 text-start">{t("channel")}</th><th scope="col" className="py-1 text-start">{t("followUpConsent")}</th><th scope="col" className="py-1 text-start">{t("serviceMessages")}</th><th scope="col" className="py-1 text-start">{t("status")}</th></tr></thead>
           <tbody>{state.map((p, i) => (
             <tr key={p.channel} className="border-t border-border">
-              <td className="py-1.5">{p.channel.toLowerCase()}</td>
-              <td><input type="checkbox" aria-label={`${p.channel} follow-up consent`} disabled={!canWrite} checked={p.marketingOptIn} onChange={(e) => setState((s) => s.map((x, j) => j === i ? { ...x, marketingOptIn: e.target.checked } : x))} /></td>
-              <td><input type="checkbox" aria-label={`${p.channel} service messages`} disabled={!canWrite} checked={p.serviceOptIn} onChange={(e) => setState((s) => s.map((x, j) => j === i ? { ...x, serviceOptIn: e.target.checked } : x))} /></td>
-              <td className="text-xs">{p.optedOut ? <span className="text-danger">Opted out</span> : "Active"}</td>
+              <td className="py-1.5">{label("channel", p.channel)}</td>
+              <td><input type="checkbox" aria-label={t("followUpConsentFor", { channel: label("channel", p.channel) })} disabled={!canWrite} checked={p.marketingOptIn} onChange={(e) => setState((s) => s.map((x, j) => j === i ? { ...x, marketingOptIn: e.target.checked } : x))} /></td>
+              <td><input type="checkbox" aria-label={t("serviceMessagesFor", { channel: label("channel", p.channel) })} disabled={!canWrite} checked={p.serviceOptIn} onChange={(e) => setState((s) => s.map((x, j) => j === i ? { ...x, serviceOptIn: e.target.checked } : x))} /></td>
+              <td className="text-xs">{p.optedOut ? <span className="text-danger">{t("optedOut")}</span> : t("active")}</td>
             </tr>))}</tbody></table></div>
-        {canWrite && <div><Button size="sm" variant="outline" onClick={() => save({ preferences: state.map(({ channel, marketingOptIn, serviceOptIn }) => ({ channel, marketingOptIn, serviceOptIn })) }, "Preferences saved (consent events recorded)")}>Save preferences</Button></div>}
+        {canWrite && <div><Button size="sm" variant="outline" onClick={() => save({ preferences: state.map(({ channel, marketingOptIn, serviceOptIn }) => ({ channel, marketingOptIn, serviceOptIn })) }, t("prefsSavedToast"))}>{t("savePrefs")}</Button></div>}
       </fieldset>
     </div>
   );
 }
 
 export function MergeDialog({ primaryId, candidates }: { primaryId: string; candidates: Array<{ id: string; label: string; reason: string }> }) {
+  const t = useTranslations("contacts");
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [dupId, setDupId] = React.useState(candidates[0]?.id ?? "");
@@ -45,11 +50,11 @@ export function MergeDialog({ primaryId, candidates }: { primaryId: string; cand
   if (candidates.length === 0) return null;
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild><Button variant="outline" size="sm">Review possible duplicates ({candidates.length})</Button></DialogTrigger>
-      <DialogContent title="Merge contacts" description="Merging moves leads, conversations, appointments and follow-ups to this contact. The duplicate is kept as a merged record for audit. This cannot be undone automatically.">
-        <Field label="Duplicate to merge into this contact" htmlFor="dup"><NativeSelect id="dup" value={dupId} onChange={(e) => setDupId(e.target.value)}>{candidates.map((c) => <option key={c.id} value={c.id}>{c.label} — {c.reason}</option>)}</NativeSelect></Field>
-        <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-1" />I have verified these records belong to the same person.</label>
-        <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button><Button variant="destructive" disabled={!ack || !dupId} onClick={async () => { if (await mutate("/api/contacts/merge", { primaryId, duplicateId: dupId, confirm: true }, { success: "Contacts merged" })) { setOpen(false); router.refresh(); } }}>Merge contacts</Button></div>
+      <DialogTrigger asChild><Button variant="outline" size="sm">{t("reviewDuplicates", { count: candidates.length })}</Button></DialogTrigger>
+      <DialogContent title={t("mergeTitle")} description={t("mergeDescription")}>
+        <Field label={t("mergeField")} htmlFor="dup"><NativeSelect id="dup" value={dupId} onChange={(e) => setDupId(e.target.value)}>{candidates.map((c) => <option key={c.id} value={c.id}>{c.label} — {c.reason}</option>)}</NativeSelect></Field>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-1" />{t("mergeAck")}</label>
+        <div className="flex justify-end gap-2"><Button variant="ghost" onClick={() => setOpen(false)}>{t("cancel")}</Button><Button variant="destructive" disabled={!ack || !dupId} onClick={async () => { if (await mutate("/api/contacts/merge", { primaryId, duplicateId: dupId, confirm: true }, { success: t("mergedToast") })) { setOpen(false); router.refresh(); } }}>{t("mergeButton")}</Button></div>
       </DialogContent>
     </Dialog>
   );

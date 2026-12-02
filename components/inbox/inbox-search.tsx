@@ -1,9 +1,12 @@
 "use client";
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Input, NativeSelect } from "@/components/ui/input";
 
 export function InboxSearch() {
+  const t = useTranslations("inbox");
+  const ts = useTranslations("status");
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -15,12 +18,12 @@ export function InboxSearch() {
   React.useEffect(() => { const id = setInterval(() => router.refresh(), 20_000); return () => clearInterval(id); }, [router]);
   return (
     <div className="grid gap-2">
-      <Input aria-label="Search conversations" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} className="h-8" />
+      <Input aria-label={t("searchLabel")} placeholder={t("searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)} className="h-8" />
       <div className="flex gap-2">
-        <NativeSelect aria-label="Status filter" className="h-8 text-xs" value={params.get("status") ?? ""} onChange={(e) => set("status", e.target.value)}>
-          <option value="">Active (not archived)</option><option value="OPEN">Open</option><option value="WAITING_FOR_CUSTOMER">Waiting for customer</option><option value="HUMAN_HANDOVER">Human handover</option><option value="ASSIGNED">Assigned</option><option value="RESOLVED">Resolved</option><option value="ARCHIVED">Archived</option>
+        <NativeSelect aria-label={t("statusFilter")} className="h-8 text-xs" value={params.get("status") ?? ""} onChange={(e) => set("status", e.target.value)}>
+          <option value="">{t("activeFilter")}</option>{["OPEN", "WAITING_FOR_CUSTOMER", "HUMAN_HANDOVER", "ASSIGNED", "RESOLVED", "ARCHIVED"].map((s) => <option key={s} value={s}>{ts(s)}</option>)}
         </NativeSelect>
-        <label className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><input type="checkbox" checked={params.get("mine") === "1"} onChange={(e) => set("mine", e.target.checked ? "1" : "")} />Mine</label>
+        <label className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"><input type="checkbox" checked={params.get("mine") === "1"} onChange={(e) => set("mine", e.target.checked ? "1" : "")} />{t("mine")}</label>
       </div>
     </div>
   );

@@ -1,8 +1,10 @@
 import Link from "next/link";
+import { getLocale, getTranslations } from "next-intl/server";
 import { AlertTriangle, CalendarCheck, Clock, Headset, Inbox, ListTodo, Sparkles, Target, TrendingUp, Users } from "lucide-react";
 import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { pct } from "@/lib/utils";
+import { asUiLocale, enumLabeler, statusLabeler } from "@/lib/i18n/labels";
 import { getBreakdowns, getKpis, getSeries, rangeFromPreset } from "@/features/analytics/queries";
 import { PageHeader, StatusBadge, formatDateTime, relativeTime, EmptyState } from "@/components/shared/page";
 import { FilterBar } from "@/components/shared/filters";
@@ -10,18 +12,25 @@ import { Kpi } from "@/components/shared/kpi";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarList, ChartFrame, ColumnChart, SERIES, SplitBar, TrendChart } from "@/components/charts/charts";
 
-export const metadata = { title: "Dashboard" };
+export async function generateMetadata() {
+  return { title: (await getTranslations("dashboard"))("title") };
+}
 
-function duration(seconds: number | null) {
+function duration(seconds: number | null, t: (k: string, v: Record<string, string | number>) => string) {
   if (seconds == null) return "—";
-  if (seconds < 90) return `${Math.round(seconds)}s`;
-  if (seconds < 5400) return `${Math.round(seconds / 60)}m`;
-  return `${(seconds / 3600).toFixed(1)}h`;
+  if (seconds < 90) return t("durationSeconds", { n: Math.round(seconds) });
+  if (seconds < 5400) return t("durationMinutes", { n: Math.round(seconds / 60) });
+  return t("durationHours", { n: (seconds / 3600).toFixed(1) });
 }
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const ctx = await requirePage();
+  const locale = asUiLocale(await getLocale());
+  const t = await getTranslations("dashboard");
+  const te = await getTranslations("errors");
+  const label = enumLabeler(await getTranslations("enums"));
+  const status = statusLabeler(await getTranslations("status"));
   const range = rangeFromPreset(sp.range, new Date(), { from: sp.from, to: sp.to });
   const filters = { from: range.from, to: range.to, branchId: sp.branch && /^[0-9a-f-]{36}$/.test(sp.branch) ? sp.branch : null, channel: sp.channel ?? null, category: sp.category ?? null };
   const data = await withUser(ctx.userId, async (tx) => {
@@ -49,69 +58,72 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   });
   const { kpis } = data;
   const trend = data.series.map((s) => ({ label: s.day.slice(5), leads: s.leads, appointments: s.appointments }));
+  const funnel = data.breakdowns.funnel.map((f) => ({ label: status(f.label), value: f.value }));
+  const bySource = data.breakdowns.bySource.map((f) => ({ label: label("source", f.label), value: f.value }));
+  const apptStatus = data.breakdowns.apptStatus.map((f) => ({ label: status(f.label), value: f.value }));
 
   return (
     <div className="mx-auto max-w-7xl">
-      {sp.denied === "1" && <p role="alert" className="mb-4 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm text-warning">You don&apos;t have permission to open that page with your current role.</p>}
-      <PageHeader title="Dashboard" description={`${ctx.org.organizationName} · ${formatDateTime(range.from, "en", { dateStyle: "medium" })} – ${formatDateTime(range.to, "en", { dateStyle: "medium" })} (Asia/Dubai)`} synthetic={data.synthetic} />
+      {sp.denied === "1" && <p role="alert" className="mb-4 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm text-warning">{te("denied")}</p>}
+      <PageHeader title={t("title")} description={t("rangeDescription", { org: ctx.org.organizationName, from: formatDateTime(range.from, locale, { dateStyle: "medium" }), to: formatDateTime(range.to, locale, { dateStyle: "medium" }) })} synthetic={data.synthetic} />
       <FilterBar branches={data.branches.map((b) => ({ value: b.id, label: b.name }))} />
 
-      <section aria-label="Key metrics" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <Kpi label="Total leads" value={kpis.totalLeads} icon={<Users />} hint="Created in range" />
-        <Kpi label="New leads today" value={kpis.newLeadsToday} icon={<TrendingUp />} />
-        <Kpi label="Qualified leads" value={kpis.qualifiedLeads} icon={<Target />} hint="Reached QUALIFIED" />
-        <Kpi label="Appointments booked" value={kpis.appointmentsBooked} icon={<CalendarCheck />} hint="Created in range, not cancelled" />
-        <Kpi label="Completed appointments" value={kpis.completedAppointments} icon={<CalendarCheck />} />
-        <Kpi label="Pending follow-ups" value={kpis.pendingFollowUps} icon={<ListTodo />} />
-        <Kpi label="Unread conversations" value={kpis.unreadConversations} icon={<Inbox />} />
-        <Kpi label="AI-resolved conversations" value={kpis.aiResolved} icon={<Sparkles />} hint={`AI resolution rate ${pct(kpis.aiResolutionRate)}`} />
-        <Kpi label="Avg first response" value={duration(kpis.avgFirstResponseSeconds)} icon={<Clock />} />
-        <Kpi label="Lead → booking" value={pct(kpis.leadToBookingConversion)} icon={<Target />} hint="Distinct leads in cohort" />
+      <section aria-label={t("keyMetrics")} className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <Kpi label={t("kpiTotalLeads")} value={kpis.totalLeads} icon={<Users />} hint={t("kpiTotalLeadsHint")} />
+        <Kpi label={t("kpiNewToday")} value={kpis.newLeadsToday} icon={<TrendingUp />} />
+        <Kpi label={t("kpiQualified")} value={kpis.qualifiedLeads} icon={<Target />} hint={t("kpiQualifiedHint")} />
+        <Kpi label={t("kpiBooked")} value={kpis.appointmentsBooked} icon={<CalendarCheck />} hint={t("kpiBookedHint")} />
+        <Kpi label={t("kpiCompleted")} value={kpis.completedAppointments} icon={<CalendarCheck />} />
+        <Kpi label={t("kpiFollowUps")} value={kpis.pendingFollowUps} icon={<ListTodo />} />
+        <Kpi label={t("kpiUnread")} value={kpis.unreadConversations} icon={<Inbox />} />
+        <Kpi label={t("kpiAiResolved")} value={kpis.aiResolved} icon={<Sparkles />} hint={t("kpiAiResolvedHint", { rate: pct(kpis.aiResolutionRate) })} />
+        <Kpi label={t("kpiFirstResponse")} value={duration(kpis.avgFirstResponseSeconds, t)} icon={<Clock />} />
+        <Kpi label={t("kpiConversion")} value={pct(kpis.leadToBookingConversion)} icon={<Target />} hint={t("kpiConversionHint")} />
       </section>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2"><CardContent className="pt-4">
-          <ChartFrame title="Leads and bookings per day" description="Daily counts, Asia/Dubai calendar days" legend={[{ label: "Leads", color: SERIES[0]! }, { label: "Appointments booked", color: SERIES[2]! }]}
-            table={{ columns: ["Day", "Leads", "Appointments"], rows: data.series.map((s) => [s.day, s.leads, s.appointments]) }}>
-            <TrendChart data={trend} series={[{ key: "leads", label: "Leads", color: SERIES[0]! }, { key: "appointments", label: "Appointments booked", color: SERIES[2]! }]} />
+          <ChartFrame title={t("chartTrend")} description={t("chartTrendDescription")} legend={[{ label: t("leads"), color: SERIES[0]! }, { label: t("appointmentsBooked"), color: SERIES[2]! }]}
+            table={{ columns: [t("day"), t("leads"), t("appointments")], rows: data.series.map((s) => [s.day, s.leads, s.appointments]) }}>
+            <TrendChart data={trend} series={[{ key: "leads", label: t("leads"), color: SERIES[0]! }, { key: "appointments", label: t("appointmentsBooked"), color: SERIES[2]! }]} />
           </ChartFrame>
         </CardContent></Card>
         <Card><CardContent className="pt-4">
-          <ChartFrame title="Conversion funnel" description="Leads in cohort that reached each stage" table={{ columns: ["Stage", "Leads"], rows: data.breakdowns.funnel.map((f) => [f.label, f.value]) }}>
-            <BarList data={data.breakdowns.funnel} />
+          <ChartFrame title={t("chartFunnel")} description={t("chartFunnelDescription")} table={{ columns: [t("stage"), t("leads")], rows: funnel.map((f) => [f.label, f.value]) }}>
+            <BarList data={funnel} />
           </ChartFrame>
         </CardContent></Card>
         <Card><CardContent className="pt-4">
-          <ChartFrame title="Leads by source" table={{ columns: ["Source", "Leads"], rows: data.breakdowns.bySource.map((f) => [f.label, f.value]) }}>
-            <BarList data={data.breakdowns.bySource} color={SERIES[2]} />
+          <ChartFrame title={t("chartSource")} table={{ columns: [t("source"), t("leads")], rows: bySource.map((f) => [f.label, f.value]) }}>
+            <BarList data={bySource} color={SERIES[2]} />
           </ChartFrame>
         </CardContent></Card>
         <Card><CardContent className="pt-4">
-          <ChartFrame title="Appointments by service" table={{ columns: ["Service", "Appointments"], rows: data.breakdowns.byService.map((f) => [f.label, f.value]) }}>
+          <ChartFrame title={t("chartService")} table={{ columns: [t("service"), t("appointments")], rows: data.breakdowns.byService.map((f) => [f.label, f.value]) }}>
             <BarList data={data.breakdowns.byService} color={SERIES[0]} />
           </ChartFrame>
         </CardContent></Card>
         <Card><CardContent className="pt-4 space-y-5">
-          <ChartFrame title="Appointment status" table={{ columns: ["Status", "Appointments"], rows: data.breakdowns.apptStatus.map((f) => [f.label, f.value]) }}>
-            <ColumnChart data={data.breakdowns.apptStatus.map((s) => ({ label: s.label.replace("_", " ").slice(0, 10), value: s.value }))} height={160} />
+          <ChartFrame title={t("chartApptStatus")} table={{ columns: [t("status"), t("appointments")], rows: apptStatus.map((f) => [f.label, f.value]) }}>
+            <ColumnChart data={apptStatus.map((s) => ({ label: s.label.slice(0, 12), value: s.value }))} height={160} />
           </ChartFrame>
-          <ChartFrame title="AI vs human resolution" table={{ columns: ["Outcome", "Conversations"], rows: data.breakdowns.outcomes.map((f) => [f.label, f.value]) }}>
-            <SplitBar parts={["AI resolved", "Human resolved"].map((l, i) => ({ label: l, value: data.breakdowns.outcomes.find((o) => o.label === l)?.value ?? 0, color: SERIES[i === 0 ? 0 : 2]! }))} />
+          <ChartFrame title={t("chartResolution")} table={{ columns: [t("outcome"), t("conversations")], rows: data.breakdowns.outcomes.map((f) => [label("outcome", f.label), f.value]) }}>
+            <SplitBar parts={["AI resolved", "Human resolved"].map((l, i) => ({ label: label("outcome", l), value: data.breakdowns.outcomes.find((o) => o.label === l)?.value ?? 0, color: SERIES[i === 0 ? 0 : 2]! }))} />
           </ChartFrame>
-          <p className="text-xs text-muted-foreground">Automation success rate: <span className="font-medium text-foreground">{pct(kpis.automationSuccessRate)}</span> (succeeded ÷ terminal executions)</p>
+          <p className="text-xs text-muted-foreground">{t("automationSuccess")} <span className="font-medium text-foreground">{pct(kpis.automationSuccessRate)}</span> {t("automationSuccessHint")}</p>
         </CardContent></Card>
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <Card>
-          <CardHeader className="flex-row items-center justify-between"><CardTitle>Upcoming appointments</CardTitle><Link href="/calendar" className="text-xs text-primary hover:underline">Calendar</Link></CardHeader>
+          <CardHeader className="flex-row items-center justify-between"><CardTitle>{t("upcoming")}</CardTitle><Link href="/calendar" className="text-xs text-primary hover:underline">{t("calendarLink")}</Link></CardHeader>
           <CardContent>
-            {data.upcoming.length === 0 ? <EmptyState title="No upcoming appointments" /> : (
+            {data.upcoming.length === 0 ? <EmptyState title={t("noUpcoming")} /> : (
               <ul className="divide-y divide-border">
                 {data.upcoming.map((a) => (
                   <li key={a.id}><Link href={`/appointments/${a.id}`} className="flex items-center justify-between gap-2 py-2 text-sm hover:text-primary">
                     <span className="min-w-0"><span className="block truncate font-medium">{a.contact}</span><span className="block truncate text-xs text-muted-foreground">{a.service} · {a.branch}</span></span>
-                    <span className="shrink-0 text-end text-xs"><span className="block">{formatDateTime(a.starts_at, "en", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })}</span><StatusBadge value={a.status} /></span>
+                    <span className="shrink-0 text-end text-xs"><span className="block">{formatDateTime(a.starts_at, locale, { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })}</span><StatusBadge value={a.status} /></span>
                   </Link></li>
                 ))}
               </ul>
@@ -119,13 +131,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="flex-row items-center justify-between"><CardTitle className="flex items-center gap-2"><Headset className="size-4" />Pending human handovers</CardTitle><Link href="/handover" className="text-xs text-primary hover:underline">Queue</Link></CardHeader>
+          <CardHeader className="flex-row items-center justify-between"><CardTitle className="flex items-center gap-2"><Headset className="size-4" />{t("pendingHandovers")}</CardTitle><Link href="/handover" className="text-xs text-primary hover:underline">{t("queueLink")}</Link></CardHeader>
           <CardContent>
-            {data.handovers.length === 0 ? <EmptyState title="No pending handovers" /> : (
+            {data.handovers.length === 0 ? <EmptyState title={t("noHandovers")} /> : (
               <ul className="divide-y divide-border">
                 {data.handovers.map((h) => (
                   <li key={h.id}><Link href={`/inbox/${h.conversation_id}`} className="flex items-center justify-between gap-2 py-2 text-sm hover:text-primary">
-                    <span className="min-w-0"><span className="block truncate font-medium">{h.contact}</span><span className="block text-xs text-muted-foreground">{h.reason.replaceAll("_", " ").toLowerCase()} · {relativeTime(h.created_at)}</span></span>
+                    <span className="min-w-0"><span className="block truncate font-medium">{h.contact}</span><span className="block text-xs text-muted-foreground">{label("handoverReason", h.reason)} · {relativeTime(h.created_at, locale)}</span></span>
                     <StatusBadge value={h.priority} />
                   </Link></li>
                 ))}
@@ -134,23 +146,23 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="flex-row items-center justify-between"><CardTitle className="flex items-center gap-2"><AlertTriangle className="size-4 text-warning" />Failed automation alerts</CardTitle><Link href="/automations" className="text-xs text-primary hover:underline">Automations</Link></CardHeader>
+          <CardHeader className="flex-row items-center justify-between"><CardTitle className="flex items-center gap-2"><AlertTriangle className="size-4 text-warning" />{t("failedAlerts")}</CardTitle><Link href="/automations" className="text-xs text-primary hover:underline">{t("automationsLink")}</Link></CardHeader>
           <CardContent>
-            {data.failures.length === 0 ? <EmptyState title="No failed jobs" /> : (
+            {data.failures.length === 0 ? <EmptyState title={t("noFailures")} /> : (
               <ul className="divide-y divide-border">
                 {data.failures.map((j) => (
                   <li key={j.id} className="flex items-center justify-between gap-2 py-2 text-sm">
-                    <span className="min-w-0"><span className="block truncate font-medium">{j.job_type.replaceAll("_", " ")}</span><span className="block text-xs text-muted-foreground">{j.last_error_code ?? "error"} · {relativeTime(j.updated_at)}</span></span>
+                    <span className="min-w-0"><span className="block truncate font-medium">{label("jobType", j.job_type)}</span><span className="block text-xs text-muted-foreground"><span dir="ltr">{j.last_error_code ?? "error"}</span> · {relativeTime(j.updated_at, locale)}</span></span>
                     <StatusBadge value={j.status} />
                   </li>
                 ))}
               </ul>
             )}
             <div className="mt-4">
-              <p className="mb-2 text-xs font-medium text-muted-foreground">Recent activity</p>
+              <p className="mb-2 text-xs font-medium text-muted-foreground">{t("recentActivity")}</p>
               <ul className="space-y-1.5 text-xs">
                 {data.activity.map((a, i) => (
-                  <li key={i}><Link href={`/leads/${a.lead_id}`} className="hover:text-primary">{a.contact} → <StatusBadge value={a.to_stage} /> <span className="text-muted-foreground">by {a.change_source.toLowerCase()} · {relativeTime(a.created_at)}</span></Link></li>
+                  <li key={i}><Link href={`/leads/${a.lead_id}`} className="hover:text-primary">{a.contact} <span aria-hidden className="rtl:-scale-x-100 inline-block">→</span> <StatusBadge value={a.to_stage} /> <span className="text-muted-foreground">{t("activityBy", { source: label("changeSource", a.change_source), time: relativeTime(a.created_at, locale) })}</span></Link></li>
                 ))}
               </ul>
             </div>

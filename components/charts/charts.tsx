@@ -2,6 +2,7 @@
 import * as React from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Table2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 /** Categorical slots in fixed order (never cycled). Color follows the entity, not its rank. */
@@ -24,6 +25,7 @@ function TooltipBox({ active, payload, label, valueSuffix }: { active?: boolean;
 
 /** Chart frame with an always-available table view (accessible text alternative). */
 export function ChartFrame({ title, description, table, children, className, legend }: { title: string; description?: string; table: { columns: string[]; rows: Array<Array<string | number>> }; children: React.ReactNode; className?: string; legend?: Array<{ label: string; color: string }> }) {
+  const t = useTranslations("charts");
   const [showTable, setShowTable] = React.useState(false);
   const id = React.useId();
   return (
@@ -34,11 +36,11 @@ export function ChartFrame({ title, description, table, children, className, leg
           {description && <p className="text-xs text-muted-foreground">{description}</p>}
         </div>
         <button type="button" onClick={() => setShowTable((s) => !s)} aria-pressed={showTable} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted">
-          <Table2 className="size-3.5" aria-hidden />{showTable ? "Chart" : "Table"}
+          <Table2 className="size-3.5" aria-hidden />{showTable ? t("chart") : t("table")}
         </button>
       </div>
       {legend && legend.length >= 2 && (
-        <ul className="flex flex-wrap gap-3 text-xs text-muted-foreground" aria-label="Legend">
+        <ul className="flex flex-wrap gap-3 text-xs text-muted-foreground" aria-label={t("legend")}>
           {legend.map((l) => <li key={l.label} className="flex items-center gap-1.5"><span className="h-0.5 w-3 rounded" style={{ background: l.color }} aria-hidden />{l.label}</li>)}
         </ul>
       )}
@@ -50,7 +52,8 @@ export function ChartFrame({ title, description, table, children, className, leg
           </table>
         </div>
       ) : (
-        <div aria-hidden="true">{children}</div>
+        // Visual chart only; the accessible alternative is the table view above (keyboard focus disabled inside).
+        <div aria-hidden="true" inert>{children}</div>
       )}
     </figure>
   );
@@ -59,7 +62,7 @@ export function ChartFrame({ title, description, table, children, className, leg
 export function TrendChart({ data, series, height = 220 }: { data: Array<Record<string, string | number>>; series: Array<{ key: string; label: string; color: string }>; height?: number }) {
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <AreaChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+      <AreaChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }} accessibilityLayer={false}>
         <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
         <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} minTickGap={24} />
         <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} width={40} />
@@ -74,13 +77,14 @@ export function TrendChart({ data, series, height = 220 }: { data: Array<Record<
 
 /** Single-measure horizontal bars: one hue (magnitude, not identity) with direct value labels. */
 export function BarList({ data, color = "var(--chart-1)", format = (v: number) => String(v) }: { data: Array<{ label: string; value: number }>; color?: string; format?: (v: number) => string }) {
+  const t = useTranslations("charts");
   const max = Math.max(1, ...data.map((d) => d.value));
-  if (data.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">No data in this range.</p>;
+  if (data.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">{t("noData")}</p>;
   return (
     <ul className="flex flex-col gap-2">
       {data.map((d) => (
         <li key={d.label} className="group grid grid-cols-[minmax(0,9rem)_1fr_auto] items-center gap-2 text-xs" title={`${d.label}: ${format(d.value)}`}>
-          <span className="truncate text-muted-foreground">{d.label.replaceAll("_", " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</span>
+          <span className="truncate text-muted-foreground">{d.label}</span>
           <span className="h-2 rounded-full bg-muted"><span className="block h-2 rounded-full transition-[width] group-hover:opacity-80" style={{ width: `${(d.value / max) * 100}%`, background: color }} /></span>
           <span className="w-10 text-end font-medium tabular-nums">{format(d.value)}</span>
         </li>
@@ -90,14 +94,15 @@ export function BarList({ data, color = "var(--chart-1)", format = (v: number) =
 }
 
 export function ColumnChart({ data, height = 200, color = "var(--chart-3)" }: { data: Array<{ label: string; value: number }>; height?: number; color?: string }) {
+  const t = useTranslations("charts");
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }} barCategoryGap={6}>
+      <BarChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }} barCategoryGap={6} accessibilityLayer={false}>
         <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
         <XAxis dataKey="label" tick={{ fontSize: 10, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} interval={0} />
         <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} width={40} />
         <Tooltip content={<TooltipBox />} cursor={{ fill: "var(--muted)" }} />
-        <Bar dataKey="value" name="Count" radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false}>
+        <Bar dataKey="value" name={t("count")} radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false}>
           {data.map((d) => <Cell key={d.label} fill={color} />)}
         </Bar>
       </BarChart>
@@ -107,8 +112,9 @@ export function ColumnChart({ data, height = 200, color = "var(--chart-3)" }: { 
 
 /** Two-part composition shown as a single stacked bar with direct labels (avoids pie-angle reading). */
 export function SplitBar({ parts }: { parts: Array<{ label: string; value: number; color: string }> }) {
+  const t = useTranslations("charts");
   const total = parts.reduce((s, p) => s + p.value, 0);
-  if (total === 0) return <p className="py-4 text-center text-sm text-muted-foreground">No data in this range.</p>;
+  if (total === 0) return <p className="py-4 text-center text-sm text-muted-foreground">{t("noData")}</p>;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex h-3 gap-0.5 overflow-hidden rounded-full">

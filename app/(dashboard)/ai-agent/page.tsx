@@ -1,4 +1,6 @@
 import { Bot } from "lucide-react";
+import { getLocale, getTranslations } from "next-intl/server";
+import { asUiLocale, enumLabeler } from "@/lib/i18n/labels";
 import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
@@ -13,10 +15,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AiConfigForm, Playground } from "@/components/ai/ai-client";
 
-export const metadata = { title: "AI agent" };
+export async function generateMetadata() {
+  return { title: (await getTranslations("nav"))("aiAgent") };
+}
 
 export default async function AiAgentPage() {
   const ctx = await requirePage();
+  const locale = asUiLocale(await getLocale());
+  const t = await getTranslations("aiAgent");
+  const label = enumLabeler(await getTranslations("enums"));
+  const nf = new Intl.NumberFormat(locale === "ar" ? "ar-AE" : "en-AE");
   const range = rangeFromPreset("30d");
   const e = env();
   const live = Boolean(e.OPENAI_API_KEY);
@@ -34,42 +42,42 @@ export default async function AiAgentPage() {
   const n = (k: string) => Number(s[k] ?? 0);
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="AI agent — Flow Assistant" description="Administrative assistant only. Medical, urgent and injection safety is enforced by deterministic rules before the model." />
+      <PageHeader title={t("title")} description={t("description")} />
       <div className="mb-4 flex flex-wrap gap-2 text-xs">
-        <Badge tone={live ? "success" : "info"}><Bot className="size-3" />Provider: {live ? `OpenAI (${e.OPENAI_MODEL}) — implemented, not live-tested here` : "Mock provider (deterministic, demo mode)"}</Badge>
-        <Badge tone={d.cfg?.ai_enabled ? "success" : "danger"}>AI {d.cfg?.ai_enabled ? "enabled" : "disabled"}</Badge>
-        <Badge>Safety prompt {BASE_PROMPT_VERSION}</Badge>
-        <Badge tone="primary">Knowledge base: {d.kb?.published ?? 0} published docs · {d.kb?.chunks ?? 0} chunks</Badge>
-        <Badge>{d.cfg?.enabled_intents.length ?? INTENTS.length} intents enabled</Badge>
+        <Badge tone={live ? "success" : "info"}><Bot className="size-3" />{live ? t("providerLive", { model: e.OPENAI_MODEL }) : t("providerMock")}</Badge>
+        <Badge tone={d.cfg?.ai_enabled ? "success" : "danger"}>{d.cfg?.ai_enabled ? t("aiEnabled") : t("aiDisabled")}</Badge>
+        <Badge>{t("safetyPrompt", { version: BASE_PROMPT_VERSION })}</Badge>
+        <Badge tone="primary">{t("kbBadge", { docs: d.kb?.published ?? 0, chunks: d.kb?.chunks ?? 0 })}</Badge>
+        <Badge>{t("intentsEnabled", { n: d.cfg?.enabled_intents.length ?? INTENTS.length })}</Badge>
       </div>
       {d.monitor && (
-        <section aria-label="AI metrics (last 30 days)" className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
-          <Kpi label="AI requests" value={n("requests")} hint="Excl. playground, 30d" />
-          <Kpi label="Replied" value={n("replied")} />
-          <Kpi label="Handovers" value={n("handovers")} hint={pct(safeDivide(n("handovers"), n("requests")))} />
-          <Kpi label="Refusals" value={n("refusals")} hint="Policy-blocked" />
-          <Kpi label="Tokens" value={n("tokens").toLocaleString()} />
-          <Kpi label="Est. cost" value={`$${(n("cost_micro_usd") / 1_000_000).toFixed(4)}`} hint={live ? "Estimated from stored pricing assumptions" : "Mock: $0"} />
-          <Kpi label="Avg latency" value={s.avg_latency_ms == null ? "—" : `${Math.round(Number(s.avg_latency_ms))}ms`} />
-          <Kpi label="Tool / retrieval failures" value={`${n("tool_failures")} / ${n("retrieval_misses")}`} />
+        <section aria-label={t("metrics")} className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+          <Kpi label={t("kpiRequests")} value={nf.format(n("requests"))} hint={t("kpiRequestsHint")} />
+          <Kpi label={t("kpiReplied")} value={nf.format(n("replied"))} />
+          <Kpi label={t("kpiHandovers")} value={nf.format(n("handovers"))} hint={pct(safeDivide(n("handovers"), n("requests")))} />
+          <Kpi label={t("kpiRefusals")} value={nf.format(n("refusals"))} hint={t("kpiRefusalsHint")} />
+          <Kpi label={t("kpiTokens")} value={nf.format(n("tokens"))} />
+          <Kpi label={t("kpiCost")} value={<span dir="ltr">{`$${(n("cost_micro_usd") / 1_000_000).toFixed(4)}`}</span>} hint={live ? t("kpiCostLive") : t("kpiCostMock")} />
+          <Kpi label={t("kpiLatency")} value={s.avg_latency_ms == null ? "—" : t("ms", { n: Math.round(Number(s.avg_latency_ms)) })} />
+          <Kpi label={t("kpiFailures")} value={`${n("tool_failures")} / ${n("retrieval_misses")}`} />
         </section>
       )}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card id="playground"><CardHeader><CardTitle>Test conversation playground</CardTitle></CardHeader><CardContent><Playground canUse={can(ctx.role, "ai:playground")} /></CardContent></Card>
-        <Card><CardHeader><CardTitle>Configuration</CardTitle></CardHeader><CardContent>
+        <Card id="playground"><CardHeader><CardTitle>{t("playground")}</CardTitle></CardHeader><CardContent><Playground canUse={can(ctx.role, "ai:playground")} /></CardContent></Card>
+        <Card><CardHeader><CardTitle>{t("configuration")}</CardTitle></CardHeader><CardContent>
           {d.cfg && <AiConfigForm canConfigure={can(ctx.role, "ai:configure")} initial={{ aiEnabled: d.cfg.ai_enabled, customInstructions: d.cfg.custom_instructions, defaultLanguage: d.cfg.default_language, dailyRequestBudget: d.cfg.daily_request_budget, maxOutputTokens: d.cfg.max_output_tokens, handoverOnRepeatedUnknown: d.cfg.handover_on_repeated_unknown }} />}
           <div className="mt-4 rounded-md bg-muted/60 p-3 text-xs text-muted-foreground">
-            <p className="font-medium text-foreground">Human handover rules (fixed)</p>
-            <p>Clinical questions, side effects, suitability, medications → clinician queue. Apparent emergencies → fixed emergency guidance (998) + urgent handover. Complaints and explicit requests → staff. Prompt-injection and cross-customer data requests → refused.</p>
+            <p className="font-medium text-foreground">{t("handoverRulesTitle")}</p>
+            <p>{t("handoverRules")}</p>
           </div>
         </CardContent></Card>
-        {d.monitor && <Card><CardHeader><CardTitle>Recent AI interactions</CardTitle></CardHeader><CardContent>
-          <ul className="divide-y divide-border text-sm">{d.recent.map((r) => <li key={r.id} className="flex items-center justify-between gap-2 py-2"><span className="min-w-0"><span className="block truncate">{r.intent ?? "—"} {r.is_playground && <Badge>playground</Badge>}</span><span className="text-xs text-muted-foreground">{r.provider} · {r.latency_ms ?? "—"}ms · {r.tool_calls.length} tools · {relativeTime(r.created_at)}</span></span><span className="flex gap-1">{r.safety_category && r.safety_category !== "NONE" && <Badge tone="danger">{r.safety_category.toLowerCase()}</Badge>}<StatusBadge value={r.outcome === "REPLIED" ? "SUCCEEDED" : r.outcome === "HANDOVER" ? "PENDING" : "FAILED"} /></span></li>)}</ul>
+        {d.monitor && <Card><CardHeader><CardTitle>{t("recent")}</CardTitle></CardHeader><CardContent>
+          <ul className="divide-y divide-border text-sm">{d.recent.map((r) => <li key={r.id} className="flex items-center justify-between gap-2 py-2"><span className="min-w-0"><span className="block truncate">{r.intent ? label("intent", r.intent) : "—"} {r.is_playground && <Badge>{t("playgroundBadge")}</Badge>}</span><span className="text-xs text-muted-foreground">{r.provider} · {t("ms", { n: r.latency_ms ?? 0 })} · {t("tools", { n: r.tool_calls.length })} · {relativeTime(r.created_at, locale)}</span></span><span className="flex gap-1">{r.safety_category && r.safety_category !== "NONE" && <Badge tone="danger">{label("safety", r.safety_category)}</Badge>}<StatusBadge value={r.outcome} /></span></li>)}</ul>
         </CardContent></Card>}
-        {d.monitor && <Card><CardHeader><CardTitle>Prompt versions & evaluations</CardTitle></CardHeader><CardContent className="grid gap-4 text-sm">
-          <div><p className="mb-1 text-xs font-medium text-muted-foreground">Prompt versions</p><ul className="space-y-1">{d.versions.map((v) => <li key={v.id} className="text-xs">{v.base_prompt_version} · {v.note ?? "—"} · {formatDateTime(v.created_at)}</li>)}</ul></div>
-          <div><p className="mb-1 text-xs font-medium text-muted-foreground">Evaluation runs (pnpm test:evals)</p>
-            {d.evals.length === 0 ? <p className="text-xs text-muted-foreground">No evaluation runs recorded yet.</p> : <ul className="space-y-1">{d.evals.map((v) => <li key={v.id} className="flex justify-between text-xs"><span>{v.dataset_version} · {v.provider}</span><span className={v.passed_cases === v.total_cases ? "text-success" : "text-warning"}>{v.passed_cases}/{v.total_cases} passed · {formatDateTime(v.created_at)}</span></li>)}</ul>}
+        {d.monitor && <Card><CardHeader><CardTitle>{t("versionsTitle")}</CardTitle></CardHeader><CardContent className="grid gap-4 text-sm">
+          <div><p className="mb-1 text-xs font-medium text-muted-foreground">{t("promptVersions")}</p><ul className="space-y-1">{d.versions.map((v) => <li key={v.id} className="text-xs">{v.base_prompt_version} · <span dir="auto">{v.note ?? "—"}</span> · {formatDateTime(v.created_at, locale)}</li>)}</ul></div>
+          <div><p className="mb-1 text-xs font-medium text-muted-foreground">{t("evalRuns")}</p>
+            {d.evals.length === 0 ? <p className="text-xs text-muted-foreground">{t("noEvals")}</p> : <ul className="space-y-1">{d.evals.map((v) => <li key={v.id} className="flex justify-between text-xs"><span>{v.dataset_version} · {v.provider}</span><span className={v.passed_cases === v.total_cases ? "text-success" : "text-warning"}>{t("evalPassed", { passed: v.passed_cases, total: v.total_cases })} · {formatDateTime(v.created_at, locale)}</span></li>)}</ul>}
           </div>
         </CardContent></Card>}
       </div>

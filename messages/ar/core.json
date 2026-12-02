@@ -1,11 +1,18 @@
 {
   "brand": { "name": "ClinicFlow AI", "tagline": "تواصل. أتمتة. تحويل." },
   "common": {
-    "save": "حفظ", "cancel": "إلغاء", "create": "إنشاء", "edit": "تعديل", "delete": "حذف", "archive": "أرشفة", "search": "بحث",
+    "save": "حفظ", "saving": "جارٍ الحفظ…", "cancel": "إلغاء", "create": "إنشاء", "edit": "تعديل", "delete": "حذف", "archive": "أرشفة", "search": "بحث",
     "loading": "جارٍ التحميل…", "retry": "إعادة المحاولة", "close": "إغلاق", "confirm": "تأكيد", "back": "رجوع", "next": "التالي", "filter": "تصفية",
     "all": "الكل", "none": "لا شيء", "yes": "نعم", "no": "لا", "export": "تصدير", "import": "استيراد", "viewAll": "عرض الكل", "language": "اللغة",
     "syntheticData": "بيانات عرض اصطناعية", "demoMode": "وضع العرض", "signOut": "تسجيل الخروج", "notifications": "الإشعارات", "markAllRead": "تحديد الكل كمقروء",
-    "noResults": "لا توجد نتائج", "somethingWentWrong": "حدث خطأ ما", "actions": "إجراءات", "status": "الحالة", "created": "تاريخ الإنشاء", "updated": "آخر تحديث"
+    "noResults": "لا توجد نتائج", "somethingWentWrong": "حدث خطأ ما", "actions": "إجراءات", "status": "الحالة", "created": "تاريخ الإنشاء", "updated": "آخر تحديث",
+    "name": "الاسم", "phone": "الهاتف", "email": "البريد الإلكتروني", "service": "الخدمة", "branch": "الفرع", "provider": "مقدّم الخدمة", "contact": "جهة الاتصال", "lead": "العميل المحتمل",
+    "source": "المصدر", "stage": "المرحلة", "score": "التقييم", "owner": "المسؤول", "assignee": "المكلَّف", "unassigned": "غير مُسند", "date": "التاريخ", "time": "الوقت",
+    "notes": "ملاحظات", "reason": "السبب", "priority": "الأولوية", "channel": "القناة", "type": "النوع", "details": "التفاصيل", "open": "فتح", "view": "عرض",
+    "add": "إضافة", "update": "تحديث", "remove": "إزالة", "reset": "إعادة تعيين", "submit": "إرسال", "print": "طباعة / حفظ كملف PDF", "previous": "السابق",
+    "page": "صفحة {page}", "of": "من {total}", "total": "الإجمالي", "count": "العدد", "day": "اليوم", "dash": "—", "english": "الإنجليزية", "arabic": "العربية",
+    "readOnly": "صلاحية قراءة فقط.", "ago": "{time}", "minutes": "{n} دقيقة", "enabled": "مُفعّل", "disabled": "معطّل", "description": "الوصف",
+    "goHome": "العودة إلى الرئيسية", "tryAgain": "حاول مرة أخرى", "reference": "المرجع: {ref}", "skipToContent": "تخطَّ إلى المحتوى", "required": "مطلوب"
   },
   "nav": {
     "overview": "نظرة عامة", "dashboard": "لوحة التحكم", "inbox": "صندوق الرسائل", "handover": "قائمة التحويل", "leads": "العملاء المحتملون", "contacts": "جهات الاتصال",
@@ -13,6 +20,67 @@
     "aiAgent": "المساعد الذكي", "automations": "الأتمتة", "analytics": "التحليلات", "settings": "الإعدادات", "demo": "مركز العرض",
     "groupEngage": "التواصل", "groupCrm": "إدارة العملاء", "groupSchedule": "الجدولة", "groupAutomate": "الذكاء والأتمتة", "groupInsights": "الرؤى",
     "commandPlaceholder": "ابحث في الصفحات والإجراءات…", "toggleSidebar": "إظهار/إخفاء الشريط الجانبي", "openMenu": "فتح القائمة"
+  },
+  "shell": {
+    "main": "القائمة الرئيسية", "navigation": "التنقل", "navigationDescription": "قائمة التنقل الرئيسية", "home": "الصفحة الرئيسية لـ ClinicFlow AI", "workspaces": "مساحات العمل",
+    "demoBanner": "مساحة عرض معزولة · بيانات اصطناعية · المراسلة الخارجية معطّلة", "demoExpires": "تنتهي الساعة {time}",
+    "noNotifications": "لا توجد إشعارات.", "accountMenu": "قائمة الحساب", "toggleTheme": "تبديل المظهر", "commandPalette": "لوحة الأوامر",
+    "pages": "الصفحات", "actions": "الإجراءات", "actionNewLead": "عميل محتمل جديد", "actionNewAppointment": "موعد جديد", "actionSimulate": "محاكاة رسالة واتساب",
+    "actionTestAi": "اختبار المساعد الذكي", "actionRunJobs": "تشغيل مهام الأتمتة المستحقة", "notificationsCount": "الإشعارات ({count})"
+  },
+  "errors": {
+    "UNAUTHENTICATED": "يرجى تسجيل الدخول مرة أخرى.", "FORBIDDEN": "ليست لديك صلاحية لتنفيذ هذا الإجراء.", "NOT_FOUND": "تعذّر العثور على هذا السجل.",
+    "VALIDATION_FAILED": "بعض الحقول غير صالحة. راجع النموذج وحاول مرة أخرى.", "CONFLICT": "يتعارض هذا مع تغيير حديث. حدّث الصفحة وحاول مرة أخرى.",
+    "RATE_LIMITED": "طلبات كثيرة جداً. يرجى الانتظار قليلاً.", "PAYLOAD_TOO_LARGE": "البيانات المرسلة كبيرة جداً.", "BAD_REQUEST": "تعذّرت معالجة الطلب.",
+    "SLOT_UNAVAILABLE": "هذا الموعد لم يعد متاحاً.", "INVALID_SIGNATURE": "توقيع الطلب غير صالح.", "UNAVAILABLE": "الخدمة غير متاحة مؤقتاً.",
+    "CONFIRMATION_REQUIRED": "يلزم تأكيد صريح أولاً.", "POLICY_BLOCKED": "تم الحظر بموجب سياسة المراسلة أو السلامة.", "BUDGET_EXCEEDED": "تم بلوغ حد ميزانية الذكاء الاصطناعي.",
+    "INTERNAL_ERROR": "حدث خطأ من جهتنا.", "CSRF_REJECTED": "تم رفض الطلب لأسباب أمنية. أعد تحميل الصفحة.", "NETWORK": "خطأ في الشبكة. تحقق من اتصالك.",
+    "reference": "المرجع: {ref}", "generic": "حدث خطأ ما", "pageTitle": "حدث خطأ ما", "pageBody": "حدث خطأ غير متوقع.", "notFoundTitle": "الصفحة غير موجودة",
+    "notFoundBody": "الصفحة المطلوبة غير موجودة أو ليست لديك صلاحية الوصول إليها.", "denied": "ليست لديك صلاحية لفتح تلك الصفحة بدورك الحالي."
+  },
+  "status": {
+    "NEW": "جديد", "CONTACTED": "تم التواصل", "QUALIFIED": "مؤهَّل", "APPOINTMENT_REQUESTED": "طُلب موعد", "BOOKED": "محجوز", "ATTENDED": "حضر", "CONVERTED": "تحوّل إلى عميل", "LOST": "مفقود",
+    "REQUESTED": "مطلوب", "PENDING_CONFIRMATION": "بانتظار التأكيد", "CONFIRMED": "مؤكَّد", "CHECKED_IN": "سُجّل الحضور", "COMPLETED": "مكتمل", "CANCELLED": "ملغى", "NO_SHOW": "لم يحضر",
+    "OPEN": "مفتوحة", "WAITING_FOR_CUSTOMER": "بانتظار العميل", "HUMAN_HANDOVER": "تحويل إلى موظف", "ASSIGNED": "مُسندة", "RESOLVED": "تم الحل", "ARCHIVED": "مؤرشف",
+    "PENDING": "قيد الانتظار", "PROCESSING": "قيد المعالجة", "SUCCEEDED": "نجح", "FAILED": "فشل", "DEAD_LETTER": "فشل نهائي", "SKIPPED": "تم التخطي", "RUNNING": "قيد التشغيل",
+    "SCHEDULED": "مجدول", "PENDING_APPROVAL": "بانتظار الموافقة", "SENT": "مُرسل", "QUEUED": "في قائمة الانتظار", "DELIVERED": "تم التسليم", "READ": "مقروءة", "NONE": "لا شيء",
+    "NOT_CONFIGURED": "غير مُهيّأ", "DEMO_MODE": "وضع العرض", "CONNECTED": "متصل", "DEGRADED": "أداء منخفض", "ERROR": "خطأ",
+    "DRAFT": "مسودة", "IN_REVIEW": "قيد المراجعة", "PUBLISHED": "منشور", "INDEXED": "مفهرس", "NOT_INDEXED": "غير مفهرس",
+    "LOW": "منخفضة", "MEDIUM": "متوسطة", "HIGH": "عالية", "URGENT": "عاجلة", "NORMAL": "عادية",
+    "SIMULATED": "محاكاة", "SYNCED": "متزامن", "CONFLICT": "تعارض", "ACTIVE": "نشط", "SUSPENDED": "موقوف", "ACCEPTED": "مقبول", "REVOKED": "ملغاة", "EXPIRED": "منتهية",
+    "MOCK": "تجريبي", "LIVE": "مباشر", "DISPATCHED": "تم الإرسال", "RECEIVED": "مستلم", "PROCESSED": "تمت المعالجة", "IGNORED": "متجاهل",
+    "REPLIED": "تم الرد", "HANDOVER": "تحويل", "REFUSED": "مرفوض", "BLOCKED_BY_POLICY": "محظور بموجب السياسة", "BUDGET_EXCEEDED": "تجاوز الميزانية", "AI_DISABLED": "الذكاء الاصطناعي معطّل"
+  },
+  "enums": {
+    "channel": { "WEBSITE": "الموقع الإلكتروني", "WHATSAPP": "واتساب", "EMAIL": "البريد الإلكتروني", "INSTAGRAM": "إنستغرام", "FACEBOOK": "فيسبوك", "PHONE": "الهاتف", "ANY": "أي قناة", "WALK_IN": "زيارة مباشرة", "MANUAL": "يدوي" },
+    "source": { "WHATSAPP": "واتساب", "WEBSITE": "الموقع الإلكتروني", "INSTAGRAM": "إنستغرام", "FACEBOOK": "فيسبوك", "EMAIL": "البريد الإلكتروني", "PHONE": "الهاتف", "WALK_IN": "زيارة مباشرة", "GOOGLE_ADS": "إعلانات Google", "META_ADS": "إعلانات Meta", "REFERRAL": "إحالة", "MANUAL": "يدوي" },
+    "category": { "DERMATOLOGY": "الأمراض الجلدية", "AESTHETIC": "التجميل", "LASER": "الليزر", "SKIN_CARE": "العناية بالبشرة", "DENTAL": "طب الأسنان", "GENERAL": "عام" },
+    "kbCategory": { "CLINIC_INFORMATION": "معلومات العيادة", "BRANCH_LOCATIONS": "مواقع الفروع", "OPENING_HOURS": "ساعات العمل", "SERVICES": "الخدمات", "ADMIN_FAQ": "أسئلة إدارية شائعة", "PRICING": "الأسعار", "CONSULTATION_POLICY": "سياسة الاستشارات", "BOOKING_POLICY": "سياسة الحجز", "CANCELLATION_POLICY": "سياسة الإلغاء", "CONTACT_DETAILS": "بيانات التواصل", "PATIENT_INFORMATION": "معلومات المرضى" },
+    "role": { "OWNER": "المالك", "ADMIN": "مشرف", "MANAGER": "مدير", "RECEPTIONIST": "موظف استقبال", "AGENT": "موظف خدمة", "CLINICIAN": "طبيب/أخصائي", "MARKETER": "مسوّق", "VIEWER": "مُطّلع" },
+    "handoverReason": { "CLINICAL_QUESTION": "سؤال طبي", "URGENT_HEALTH_CONCERN": "مخاوف صحية عاجلة", "COMPLAINT": "شكوى", "CUSTOMER_REQUEST": "طلب من العميل", "UNVERIFIED_INFORMATION": "معلومات غير موثّقة", "FAILED_OPERATION": "عملية فاشلة", "REPEATED_MISUNDERSTANDING": "سوء فهم متكرر", "INTEGRATION_FAILURE": "خلل في التكامل", "UNAUTHORIZED_REQUEST": "طلب غير مصرّح به", "AI_DISABLED": "الذكاء الاصطناعي معطّل", "BUDGET_EXCEEDED": "تجاوز الميزانية" },
+    "requestedBy": { "AI": "الذكاء الاصطناعي", "CUSTOMER": "العميل", "AGENT": "الموظف", "SYSTEM": "النظام" },
+    "changeSource": { "USER": "موظف", "AI": "الذكاء الاصطناعي", "AUTOMATION": "الأتمتة", "SYSTEM": "النظام", "IMPORT": "الاستيراد" },
+    "senderType": { "CUSTOMER": "العميل", "AI": "Flow Assistant", "AGENT": "موظف", "SYSTEM": "النظام" },
+    "ownerType": { "AI": "الذكاء الاصطناعي", "HUMAN": "موظف" },
+    "jobType": { "appointment_confirmation": "تأكيد الموعد", "appointment_reminder": "تذكير بالموعد", "appointment_rescheduled": "إشعار تغيير الموعد", "appointment_cancelled": "إشعار الإلغاء", "calendar_sync": "مزامنة التقويم", "crm_sync": "مزامنة نظام إدارة العملاء", "no_show_recovery": "استعادة حالات عدم الحضور", "handover_notify": "إشعار التحويل", "opt_out_cleanup": "معالجة إلغاء الاشتراك", "knowledge_index": "فهرسة المعرفة", "website_lead_capture": "التقاط عملاء الموقع", "follow_up_scan": "فحص المتابعات", "daily_summary": "الملخص اليومي", "retention_purge": "حذف البيانات المنتهية", "failure_recovery_scan": "فحص استعادة الأعطال", "lead_follow_up": "متابعة العميل المحتمل" },
+    "provider": { "WHATSAPP": "واتساب", "EMAIL": "البريد الإلكتروني", "INSTAGRAM": "إنستغرام", "FACEBOOK": "فيسبوك", "GOOGLE_CALENDAR": "تقويم Google", "EXTERNAL_CRM": "نظام CRM خارجي", "N8N": "n8n", "OPENAI": "OpenAI" },
+    "executor": { "BUILT_IN": "مدمج", "N8N": "n8n", "DEMO_MANUAL": "يدوي (عرض)" },
+    "taskKind": { "LEAD_FOLLOW_UP": "متابعة عميل محتمل", "NO_SHOW_RECOVERY": "استعادة عدم الحضور", "STAFF_TASK": "مهمة للموظفين", "CALLBACK": "معاودة اتصال" },
+    "language": { "en": "الإنجليزية", "ar": "العربية" },
+    "outcome": { "AI resolved": "حلّها الذكاء الاصطناعي", "Human resolved": "حلّها موظف" },
+    "intent": { "greeting": "تحية", "clinic_information": "معلومات العيادة", "service_inquiry": "استفسار عن خدمة", "price_inquiry": "استفسار عن السعر", "opening_hours": "ساعات العمل", "location_inquiry": "استفسار عن الموقع", "appointment_booking": "حجز موعد", "appointment_reschedule": "تغيير موعد", "appointment_cancellation": "إلغاء موعد", "appointment_status": "حالة الموعد", "human_support": "طلب موظف", "complaint": "شكوى", "clinical_question": "سؤال طبي", "urgent_health_concern": "مخاوف صحية عاجلة", "opt_out": "إلغاء الاشتراك", "unknown": "غير معروف" },
+    "safety": { "NONE": "لا شيء", "CLINICAL": "طبي", "URGENT": "عاجل", "PROMPT_INJECTION": "حقن تعليمات", "DATA_REQUEST": "طلب بيانات", "SENSITIVE_DATA": "بيانات حساسة", "ABUSE": "إساءة", "OPT_OUT": "إلغاء الاشتراك" },
+    "templatePurpose": { "APPOINTMENT_CONFIRMATION": "تأكيد الموعد", "APPOINTMENT_REMINDER": "تذكير بالموعد", "APPOINTMENT_RESCHEDULED": "تغيير موعد", "APPOINTMENT_CANCELLED": "إلغاء موعد", "CONSULTATION_FOLLOW_UP": "متابعة الاستشارة", "NO_SHOW_RECOVERY": "استعادة عدم الحضور", "QUICK_REPLY": "رد سريع", "OPT_OUT_CONFIRMATION": "تأكيد إلغاء الاشتراك" }
+  },
+  "notifications": {
+    "NEW_LEAD": "عميل محتمل جديد", "NEW_CONVERSATION": "رسالة جديدة من عميل", "HUMAN_HANDOVER": "طلب تحويل إلى موظف", "APPOINTMENT_BOOKED": "تم حجز موعد",
+    "APPOINTMENT_CANCELLED": "تم إلغاء موعد", "FOLLOW_UP_DUE": "متابعة مستحقة", "INTEGRATION_DISCONNECTED": "انقطع اتصال التكامل", "AUTOMATION_FAILED": "فشلت الأتمتة",
+    "RETRY_EXHAUSTED": "نُقلت المهمة إلى قائمة الفشل النهائي", "AI_BUDGET_LIMIT": "تم بلوغ الميزانية اليومية للذكاء الاصطناعي", "DAILY_SUMMARY": "ملخص العمليات اليومي"
+  },
+  "charts": { "table": "جدول", "chart": "مخطط", "legend": "مفتاح الألوان", "noData": "لا توجد بيانات في هذه الفترة.", "count": "العدد" },
+  "filters": {
+    "label": "عوامل التصفية", "dateRange": "الفترة الزمنية", "today": "اليوم", "last7": "آخر 7 أيام", "last30": "آخر 30 يوماً", "last90": "آخر 90 يوماً", "custom": "فترة مخصصة",
+    "from": "من", "to": "إلى", "branch": "الفرع", "allBranches": "جميع الفروع", "channel": "القناة", "allChannels": "جميع القنوات", "category": "فئة الخدمة", "allCategories": "جميع الفئات"
   },
   "landing": {
     "heroTitle": "كل استفسار. كل موعد. منصة ذكية واحدة.",
@@ -23,7 +91,8 @@
   "auth": {
     "signIn": "تسجيل الدخول", "signUp": "إنشاء حساب", "email": "البريد الإلكتروني", "password": "كلمة المرور", "fullName": "الاسم الكامل",
     "forgot": "نسيت كلمة المرور؟", "reset": "إعادة تعيين كلمة المرور", "sendReset": "إرسال رابط إعادة التعيين", "newPassword": "كلمة المرور الجديدة",
-    "noAccount": "ليس لديك حساب؟", "haveAccount": "لديك حساب بالفعل؟", "tryDemo": "جرّب العرض المعزول بدلاً من ذلك"
+    "noAccount": "ليس لديك حساب؟", "haveAccount": "لديك حساب بالفعل؟", "tryDemo": "جرّب العرض المعزول بدلاً من ذلك",
+    "passwordHint": "10 أحرف على الأقل، تتضمن حروفاً ورقماً.", "registerDone": "تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد عنوانك ثم سجّل الدخول.", "resetSent": "إذا كان هناك حساب مرتبط بهذا البريد فقد أُرسل رابط إعادة التعيين.", "resetDone": "تم تحديث كلمة المرور.", "missingToken": "هذا الرابط لا يحتوي على الرمز المطلوب. اطلب رسالة إعادة تعيين جديدة.", "footer": "مشروع معرض أعمال · بيانات اصطناعية فقط · غير مخصص للاستخدام مع مرضى حقيقيين.", "metaForgot": "نسيت كلمة المرور", "metaRegister": "إنشاء حساب", "metaReset": "إعادة تعيين كلمة المرور", "metaInvite": "قبول الدعوة", "metaLogin": "تسجيل الدخول", "metaVerify": "تأكيد البريد الإلكتروني", "verifiedTitle": "تم تأكيد البريد الإلكتروني", "verifyInvalidTitle": "رابط التأكيد غير صالح", "verifiedBody": "تم تأكيد بريدك الإلكتروني. يمكنك الآن تسجيل الدخول.", "verifyInvalidBody": "انتهت صلاحية هذا الرابط أو استُخدم بالفعل. سجّل الدخول لطلب رابط جديد.", "goToSignIn": "الانتقال إلى تسجيل الدخول", "inviteTitle": "انضم إلى مساحة عمل عيادتك", "inviteBody": "سجّل الدخول (أو أنشئ حساباً) بعنوان البريد المدعو، ثم اقبل الدعوة.", "acceptInvite": "قبول الدعوة"
   },
   "widget": {
     "title": "تحدث معنا", "subtitle": "Flow Assistant · مساعد ذكاء اصطناعي", "placeholder": "اكتب رسالتك…", "send": "إرسال",
@@ -31,7 +100,5 @@
     "privacy": "يرجى عدم مشاركة أرقام الهوية أو بيانات البطاقات أو السجلات الطبية. تُحفظ الرسائل لمساعدة العيادة في الرد.",
     "qrServices": "عرض الخدمات", "qrPrices": "الاستفسار عن الأسعار", "qrBook": "حجز استشارة", "qrHours": "ساعات العمل", "qrReception": "التواصل مع الاستقبال",
     "typing": "المساعد يكتب…", "error": "لم يتم إرسال الرسالة. اضغط لإعادة المحاولة.", "open": "فتح الدردشة", "closeChat": "إغلاق الدردشة"
-  },
-  "dashboard": { "title": "لوحة التحكم", "subtitle": "نظرة تشغيلية عامة" },
-  "inbox": { "title": "صندوق الرسائل", "composer": "اكتب رداً…", "internalNote": "ملاحظة داخلية", "aiDraft": "مسودة الذكاء الاصطناعي", "resolve": "إغلاق", "reopen": "إعادة فتح", "takeOver": "تولي المحادثة", "returnToAi": "إعادة إلى المساعد", "assign": "تعيين" }
+  }
 }

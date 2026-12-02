@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { getLocale, getTranslations } from "next-intl/server";
 import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { PageHeader, StatusBadge } from "@/components/shared/page";
@@ -8,12 +9,13 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { addDaysToDateString, localInstant } from "@/features/appointments/availability";
 
-export const metadata = { title: "Calendar" };
+export async function generateMetadata() {
+  return { title: (await getTranslations("nav"))("calendar") };
+}
 const TZ = "Asia/Dubai";
 type View = "day" | "week" | "month" | "agenda";
 type Appt = { id: string; reference: string; starts_at: Date; ends_at: Date; status: string; contact: string; service: string; provider: string; color: string; branch: string };
 
-const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-AE", { timeZone: TZ, ...o }).format(d);
 const localDate = (d: Date) => new Date(d.getTime() + 4 * 3600_000).toISOString().slice(0, 10);
 const localMinutes = (d: Date) => { const x = new Date(d.getTime() + 4 * 3600_000); return x.getUTCHours() * 60 + x.getUTCMinutes(); };
 const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
@@ -21,6 +23,9 @@ const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const ctx = await requirePage("appointments:read");
+  const locale = (await getLocale()) === "ar" ? "ar-AE" : "en-AE";
+  const t = await getTranslations("calendar");
+  const fmt = (dt: Date, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { timeZone: TZ, ...o }).format(dt);
   const view: View = (["day", "week", "month", "agenda"] as const).includes(sp.view as View) ? (sp.view as View) : "week";
   const anchor = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : localDate(new Date());
   const branch = sp.branch && /^[0-9a-f-]{36}$/.test(sp.branch) ? sp.branch : null;
@@ -48,20 +53,20 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Calendar" description="Asia/Dubai · cancelled appointments hidden" />
+      <PageHeader title={t("title")} description={t("description")} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1">
-          <Button variant="outline" size="icon-sm" asChild><Link href={href({ date: prev })} aria-label="Previous"><ChevronLeft className="rtl:rotate-180" /></Link></Button>
-          <Button variant="outline" size="sm" asChild><Link href={href({ date: today })}>Today</Link></Button>
-          <Button variant="outline" size="icon-sm" asChild><Link href={href({ date: next })} aria-label="Next"><ChevronRight className="rtl:rotate-180" /></Link></Button>
+          <Button variant="outline" size="icon-sm" asChild><Link href={href({ date: prev })} aria-label={t("previous")}><ChevronLeft className="rtl:rotate-180" /></Link></Button>
+          <Button variant="outline" size="sm" asChild><Link href={href({ date: today })}>{t("today")}</Link></Button>
+          <Button variant="outline" size="icon-sm" asChild><Link href={href({ date: next })} aria-label={t("next")}><ChevronRight className="rtl:rotate-180" /></Link></Button>
         </div>
         <h2 className="text-sm font-semibold">{view === "month" ? fmt(localInstant(anchor, 720, TZ), { month: "long", year: "numeric" }) : `${fmt(localInstant(dates[0]!, 720, TZ), { day: "numeric", month: "short" })}${days > 1 ? ` – ${fmt(localInstant(dates[dates.length - 1]!, 720, TZ), { day: "numeric", month: "short", year: "numeric" })}` : ""}`}</h2>
-        <div className="ms-auto inline-flex rounded-lg bg-muted p-1 text-xs" role="tablist" aria-label="Calendar view">
-          {(["day", "week", "month", "agenda"] as const).map((v) => <Link key={v} role="tab" aria-selected={view === v} href={href({ view: v })} className={cn("rounded-md px-3 py-1.5 capitalize", view === v ? "bg-card font-medium shadow-xs" : "text-muted-foreground")}>{v}</Link>)}
+        <div className="ms-auto inline-flex rounded-lg bg-muted p-1 text-xs" role="tablist" aria-label={t("view")}>
+          {(["day", "week", "month", "agenda"] as const).map((v) => <Link key={v} role="tab" aria-selected={view === v} href={href({ view: v })} className={cn("rounded-md px-3 py-1.5", view === v ? "bg-card font-medium shadow-xs" : "text-muted-foreground")}>{t(`views.${v}`)}</Link>)}
         </div>
         <div className="flex flex-wrap gap-1 text-xs">
-          <Link href={href({ branch: null })} className={cn("rounded-full border px-2.5 py-1", !branch ? "border-primary text-primary" : "border-border")}>All branches</Link>
-          {d.branches.map((b) => <Link key={b.id} href={href({ branch: b.id })} className={cn("rounded-full border px-2.5 py-1", branch === b.id ? "border-primary text-primary" : "border-border")}>{b.name}</Link>)}
+          <Link href={href({ branch: null })} aria-current={!branch ? "page" : undefined} className={cn("rounded-full border px-2.5 py-1", !branch ? "border-primary text-primary" : "border-border")}>{t("allBranches")}</Link>
+          {d.branches.map((b) => <Link key={b.id} href={href({ branch: b.id })} aria-current={branch === b.id ? "page" : undefined} className={cn("rounded-full border px-2.5 py-1", branch === b.id ? "border-primary text-primary" : "border-border")}>{b.name}</Link>)}
         </div>
       </div>
 
@@ -71,7 +76,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             <div />
             {dates.map((dt) => <div key={dt} className={cn("border-b border-s border-border px-2 py-2 text-center text-xs", dt === today && "bg-accent-soft font-semibold text-primary")}>{fmt(localInstant(dt, 720, TZ), { weekday: "short", day: "numeric" })}</div>)}
             <div className="relative" style={{ height: (HOUR_END - HOUR_START) * PX }}>
-              {Array.from({ length: HOUR_END - HOUR_START }, (_, i) => <div key={i} className="absolute end-1 text-[10px] text-muted-foreground" style={{ top: i * PX - 6 }}>{String(HOUR_START + i).padStart(2, "0")}:00</div>)}
+              {Array.from({ length: HOUR_END - HOUR_START }, (_, i) => <div key={i} className="absolute end-1 text-[10px] text-muted-foreground tabular-nums" dir="ltr" style={{ top: i * PX - 6 }}>{String(HOUR_START + i).padStart(2, "0")}:00</div>)}
             </div>
             {dates.map((dt) => (
               <div key={dt} className="relative border-s border-border" style={{ height: (HOUR_END - HOUR_START) * PX }}>
@@ -96,16 +101,16 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       {view === "month" && (
         <Card className="overflow-x-auto">
           <div className="grid min-w-[700px] grid-cols-7">
-            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((w) => <div key={w} className="border-b border-border px-2 py-1.5 text-xs font-medium text-muted-foreground">{w}</div>)}
+            {dates.slice(0, 7).map((w) => <div key={w} className="border-b border-border px-2 py-1.5 text-xs font-medium text-muted-foreground">{fmt(localInstant(w, 720, TZ), { weekday: "short" })}</div>)}
             {dates.map((dt) => {
               const list = byDate(dt);
               const inMonth = dt.slice(0, 7) === anchor.slice(0, 7);
               return (
                 <div key={dt} className={cn("min-h-24 border-b border-e border-border p-1.5", !inMonth && "bg-muted/40 text-muted-foreground")}>
-                  <Link href={href({ view: "day", date: dt })} className={cn("inline-flex size-6 items-center justify-center rounded-full text-xs", dt === today && "bg-primary text-primary-foreground")}>{Number(dt.slice(8))}</Link>
+                  <Link href={href({ view: "day", date: dt })} className={cn("inline-flex size-6 items-center justify-center rounded-full text-xs", dt === today && "bg-primary text-primary-foreground")}>{fmt(localInstant(dt, 720, TZ), { day: "numeric" })}</Link>
                   <ul className="mt-1 space-y-0.5">
                     {list.slice(0, 3).map((a) => <li key={a.id}><Link href={`/appointments/${a.id}`} className="flex items-center gap-1 truncate text-[11px] hover:text-primary"><span className="size-1.5 shrink-0 rounded-full" style={{ background: a.color }} />{fmt(a.starts_at, { hour: "2-digit", minute: "2-digit", hour12: false })} {a.contact}</Link></li>)}
-                    {list.length > 3 && <li><Link href={href({ view: "day", date: dt })} className="text-[11px] text-primary">+{list.length - 3} more</Link></li>}
+                    {list.length > 3 && <li><Link href={href({ view: "day", date: dt })} className="text-[11px] text-primary">{t("more", { n: list.length - 3 })}</Link></li>}
                   </ul>
                 </div>
               );
@@ -129,7 +134,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               ))}</ul>
             </Card>
           ))}
-          {d.appts.length === 0 && <p className="text-sm text-muted-foreground">No appointments in the next 14 days.</p>}
+          {d.appts.length === 0 && <p className="text-sm text-muted-foreground">{t("emptyAgenda")}</p>}
         </div>
       )}
     </div>

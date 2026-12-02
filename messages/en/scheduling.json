@@ -1,0 +1,33 @@
+{
+  "appointments": {
+    "title": "Appointments", "metaTitle": "Appointment", "description": "All times shown in Asia/Dubai.", "calendarView": "Calendar view", "filters": "Appointment filters", "upcoming": "Upcoming", "past": "Past",
+    "allStatuses": "All statuses", "empty": "No appointments", "emptyDescription": "Nothing matches these filters.", "when": "When", "contact": "Contact", "service": "Service", "provider": "Provider",
+    "branch": "Branch", "status": "Status", "calendar": "Calendar", "via": "via {channel}", "detailDescription": "{ref} · {date} (Asia/Dubai)", "details": "Details", "contactLabel": "Contact:",
+    "leadLabel": "Lead:", "viewLead": "View lead", "providerLabel": "Provider:", "branchLabel": "Branch:", "timeLabel": "Time:", "bookedVia": "Booked via:", "calendarSync": "Calendar sync:",
+    "mockCalendar": "mock calendar — not a real Google Calendar event", "adminNotes": "Admin notes:", "cancellationReason": "Cancellation reason:", "confirmationVia": "Confirmation via {channel}: {status} · {date}",
+    "statusHistory": "Status history", "automationJobs": "Automation jobs", "runs": "runs {date}"
+  },
+  "booking": {
+    "chooseFirst": "Choose a service and branch to see availability.", "fromDate": "From date", "loadingSlots": "Loading availability…", "noSlots": "No available slots in the next 3 days. Try another date or branch.",
+    "availableSlots": "Available slots", "confirmedToast": "Appointment {ref} confirmed", "requestedToast": "Appointment {ref} requested", "newAppointment": "New appointment", "bookTitle": "Book appointment",
+    "bookDescription": "Availability is re-checked on the server; the database prevents double booking.", "change": "Change", "contact": "Contact", "contactSearch": "Search by name, phone or email…",
+    "service": "Service", "select": "Select…", "branch": "Branch", "status": "Status", "statusConfirmed": "Confirmed (sends confirmation & schedules reminders)", "statusRequested": "Requested (pending confirmation)",
+    "adminNotes": "Administrative notes", "adminNotesHint": "No clinical details.", "cancel": "Cancel", "confirmedDone": "Appointment confirmed", "confirm": "Confirm", "checkedInDone": "Checked in", "checkIn": "Check in",
+    "completedDone": "Marked completed", "complete": "Complete", "noShowConfirm": "Mark as no-show? This triggers the no-show recovery workflow.", "noShowDone": "Marked as no-show", "noShow": "No-show",
+    "reschedule": "Reschedule", "rescheduleTitle": "Reschedule appointment", "rescheduleDescription": "If the new time can't be secured, the original appointment is kept unchanged.",
+    "rescheduledDone": "Appointment rescheduled", "move": "Move appointment", "cancelPrompt": "Cancellation reason (administrative)", "cancelledDone": "Appointment cancelled", "cancelAppointment": "Cancel appointment"
+  },
+  "calendar": {
+    "title": "Calendar", "description": "Asia/Dubai · cancelled appointments hidden", "previous": "Previous", "next": "Next", "today": "Today", "view": "Calendar view",
+    "views": { "day": "Day", "week": "Week", "month": "Month", "agenda": "Agenda" }, "allBranches": "All branches", "more": "+{n} more", "emptyAgenda": "No appointments in the next 14 days."
+  },
+  "services": {
+    "title": "Services", "description": "Fictional demonstration catalog and prices (AED). Questions about individual suitability always go to a human consultation.", "service": "Service", "category": "Category",
+    "duration": "Duration", "price": "Price", "status": "Status", "branchesProviders": "Branches / providers", "edit": "Edit", "consultationRequired": "Consultation required", "minutes": "{n} min", "buffer": "+{n} buffer",
+    "approved": "Approved", "notApproved": "Not approved — AI won't quote", "published": "Published", "draft": "Draft", "inactive": "Inactive", "counts": "{branches} branches · {providers} providers",
+    "editNamed": "Edit {name}", "newService": "New service", "editService": "Edit service", "formDescription": "Only published services with approved prices are quoted by the AI assistant.",
+    "updatedToast": "Service updated", "createdToast": "Service created", "nameEn": "Name (English)", "nameAr": "Name (Arabic)", "durationMin": "Duration (min)", "bufferMin": "Buffer (min)",
+    "priceFrom": "Price from (AED)", "priceTo": "Price to (AED)", "adminDescription": "Administrative description", "adminDescriptionHint": "No treatment recommendations or outcome claims.",
+    "priceApprovedLabel": "Price approved for customers", "requiresConsultation": "Requires consultation", "active": "Active", "branches": "Branches", "providers": "Providers", "cancel": "Cancel", "save": "Save service"
+  }
+}

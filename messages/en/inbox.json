@@ -1,0 +1,20 @@
+{
+  "inbox": {
+    "title": "Inbox", "composer": "Write a reply…", "internalNote": "Internal note", "aiDraft": "AI draft", "resolve": "Resolve", "reopen": "Reopen", "takeOver": "Take over",
+    "returnToAi": "Return to AI", "assign": "Assign", "conversations": "Conversations", "conversation": "Conversation", "noConversations": "No conversations.", "human": "Human", "ai": "AI",
+    "urgent": "Urgent", "high": "High", "resolved": "Resolved", "unread": "{count} unread", "backToList": "Back to conversations", "websiteVisitor": "website visitor",
+    "windowOpen": "24h window open", "windowClosed": "Window closed — templates only", "selectTitle": "Select a conversation", "selectDescription": "Choose a conversation to read and reply.",
+    "contactDetails": "Contact details", "language": "Language:", "openContact": "Open contact profile", "handover": "Handover", "clinicianReview": "clinician review",
+    "waitingSince": "Waiting since {time}", "summary": "Summary", "lead": "Lead", "noServiceYet": "No service yet", "score": "score {score}", "noLead": "No open lead.",
+    "appointments": "Appointments", "none": "None.", "bookAppointment": "Book appointment", "consent": "Consent", "optedOut": "opted out", "followUpsOk": "follow-ups ok", "serviceOnly": "service only",
+    "searchLabel": "Search conversations", "searchPlaceholder": "Search…", "statusFilter": "Status filter", "activeFilter": "Active (not archived)", "mine": "Mine",
+    "deliverySimulated": "simulated — not provider-confirmed", "deliveryProvider": "provider-confirmed", "sim": "sim", "noteAdded": "Internal note added", "replySent": "Reply sent",
+    "humanOwns": "Human owns conversation", "aiActive": "AI active", "assignLabel": "Assign conversation", "assignmentUpdated": "Assignment updated", "unassigned": "Unassigned",
+    "resolutionPrompt": "Resolution note (administrative)", "returnToAiConfirm": "Return this conversation to the AI assistant after resolving?", "handoverResolved": "Handover resolved",
+    "resolveHandover": "Resolve handover", "aiReactivated": "AI reactivated", "takeOverDone": "Handover created — AI paused", "conversationResolved": "Conversation resolved",
+    "conversationReopened": "Conversation reopened", "messages": "Messages", "noteBanner": "Internal note — not visible to customer", "agent": "Agent", "system": "System", "customer": "Customer",
+    "automationTemplate": "Automation · {key}", "messageType": "Message type", "reply": "Reply", "templateLabel": "Approved template", "noTemplate": "No template",
+    "draftFlagged": "AI flagged this for human handling — review carefully.", "templatePreview": "Template:", "notePlaceholder": "Internal note for the team…", "templateSelected": "Template selected",
+    "replyPlaceholder": "Write a reply… (sending takes over from the AI)", "send": "Send", "readOnly": "Read-only access."
+  }
+}
