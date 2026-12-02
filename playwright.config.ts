@@ -17,8 +17,9 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : [["list"]],
   use: { baseURL: `http://localhost:${PORT}`, trace: "off", screenshot: "only-on-failure", locale: "en-US", timezoneId: "Asia/Dubai" },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /mobile\.spec/ },
-    { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /mobile\.spec/ },
+    { name: "setup", testMatch: /auth\.setup\.ts/ },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /mobile\.spec|auth\.setup/, dependencies: ["setup"] },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /mobile\.spec/, dependencies: ["setup"] },
   ],
   webServer: {
     command: `npx tsx scripts/db.ts reset && npx next start -p ${PORT}`,

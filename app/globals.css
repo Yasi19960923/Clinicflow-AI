@@ -9,7 +9,7 @@
   --card: #ffffff;
   --card-foreground: #0f172a;
   --muted: #f1f5f9;
-  --muted-foreground: #64748b;
+  --muted-foreground: #526075; /* ≥4.5:1 on --muted (axe color-contrast) */
   --border: #e2e8f0;
   --input: #e2e8f0;
   --primary: #0f766e;
@@ -17,7 +17,12 @@
   --accent: #14b8a6;
   --accent-soft: #ccfbf1;
   --ring: #14b8a6;
-  --success: #16a34a;
+  --success: #15803d;
+  /* Text on 12% tinted badge backgrounds (WCAG AA ≥ 4.5:1, verified by the axe E2E scan). */
+  --success-strong: #166534;
+  --warning-strong: #92400e;
+  --danger-strong: #b91c1c;
+  --info-strong: #1d4ed8;
   --warning: #b45309;
   --danger: #dc2626;
   --info: #2563eb;
@@ -48,6 +53,10 @@
   --accent-soft: #123c3a;
   --ring: #2dd4bf;
   --success: #22c55e;
+  --success-strong: #4ade80;
+  --warning-strong: #fbbf24;
+  --danger-strong: #fca5a5;
+  --info-strong: #93c5fd;
   --warning: #f59e0b;
   --danger: #f87171;
   --info: #60a5fa;
@@ -77,6 +86,10 @@
   --color-accent-soft: var(--accent-soft);
   --color-ring: var(--ring);
   --color-success: var(--success);
+  --color-success-strong: var(--success-strong);
+  --color-warning-strong: var(--warning-strong);
+  --color-danger-strong: var(--danger-strong);
+  --color-info-strong: var(--info-strong);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-info: var(--info);
@@ -102,6 +115,11 @@ html[dir="rtl"] body {
 @layer base {
   * {
     border-color: var(--border);
+  }
+  /* Grid items default to min-width:auto, so a wide child (table, chart, code) would blow out the page
+     width on small screens. Explicit min-w-* utilities still win (utilities layer > base layer). */
+  .grid > * {
+    min-width: 0;
   }
   body {
     background: var(--background);

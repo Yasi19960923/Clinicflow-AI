@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, startDemo } from "./helpers";
+import { login, OWNER_STATE, startDemo } from "./helpers";
 
 test.describe("public & security", () => {
   test("landing page renders with SEO metadata and CTA", async ({ page }) => {
@@ -25,7 +25,12 @@ test.describe("public & security", () => {
 
   test("security headers are present", async ({ request }) => {
     const r = await request.get("/");
-    expect(r.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+    const csp = r.headers()["content-security-policy"] ?? "";
+    expect(csp).toContain("frame-ancestors 'none'");
+    const scriptSrc = csp.split("; ").find((d) => d.startsWith("script-src")) ?? "";
+    expect(scriptSrc).toMatch(/'nonce-[A-Za-z0-9+/=]{16,}'/);
+    expect(scriptSrc).toContain("'strict-dynamic'");
+    expect(scriptSrc).not.toContain("'unsafe-inline'");
     expect(r.headers()["x-content-type-options"]).toBe("nosniff");
     expect(r.headers()["x-frame-options"]).toBe("DENY");
   });
@@ -83,7 +88,11 @@ test.describe("isolated demo journey", () => {
 });
 
 test.describe("staff workflows (seeded tenant)", () => {
-  test.beforeEach(async ({ page }) => login(page));
+  test.use({ storageState: OWNER_STATE });
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/dashboard");
+    await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+  });
 
   test("create a lead and move it through the pipeline", async ({ page }) => {
     await page.goto("/leads");
@@ -140,7 +149,7 @@ test.describe("staff workflows (seeded tenant)", () => {
   });
 
   test("viewer role cannot create leads (server-enforced)", async ({ page, browser }) => {
-    const ctx = await browser.newContext();
+    const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } }); // not the shared owner session
     const p = await ctx.newPage();
     await login(p, "viewer@nova-demo.example");
     await p.goto("/leads");
