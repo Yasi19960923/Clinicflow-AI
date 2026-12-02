@@ -1,0 +1,86 @@
+import postgres from "postgres";
+import { env } from "@/lib/env";
+
+export type Sql = postgres.Sql;
+export type Tx = postgres.TransactionSql;
+
+declare global {
+  var __clinicflowSql: Sql | undefined;
+}
+
+/**
+ * Single shared connection pool. `prepare: false` keeps us compatible with
+ * transaction-mode poolers (e.g. Supabase Supavisor).
+ */
+export function db(): Sql {
+  if (!globalThis.__clinicflowSql) {
+    const e = env();
+    globalThis.__clinicflowSql = postgres(e.DATABASE_URL, {
+      max: e.DATABASE_POOL_MAX,
+      prepare: false,
+      idle_timeout: 20,
+      connect_timeout: 10,
+      onnotice: () => {},
+      transform: { undefined: null },
+    });
+  }
+  return globalThis.__clinicflowSql;
+}
+
+export async function closeDb() {
+  if (globalThis.__clinicflowSql) {
+    await globalThis.__clinicflowSql.end({ timeout: 5 });
+    globalThis.__clinicflowSql = undefined;
+  }
+}
+
+/**
+ * Run `fn` inside a transaction as the `authenticated` role with the user's JWT
+ * claims set — identical to how PostgREST executes Supabase requests — so that
+ * every query is subject to Row Level Security.
+ */
+export async function withUser<T>(userId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  const claims = JSON.stringify({ sub: userId, role: "authenticated" });
+  return db().begin(async (tx) => {
+    await tx`select set_config('role', 'authenticated', true), set_config('request.jwt.claims', ${claims}, true)`;
+    return fn(tx);
+  }) as Promise<T>;
+}
+
+/**
+ * Privileged context (service_role, bypasses RLS). Use ONLY for verified
+ * webhooks, background jobs, demo provisioning and authentication. Callers must
+ * scope every statement by an organization id they have independently verified.
+ */
+export async function withService<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return db().begin(async (tx) => {
+    await tx`select set_config('role', 'service_role', true), set_config('request.jwt.claims', '{"role":"service_role"}', true)`;
+    return fn(tx);
+  }) as Promise<T>;
+}
+
+/** Postgres error helpers. */
+export function pgErrorCode(err: unknown): string | undefined {
+  if (typeof err === "object" && err !== null && "code" in err) {
+    const code = (err as { code: unknown }).code;
+    return typeof code === "string" ? code : undefined;
+  }
+  return undefined;
+}
+
+export function pgConstraint(err: unknown): string | undefined {
+  if (typeof err === "object" && err !== null && "constraint_name" in err) {
+    const c = (err as { constraint_name: unknown }).constraint_name;
+    return typeof c === "string" ? c : undefined;
+  }
+  return undefined;
+}
+
+export const PG = {
+  UNIQUE_VIOLATION: "23505",
+  EXCLUSION_VIOLATION: "23P01",
+  FOREIGN_KEY_VIOLATION: "23503",
+  CHECK_VIOLATION: "23514",
+  INSUFFICIENT_PRIVILEGE: "42501",
+  SERIALIZATION_FAILURE: "40001",
+} as const;
