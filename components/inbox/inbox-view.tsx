@@ -102,11 +102,11 @@ export async function InboxView({ conversationId, sp }: { conversationId?: strin
             <div className={cn("mt-4 rounded-md border p-3", d.handover.status === "RESOLVED" ? "border-border" : "border-warning/50 bg-warning/5")}>
               <p className="flex items-center justify-between text-xs font-semibold">{t("handover")} <StatusBadge value={d.handover.status} /></p>
               <p className="mt-1 text-xs">{label("handoverReason", d.handover.reason)}{d.handover.requires_clinician ? ` · ${t("clinicianReview")}` : ""}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{d.handover.summary}</p>
+              <p dir="auto" className="mt-1 text-xs text-muted-foreground">{d.handover.summary}</p>
               <p className="mt-1 text-[11px] text-muted-foreground">{t("waitingSince", { time: relativeTime(d.handover.created_at, locale) })}</p>
             </div>
           )}
-          {d.conv.summary && <div className="mt-4"><p className="text-xs font-semibold">{t("summary")}</p><p className="text-xs text-muted-foreground">{d.conv.summary}</p></div>}
+          {d.conv.summary && <div className="mt-4"><p className="text-xs font-semibold">{t("summary")}</p><p dir="auto" className="text-xs text-muted-foreground">{d.conv.summary}</p></div>}
           <div className="mt-4"><p className="text-xs font-semibold">{t("lead")}</p>
             {d.lead ? <Link href={`/leads/${d.lead.id}`} className="mt-1 flex items-center justify-between rounded-md border border-border p-2 hover:bg-muted"><span><span className="block text-xs">{d.lead.reference}</span><span className="text-xs text-muted-foreground">{d.lead.service ?? t("noServiceYet")} · {t("score", { score: d.lead.score })}</span></span><StatusBadge value={d.lead.stage} /></Link> : <p className="text-xs text-muted-foreground">{t("noLead")}</p>}
           </div>
