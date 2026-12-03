@@ -48,12 +48,12 @@ A workflow row set to `N8N` before this policy existed stays editable and can be
    Also list every stranded job, including `system_retention` (which has no workflow row):
    ```sql
    select organization_id, workflow_key, status, count(*) from jobs
-   where executor = 'N8N' and status in ('PENDING','FAILED','PROCESSING')
+   where executor = 'N8N' and status in ('PENDING','FAILED','PROCESSING','DEAD_LETTER')
      and workflow_key in ('wf01_incoming_whatsapp','wf04_appointment_reminder','wf06_lead_follow_up',
                           'wf09_daily_operations_summary','wf10_integration_failure_recovery','system_retention')
    group by 1, 2, 3;
    ```
-2. **Switch back** in ClinicFlow → Automations (OWNER/ADMIN): set the executor to **Built-in**. This is the supported path: it is audited (`automation.workflow_updated`) and moves the workflow's `PENDING`/`FAILED` jobs to `BUILT_IN` in the same transaction. Job ids, `dedup_key`, `run_at`, `attempts` and payloads are preserved, so message idempotency keys are unchanged and nothing is sent twice. Execution history (`automation_executions`) is not touched. `SUCCEEDED`, `CANCELLED` and `DEAD_LETTER` jobs are not moved (retry dead letters from the jobs panel).
+2. **Switch back** in ClinicFlow → Automations (OWNER/ADMIN): set the executor to **Built-in**. This is the supported path: it is audited (`automation.workflow_updated`) and moves the workflow's `PENDING`/`FAILED` jobs to `BUILT_IN` in the same transaction. Job ids, `dedup_key`, `run_at`, `attempts` and payloads are preserved, so message idempotency keys are unchanged and nothing is sent twice. Execution history (`automation_executions`) is not touched. `SUCCEEDED`, `CANCELLED` and `DEAD_LETTER` jobs are not moved. A dead letter can be retried from the jobs panel at any time, before or after the switch: a manual retry re-stamps a job of a built-in-only workflow `BUILT_IN` (`retryJob` in `features/automations/jobs.ts`), so it is not retried into an unclaimed `N8N` job.
 3. **Expired leases** (only possible if a custom n8n workflow claimed these jobs without a `jobTypes` filter): after the lease has expired, move them in one service-role transaction scoped to the organization, and the built-in executor reclaims them like any abandoned lease:
    ```sql
    update jobs set executor = 'BUILT_IN'

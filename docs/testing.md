@@ -43,7 +43,7 @@ Run in the session container (Node 22, PostgreSQL 16 + pgvector 0.6.0, Chromium 
 | `pnpm lint`, `pnpm typecheck` | ✅ 0 problems / 0 errors |
 | `pnpm test` | ✅ **219/219** (14 files; `tests/unit/executor-policy.test.ts` adds the policy, WF01, `effectiveExecutor` and the classification of all 12 generated n8n workflows by endpoint) |
 | `pnpm test:db` | ✅ **6/6 files** (`05_automation_executor_policy.sql`: trigger under service role and under an OWNER's RLS context; legacy row switch-back) |
-| `pnpm test:integration` | ✅ **65/65** (13 files; `automation-executor-policy.test.ts`: 13 route-level tests through the real handler; with the API guard removed, 6 of them fail) |
+| `pnpm test:integration` | ✅ **66/66** (13 files; `automation-executor-policy.test.ts`: 14 route-level tests through the real PATCH and retry handlers; with the API guard removed, 6 of them fail; without the `retryJob` re-stamp, the retry test fails) |
 | `pnpm build` | ✅ |
 | `pnpm test:e2e` | ✅ **73/73** (new: executor selector disables n8n for WF04/WF01, enables it for WF02; API returns 422) |
 | n8n | ✅ `validate-n8n-workflows.mjs` **12/12** against `n8n-nodes-base@2.49.9`; regenerating the JSON produces no diff |

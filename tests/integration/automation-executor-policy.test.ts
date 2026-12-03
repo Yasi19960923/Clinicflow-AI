@@ -21,6 +21,7 @@ vi.mock("next/headers", () => ({
 }));
 
 const { PATCH } = await import("@/app/api/automations/[id]/route");
+const { POST: RETRY } = await import("@/app/api/automations/[id]/retry/route");
 
 afterAll(closeDb);
 
@@ -162,6 +163,27 @@ describe("PATCH /api/automations/[id] executor policy", () => {
     expect(stranded.run_at).toEqual(was.run_at);
     expect(after.executions).toBe(before.executions); // execution history untouched
     expect(after.audits).toBe(before.audits + 1);
+  });
+});
+
+describe("POST /api/automations/[id]/retry (job id) with legacy N8N jobs", () => {
+  it("re-stamps a built-in-only workflow's dead-letter N8N job BUILT_IN; a job-claiming workflow's n8n job keeps N8N", async () => {
+    const insert = (key: string, jobType: string) => withService(async (tx) => (await tx<{ id: string }[]>`
+      insert into jobs (organization_id, job_type, workflow_key, executor, payload, dedup_key, status, attempts, max_attempts, run_at, last_error_code)
+      values (${nova}, ${jobType}, ${key}, 'N8N', '{}'::jsonb, ${`exec-policy:dlq:${randomUUID()}`}, 'DEAD_LETTER', 5, 5, now() - interval '1 hour', 'TEST') returning id`)[0]!.id);
+    const stranded = await insert("wf09_daily_operations_summary", "daily_summary");
+    const n8nJob = await insert("wf03_booking_confirmation", "appointment_confirmation");
+    as(novaOwner, nova);
+    for (const id of [stranded, n8nJob]) {
+      const res = await RETRY(new NextRequest(`http://localhost:3000/api/automations/${id}/retry`, { method: "POST" }), { params: Promise.resolve({ id }) });
+      expect(res.status).toBe(200);
+    }
+    const rows = await withService((tx) => tx<{ id: string; executor: string; status: string }[]>`select id, executor, status from jobs where id = any (${[stranded, n8nJob]}::uuid[])`);
+    const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
+    expect(byId[stranded]!.executor).toBe("BUILT_IN"); // claimable by the built-in worker; no longer stranded
+    expect(byId[stranded]!.status).not.toBe("DEAD_LETTER");
+    expect(byId[n8nJob]).toMatchObject({ executor: "N8N", status: "PENDING" }); // left for its n8n claimer
+    await withService((tx) => tx`update jobs set status = 'CANCELLED' where id = ${n8nJob}`);
   });
 });
 
