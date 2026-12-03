@@ -22,6 +22,7 @@ import { OpenAIAgentProvider } from "@/features/ai-agent/providers/openai";
 import type { AgentProvider, ChatTurn } from "@/features/ai-agent/providers/types";
 import { bookAppointment, cancelAppointment, rescheduleAppointment } from "@/features/appointments/service";
 import { formatSlotLocal } from "@/features/appointments/availability";
+import { liveSpendCapReached } from "@/features/ai-agent/spend";
 import { createLead } from "@/features/leads/service";
 import { normalizeEmail, normalizePhone } from "@/features/contacts/phone";
 
@@ -128,11 +129,13 @@ export async function runAgentTurn(tx: Tx, input: AgentTurnInput): Promise<Agent
   const budgetUsed = (await tx<{ n: number }[]>`select count(*)::int as n from ai_interactions where organization_id = ${input.orgId} and created_at >= date_trunc('day', now() at time zone 'Asia/Dubai') at time zone 'Asia/Dubai'`)[0]?.n ?? 0;
   const [demo] = await tx<{ ai_requests_used: number; ai_requests_limit: number }[]>`select ai_requests_used, ai_requests_limit from demo_sessions where organization_id = ${input.orgId} order by created_at desc limit 1`;
   const safety = assessSafety(input.message);
+  // Deployment-wide spend cap: only live providers cost money (the mock provider is never capped).
+  const spendCap = provider.name !== "mock" && (await liveSpendCapReached(tx));
 
   if (!config || !config.ai_enabled) {
     decision = handover("AI_DISABLED", "unknown", SAFE_REPLIES.AI_UNAVAILABLE[lang]);
     outcome = "AI_DISABLED";
-  } else if (budgetUsed >= config.daily_request_budget || (demo && demo.ai_requests_used >= demo.ai_requests_limit)) {
+  } else if (spendCap || budgetUsed >= config.daily_request_budget || (demo && demo.ai_requests_used >= demo.ai_requests_limit)) {
     decision = handover("BUDGET_EXCEEDED", "unknown", SAFE_REPLIES.AI_UNAVAILABLE[lang]);
     outcome = "BUDGET_EXCEEDED";
     await tx`insert into notifications (organization_id, recipient_roles, category, title, body, link_path, dedup_key)

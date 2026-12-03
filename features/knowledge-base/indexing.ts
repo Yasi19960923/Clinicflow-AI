@@ -3,6 +3,7 @@ import { chunkDocument } from "@/features/knowledge-base/chunking";
 import { toPgVector } from "@/features/knowledge-base/embeddings";
 import { getEmbeddingProvider } from "@/features/knowledge-base/openai-embeddings";
 import { estimateCostMicroUsd } from "@/lib/openai/client";
+import { assertLiveSpendAvailable } from "@/features/ai-agent/spend";
 
 /**
  * (Re)index a PUBLISHED document: chunk, embed, insert chunks for the current
@@ -20,6 +21,7 @@ export async function indexDocument(orgId: string, documentId: string): Promise<
     return { chunks: 0, model: provider.model };
   }
   const chunks = chunkDocument(`${doc.title}\n\n${doc.body}`);
+  if (provider.name === "openai" && chunks.length) await withService((tx) => assertLiveSpendAvailable(tx));
   const { vectors, inputTokens } = chunks.length ? await provider.embed(chunks) : { vectors: [], inputTokens: 0 };
   await withService(async (tx) => {
     await tx`delete from knowledge_chunks where document_id = ${doc.id} and document_version = ${doc.current_version}`;
