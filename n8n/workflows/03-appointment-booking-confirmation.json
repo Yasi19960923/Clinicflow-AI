@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## WF03 Booking confirmation\nOn appointment.confirmed: queue the approved confirmation message (ClinicFlow enforces consent + WhatsApp window/template rules), confirm reminders are scheduled (24h/2h) and run calendar sync (minimal event content).",
+        "content": "## WF03 Booking confirmation\nOn appointment.confirmed: queue the approved confirmation message (ClinicFlow enforces consent + WhatsApp window/template rules), confirm reminders are scheduled (24h/2h) and run calendar sync (minimal event content).\n\nSchedule: `* * * * *` (standard profile — Self-hosted n8n — unlimited executions). Regenerate with --profile to change it.",
         "height": 200,
         "width": 520
       },
@@ -27,8 +27,8 @@
           ]
         }
       },
-      "id": "589ab944-605d-4835-a175-6dbc3f185582",
-      "name": "Every minute",
+      "id": "9298b905-e37f-4525-aa98-9787f33f43c4",
+      "name": "Poll for jobs",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -171,7 +171,7 @@
     }
   ],
   "connections": {
-    "Every minute": {
+    "Poll for jobs": {
       "main": [
         [
           {
@@ -250,6 +250,7 @@
   "meta": {
     "templateCredsSetupCompleted": true,
     "clinicflowWorkflowKey": "wf03_booking_confirmation",
+    "clinicflowScheduleProfile": "standard",
     "testedN8nVersion": "2.49.9"
   },
   "tags": []

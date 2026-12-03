@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## WF07 No-show recovery\nFor appointments explicitly marked NO_SHOW: create a staff task and, if the contact consented, offer rescheduling with the approved template.",
+        "content": "## WF07 No-show recovery\nFor appointments explicitly marked NO_SHOW: create a staff task and, if the contact consented, offer rescheduling with the approved template.\n\nSchedule: `* * * * *` (standard profile — Self-hosted n8n — unlimited executions). Regenerate with --profile to change it.",
         "height": 200,
         "width": 520
       },
@@ -27,8 +27,8 @@
           ]
         }
       },
-      "id": "ab023f5d-f24a-4a43-a294-3dce7d707eeb",
-      "name": "Every minute",
+      "id": "7a047c86-cadb-4a09-a473-b5001c796248",
+      "name": "Poll for jobs",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -171,7 +171,7 @@
     }
   ],
   "connections": {
-    "Every minute": {
+    "Poll for jobs": {
       "main": [
         [
           {
@@ -250,6 +250,7 @@
   "meta": {
     "templateCredsSetupCompleted": true,
     "clinicflowWorkflowKey": "wf07_no_show_recovery",
+    "clinicflowScheduleProfile": "standard",
     "testedN8nVersion": "2.49.9"
   },
   "tags": []

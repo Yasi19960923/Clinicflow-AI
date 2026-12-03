@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## WF06 Lead follow-up\nHourly. Eligible follow-ups require consent, no opt-out, an eligible lead stage, no future appointment and no active human handling. The sequence stops on reply, booking, opt-out or the configured step limit. No bulk broadcast.",
+        "content": "## WF06 Lead follow-up\nEligible follow-ups require consent, no opt-out, an eligible lead stage, no future appointment and no active human handling. The sequence stops on reply, booking, opt-out or the configured step limit. No bulk broadcast.\n\nSchedule: `0 * * * *` (standard profile — Self-hosted n8n — unlimited executions). Regenerate with --profile to change it.",
         "height": 200,
         "width": 520
       },
@@ -196,6 +196,7 @@
   "meta": {
     "templateCredsSetupCompleted": true,
     "clinicflowWorkflowKey": "wf06_lead_follow_up",
+    "clinicflowScheduleProfile": "standard",
     "testedN8nVersion": "2.49.9"
   },
   "tags": []

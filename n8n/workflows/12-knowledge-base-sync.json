@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## WF12 Knowledge sync\nOn knowledge.published: chunk, embed (OpenAI or deterministic mock) and replace the document's retrieval chunks; outdated versions are deactivated.",
+        "content": "## WF12 Knowledge sync\nOn knowledge.published: chunk, embed (OpenAI or deterministic mock) and replace the document's retrieval chunks; outdated versions are deactivated.\n\nSchedule: `* * * * *` (standard profile — Self-hosted n8n — unlimited executions). Regenerate with --profile to change it.",
         "height": 200,
         "width": 520
       },
@@ -27,8 +27,8 @@
           ]
         }
       },
-      "id": "e6e023c6-723a-4cd4-ae62-787b881c747a",
-      "name": "Every minute",
+      "id": "cbece15c-11f4-4c18-a3bf-ede069598c5e",
+      "name": "Poll for jobs",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -171,7 +171,7 @@
     }
   ],
   "connections": {
-    "Every minute": {
+    "Poll for jobs": {
       "main": [
         [
           {
@@ -250,6 +250,7 @@
   "meta": {
     "templateCredsSetupCompleted": true,
     "clinicflowWorkflowKey": "wf12_knowledge_sync",
+    "clinicflowScheduleProfile": "standard",
     "testedN8nVersion": "2.49.9"
   },
   "tags": []

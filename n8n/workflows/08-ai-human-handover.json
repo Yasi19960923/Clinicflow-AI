@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## WF08 Human handover\nAutomated replies are paused transactionally (owner_type=HUMAN). This workflow assigns the least-loaded authorized staff member (clinicians for clinical items), notifies the team and keeps only a minimal administrative summary.",
+        "content": "## WF08 Human handover\nAutomated replies are paused transactionally (owner_type=HUMAN). This workflow assigns the least-loaded authorized staff member (clinicians for clinical items), notifies the team and keeps only a minimal administrative summary.\n\nSchedule: `* * * * *` (standard profile — Self-hosted n8n — unlimited executions). Regenerate with --profile to change it.",
         "height": 200,
         "width": 520
       },
@@ -27,8 +27,8 @@
           ]
         }
       },
-      "id": "0b1739ad-de4c-45fc-ab73-fa6030e11417",
-      "name": "Every minute",
+      "id": "a7410de2-aeef-4c13-a9d4-94110a9b5f92",
+      "name": "Poll for jobs",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -182,7 +182,7 @@
     }
   ],
   "connections": {
-    "Every minute": {
+    "Poll for jobs": {
       "main": [
         [
           {
@@ -272,6 +272,7 @@
   "meta": {
     "templateCredsSetupCompleted": true,
     "clinicflowWorkflowKey": "wf08_ai_human_handover",
+    "clinicflowScheduleProfile": "standard",
     "testedN8nVersion": "2.49.9"
   },
   "tags": []
