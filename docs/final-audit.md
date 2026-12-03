@@ -9,9 +9,9 @@ Independent-style review of the repository at the end of this development sessio
 | `pnpm typecheck` | pass |
 | `pnpm test` | 190/190 passed (13 files, incl. pricing registry, deprecated/unpriced models, live-access decision, hosted session secret) |
 | `pnpm test:db` | 5/5 SQL files passed (incl. the embedding-space constraint) |
-| `pnpm test:integration` | 49/49 passed (12 files, incl. embedding spaces, live-access gate, gpt-5.4-mini spend figures and concurrency) |
+| `pnpm test:integration` | 52/52 passed (12 files, incl. embedding spaces and rebuild cycles, live-access gate under the caller's RLS role, gpt-5.4-mini spend figures and concurrency) |
 | `pnpm db:reset && pnpm test:evals` | 63/63 passed (mock provider) |
-| `pnpm ai:spend-check --fake` / `pnpm kb:verify` (mock) | all six checks true / hit rate 0.78 (mock threshold 0.6) |
+| `pnpm ai:spend-check --fake` / `pnpm kb:verify` (mock) | all eight checks true / hit rate 0.78 (mock threshold 0.6) |
 | `pnpm build` | pass |
 | `pnpm test:smoke` (local production build, `SMOKE_DEMO=1`) | 12/12 passed |
 | `pnpm db:rehearse:hosted` | 10/10 migrations via Supabase CLI 3.2.0; SQL policy tests 5/5 on the pushed schema |

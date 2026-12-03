@@ -67,6 +67,9 @@ export async function runSpendCheck(o: SpendCheckOptions) {
     "no request cost more than its reservation": rows.every((r) => r.charged <= r.reserved),
     "every successful request was settled to reported usage": rows.filter((r) => r.status === "SETTLED").length === reported.length,
     "ledger tokens equal the tokens OpenAI reported": ledgerTokens("input_tokens") === sum("inputTokens") && ledgerTokens("output_tokens") === sum("outputTokens"),
+    // Without these, a run in which every admitted call failed (or returned no usage) would pass vacuously.
+    "every sent request succeeded and reported usage": sent > 0 && failed === 0 && reported.length === sent,
+    "at least one reservation was settled to reported usage": rows.some((r) => r.status === "SETTLED") && sum("inputTokens") + sum("outputTokens") > 0,
   };
   return {
     model: o.model, correlationId, parallel: o.parallel, capMicroUsd: o.capMicro, perRequestBoundMicroUsd: bound.microUsd,

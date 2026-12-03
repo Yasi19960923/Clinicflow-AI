@@ -70,6 +70,27 @@ describe("knowledge embedding spaces", () => {
     expect(active).toEqual({ spaces: 1, versions: 1 });
   });
 
+  it("can rebuild a space that was used before (mock → OpenAI → mock → OpenAI)", async () => {
+    const org = await orgBySlug("crescent-dental-studio");
+    const [doc] = await withService((tx) => tx<{ id: string }[]>`select id from knowledge_documents where organization_id = ${org} and status = 'PUBLISHED' order by title desc limit 1`);
+    const openAiJobs = async () => {
+      const [r] = await withService((tx) => tx<{ n: number }[]>`select count(*)::int as n from jobs
+        where organization_id = ${org} and dedup_key like ${`knowledge_reindex:${doc!.id}:%:openai:%`}`);
+      return r!.n;
+    };
+    const before = await openAiJobs();
+    await withService((tx) => enqueueStaleReindex(tx, org, OPENAI_SPACE)); // first switch to OpenAI
+    expect(await openAiJobs()).toBe(before + 1);
+    await indexDocument(org, doc!.id, fakeOpenAiSpace); // ...which indexes it in the OpenAI space
+    await withService((tx) => enqueueStaleReindex(tx, org, MOCK_EMBEDDING_SPACE)); // back to mock
+    await runDueJobs({ orgId: org, limit: 50 });
+    expect((await withService((tx) => staleDocuments(tx, org, MOCK_EMBEDDING_SPACE))).map((d) => d.id)).not.toContain(doc!.id);
+    // Switching to OpenAI again must enqueue a new rebuild (the first job's key is not reused), exactly once.
+    await withService((tx) => enqueueStaleReindex(tx, org, OPENAI_SPACE));
+    await withService((tx) => enqueueStaleReindex(tx, org, OPENAI_SPACE));
+    expect(await openAiJobs()).toBe(before + 2);
+  });
+
   it("rejects a chunk whose recorded space does not match its vector", async () => {
     const org = await orgBySlug("crescent-dental-studio");
     const [doc] = await withService((tx) => tx<{ id: string; v: number }[]>`select id, current_version as v from knowledge_documents where organization_id = ${org} limit 1`);

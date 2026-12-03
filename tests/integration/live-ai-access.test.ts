@@ -4,13 +4,13 @@
  * placeholder and only provider SELECTION is checked (the live provider is never invoked).
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closeDb, withService } from "@/lib/db";
+import { closeDb, withService, withUser } from "@/lib/db";
 import { resetEnvCache } from "@/lib/env";
 import { liveAccessFor } from "@/features/ai-agent/live-access";
 import { getAgentProvider, runAgentTurn } from "@/features/ai-agent/agent";
 import { getEmbeddingProvider } from "@/features/knowledge-base/openai-embeddings";
 import { createDemoWorkspace } from "@/features/demo/session";
-import { orgBySlug } from "../support/fixtures";
+import { orgBySlug, userByEmail } from "../support/fixtures";
 
 const saved = { key: process.env.OPENAI_API_KEY, ids: process.env.LIVE_AI_ORGANIZATION_IDS };
 let nova = "";
@@ -39,6 +39,13 @@ describe("live AI access with an API key configured", () => {
     expect(await withService((tx) => liveAccessFor(tx, nova))).toEqual({ live: true });
     expect(await withService((tx) => liveAccessFor(tx, crescent))).toEqual({ live: false, reason: "NOT_AUTHORIZED" });
     expect(await withService((tx) => liveAccessFor(tx, demo))).toEqual({ live: false, reason: "DEMO_SANDBOX" });
+  });
+
+  it("reads the organization under the caller's RLS role (no service-role elevation)", async () => {
+    const novaOwner = await userByEmail("owner@nova-demo.example");
+    expect(await withUser(novaOwner, (tx) => liveAccessFor(tx, nova))).toEqual({ live: true });
+    // A user who is not a member cannot see the organization, so it is treated as unknown (mock), never elevated.
+    expect(await withUser(novaOwner, (tx) => liveAccessFor(tx, demo))).toEqual({ live: false, reason: "UNKNOWN_ORGANIZATION" });
   });
 
   it("selects response and embedding providers from the same decision", async () => {

@@ -37,9 +37,13 @@ All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Du
 - Documentation no longer claims that prepaid credits or OpenAI's hard limit are an instantaneous cutoff. They are backstops behind the app's own reservation ledger.
 ### Fixed
 - In demo mode, a missing `APP_SESSION_SECRET` fell back to the published dev-only secret even on a hosted database, which would have allowed forged sessions on a preview. The fallback is now local-only; a hosted database needs a secret of at least 32 characters.
+- PR #3 review (Codex):
+  - `liveAccessFor` now reads the organization under the caller's own role instead of elevating to the service role, so RLS membership checks stay in force.
+  - Knowledge rebuild jobs are keyed by the document's current index generation, so a space used before (mock → OpenAI → mock → OpenAI) can be rebuilt again.
+  - `ai:spend-check` no longer passes when admitted calls fail or report no usage.
 - Concurrent bookings for one slot could intermittently surface a raw PostgreSQL deadlock (40P01) instead of `SLOT_UNAVAILABLE`. Both outcomes of a conflicting write now map to `SLOT_UNAVAILABLE` (booking and reschedule). The concurrency test now runs three rounds.
 ### Tests
-- unit 175 → 190; integration 37 → 49; SQL policy tests 4 → 5; evals 63/63 (mock); E2E 72/72; smoke 12/12 against a local production build; hosted-migration rehearsal 10/10.
+- unit 175 → 190; integration 37 → 52; SQL policy tests 4 → 5; evals 63/63 (mock); E2E 72/72; smoke 12/12 against a local production build; hosted-migration rehearsal 10/10.
 
 ## [0.4.0] — 2026-12-03 — cloud readiness (merged to `main` as `499a3ad`; not deployed)
 ### Added

@@ -375,7 +375,7 @@ Run these against the **local** database only.
    LIVE_SPEND_CHECK_CONFIRM=yes pnpm ai:spend-check
    ```
 
-   Pass criteria: exit code 0, and all six checks `true`. Then, after 5–15 minutes, open **platform.openai.com → Usage**, filtered to the project and today. It should show 3 requests and the printed token counts. The ledger may be at or slightly above the dashboard cost, because it rounds up per request.
+   Pass criteria: exit code 0, and all eight checks `true`. The run cannot pass unless every sent request succeeded and reported usage. Then, after 5–15 minutes, open **platform.openai.com → Usage**, filtered to the project and today. It should show 3 requests and the printed token counts. The ledger may be at or slightly above the dashboard cost, because it rounds up per request.
 
 5. Authorize the local Nova tenant for live AI and rebuild its knowledge index in the OpenAI embedding space. The vectors produced by the mock embedder are never reused.
 

@@ -35,6 +35,15 @@ describe("live spend-control check (fake provider)", () => {
     expect(r.ok).toBe(false);
   });
 
+  it("does not pass when admitted calls fail or return no usage (no vacuous pass)", async () => {
+    const failing = await runSpendCheck({ model: "gpt-5.4-mini", parallel: 2, capMicro: 1_000_000, maxOutputTokens: 256, call: async () => { throw Object.assign(new Error("upstream"), { status: 502 }); } });
+    expect(failing).toMatchObject({ sent: 2, failed: 2, ok: false });
+    expect(failing.checks["every sent request succeeded and reported usage"]).toBe(false);
+    const noUsage = await runSpendCheck({ model: "gpt-5.4-mini", parallel: 2, capMicro: 1_000_000, maxOutputTokens: 256, call: async () => null });
+    expect(noUsage).toMatchObject({ sent: 2, failed: 0, ok: false });
+    expect(noUsage.checks["at least one reservation was settled to reported usage"]).toBe(false);
+  });
+
   it("refuses an unpriced model before sending anything", async () => {
     let calls = 0;
     await expect(runSpendCheck({ model: "gpt-unpriced", parallel: 2, capMicro: 10_000, maxOutputTokens: 256, call: async () => (calls++, null) })).rejects.toThrow(/MODEL_PRICING/);

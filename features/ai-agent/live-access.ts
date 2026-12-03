@@ -1,5 +1,5 @@
 import "server-only";
-import { asSystem, type Tx } from "@/lib/db";
+import type { Tx } from "@/lib/db";
 import { env } from "@/lib/env";
 
 /**
@@ -26,6 +26,9 @@ export function decideLiveAccess(cfg: { apiKeyConfigured: boolean; allowedOrgIds
 export async function liveAccessFor(tx: Tx, orgId: string): Promise<LiveAccess> {
   const e = env();
   if (!e.OPENAI_API_KEY) return { live: false, reason: "NO_API_KEY" };
-  const [org] = await asSystem(tx, () => tx<{ id: string; is_demo: boolean }[]>`select id, is_demo from organizations where id = ${orgId}`);
+  // Read under the caller's own role: a user transaction (withUser) sees only organizations it is a member of (RLS
+  // org_select), and verified webhooks / workers already run as the service role. An organization the caller cannot
+  // see is treated as unknown, which keeps it on the mock.
+  const [org] = await tx<{ id: string; is_demo: boolean }[]>`select id, is_demo from organizations where id = ${orgId}`;
   return decideLiveAccess({ apiKeyConfigured: true, allowedOrgIds: e.LIVE_AI_ORGANIZATION_IDS }, org ? { id: org.id, isDemo: org.is_demo } : null);
 }
