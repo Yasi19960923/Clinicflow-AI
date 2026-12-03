@@ -1,0 +1,60 @@
+{
+  "leads": {
+    "title": "العملاء المحتملون", "metaTitle": "عميل محتمل", "description": "مسار إداري للعملاء المحتملين. التقييمات مؤشرات تفاعل قابلة للتفسير وليست أولوية طبية.", "view": "طريقة العرض", "viewTable": "جدول", "viewPipeline": "مسار المراحل",
+    "empty": "لا يوجد عملاء محتملون يطابقون عوامل التصفية", "emptyDescription": "عدّل عوامل التصفية أو أنشئ عميلاً محتملاً يدوياً.", "colContact": "جهة الاتصال", "colStage": "المرحلة", "colScore": "التقييم", "colService": "الخدمة",
+    "colSource": "المصدر", "colAssigned": "المكلَّف", "colFollowUp": "المتابعة التالية", "colCreated": "تاريخ الإنشاء", "override": "معدَّل يدوياً", "unassigned": "غير مُسند",
+    "scoreTitle": "تقييم التفاعل {score}/100 ({band})", "bandHigh": "مرتفع", "bandMedium": "متوسط", "bandLow": "منخفض",
+    "searchLabel": "البحث في العملاء المحتملين", "searchPlaceholder": "ابحث بالاسم أو الهاتف أو البريد أو الرقم المرجعي…", "allStages": "جميع المراحل", "allSources": "جميع المصادر", "engagement": "التفاعل",
+    "anyEngagement": "أي مستوى تفاعل", "engHigh": "مرتفع (70+)", "engMedium": "متوسط (40–69)", "engLow": "منخفض (أقل من 40)", "assignee": "المكلَّف", "anyone": "أي شخص", "assignedToMe": "المُسندون إليّ",
+    "sort": "الترتيب", "sortNewest": "الأحدث أولاً", "sortOldest": "الأقدم أولاً", "sortScore": "الأعلى تقييماً", "sortInteraction": "آخر تفاعل", "sortFollowUp": "المتابعة التالية", "archived": "المؤرشفون",
+    "lostPrompt": "لماذا فُقد هذا العميل المحتمل؟ (مطلوب)", "movedToast": "تم نقل {name} إلى {stage}", "undo": "تراجع", "pipeline": "مسار العملاء المحتملين", "noServiceYet": "لم تُحدَّد خدمة بعد",
+    "moveLabel": "نقل {name} إلى مرحلة", "noLeads": "لا يوجد عملاء محتملون", "pagination": "التنقل بين الصفحات", "pageSummary": "{total} نتيجة · صفحة {page} من {pages}",
+    "previous": "السابق", "next": "التالي", "detailDescription": "{ref} · عميل محتمل من {source} · أُنشئ في {date}", "contactProfile": "ملف جهة الاتصال", "scoreTitleCard": "تقييم التفاعل",
+    "scoreExplainer": "مؤشر توضيحي قابل للتفسير (0–100). ليس تقييماً تنبؤياً أو طبياً.", "engagementBand": { "HIGH": "تفاعل مرتفع", "MEDIUM": "تفاعل متوسط", "LOW": "تفاعل منخفض" },
+    "manualOverride": "تعديل يدوي (القيمة المحسوبة {score})",
+    "rule": { "APPOINTMENT_REQUEST": "طلب موعداً", "CONSULTATION_INTEREST": "اهتمام صريح بالاستشارة", "CONTACT_INFO_PROVIDED": "قدّم بيانات تواصل صحيحة طوعاً", "SERVICE_INQUIRY": "استفسار عن خدمة", "FOLLOW_UP_RESPONSE": "تجاوب مع المتابعة", "REPEAT_ENGAGEMENT": "تفاعل متكرر", "CONTACT_PREFERENCE_CONFIRMED": "أكّد وسيلة التواصل المفضلة" },
+    "noScoreEvents": "لا توجد أحداث تقييم بعد.", "overrideHistory": "سجل التعديلات اليدوية", "overrideEntry": "{date} — عُدّل إلى {score}:", "notes": "الملاحظات", "noNotes": "لا توجد ملاحظات بعد.", "system": "النظام",
+    "conversations": "المحادثات", "noConversations": "لا توجد محادثات.", "appointments": "المواعيد", "noAppointments": "لا توجد مواعيد.", "stageHistory": "سجل المراحل", "lostReason": "سبب الفقدان:",
+    "contact": "جهة الاتصال", "preferredLanguage": "اللغة المفضلة:", "optedOut": "ألغى الاشتراك", "followUpsOk": "يقبل المتابعات", "serviceOnly": "رسائل الخدمة فقط", "leadDetails": "تفاصيل العميل المحتمل",
+    "followUpTasks": "مهام المتابعة", "noFollowUps": "لا توجد متابعات", "updatedToast": "تم تحديث العميل المحتمل", "pipelineStage": "مرحلة المسار", "movedToStage": "تم النقل إلى {stage}", "assignedTo": "مُسند إلى",
+    "assignmentUpdated": "تم تحديث الإسناد", "serviceOfInterest": "الخدمة المطلوبة", "branch": "الفرع", "followUpSaved": "تم حفظ موعد المتابعة", "tags": "الوسوم", "tagsUpdated": "تم تحديث الوسوم",
+    "archiveConfirm": "أرشفة هذا العميل المحتمل؟ سيُخفى من المسار لكنه يبقى في التقارير.", "restoredToast": "تمت استعادة العميل المحتمل", "archivedToast": "تمت أرشفة العميل المحتمل", "restore": "استعادة", "archive": "أرشفة",
+    "overrideButton": "تعديل يدوي", "overrideTitle": "تعديل تقييم التفاعل", "overrideDescription": "التعديلات تخضع للتدقيق. لا تبنِ التقييم أبداً على حالات طبية أو خصائص محمية.",
+    "overrideSaved": "تم حفظ التعديل اليدوي", "overrideScore": "التقييم (0–100، اتركه فارغاً للمسح)", "overrideReason": "السبب", "overrideSave": "حفظ التعديل", "noteAdded": "تمت إضافة الملاحظة",
+    "noteLabel": "ملاحظة إدارية", "notePlaceholder": "ملاحظة إدارية (بدون تفاصيل طبية)…", "addNote": "إضافة ملاحظة", "createdToast": "تم إنشاء العميل المحتمل {ref}", "newLead": "عميل محتمل جديد",
+    "newLeadDescription": "اجمع البيانات الإدارية فقط. لا تسجّل أي معلومات طبية هنا.", "fullName": "الاسم الكامل", "mobile": "رقم الجوال", "mobileHint": "بصيغة E.164 أو الصيغة المحلية الإماراتية",
+    "email": "البريد الإلكتروني", "preferredLanguageField": "اللغة المفضلة", "assignTo": "إسناد إلى", "consentWhatsApp": "وافق العميل على تلقي رسائل المتابعة عبر واتساب", "dupFound": "تم العثور على سجلات مكررة محتملة",
+    "dupConfidence": { "EXACT": "مطابق", "POSSIBLE": "محتمل" }, "dupReason": { "Same phone number": "رقم الهاتف نفسه", "Same email": "البريد الإلكتروني نفسه", "Same name": "الاسم نفسه" }, "listSeparator": "، ",
+    "useContact": "استخدام جهة الاتصال هذه", "createAnyway": "إنشاء جهة اتصال جديدة على أي حال", "cancel": "إلغاء", "createLead": "إنشاء العميل المحتمل", "importedToast": "تم استيراد {created} عميل محتمل (تخطي {skipped})",
+    "importCsv": "استيراد CSV", "importTitle": "استيراد العملاء المحتملين من ملف CSV", "importDescription": "الأعمدة: full_name, phone, email, source, language. لن يُحفظ شيء حتى تؤكد المعاينة.",
+    "csvFile": "ملف CSV", "fileTooLarge": "الملف كبير جداً (الحد الأقصى نحو 450 كيلوبايت).", "pasteCsv": "…أو الصق محتوى CSV", "rows": "{n} صف", "valid": "{n} صالح", "invalid": "{n} غير صالح", "duplicates": "{n} مكرر",
+    "line": "السطر", "name": "الاسم", "phoneEmail": "الهاتف / البريد", "result": "النتيجة", "dupSkipped": "مكرر — تم التخطي", "willImport": "سيتم استيراده", "validatePreview": "تحقق ومعاينة",
+    "importN": "استيراد {n} عميل محتمل", "export": "تصدير"
+  },
+  "contacts": {
+    "title": "جهات الاتصال", "metaTitle": "جهة اتصال", "description": "الأشخاص الذين تواصلوا مع العيادة. تُخزَّن البيانات الإدارية فقط.", "searchLabel": "البحث في جهات الاتصال", "searchPlaceholder": "ابحث بالاسم أو الهاتف أو البريد…",
+    "search": "بحث", "empty": "لم يتم العثور على جهات اتصال", "name": "الاسم", "phone": "الهاتف", "email": "البريد الإلكتروني", "language": "اللغة", "leads": "العملاء المحتملون", "appointments": "المواعيد", "lastInbound": "آخر رسالة واردة",
+    "dupConfidence": { "EXACT": "مطابق", "POSSIBLE": "محتمل" }, "dupReason": { "Same phone number": "رقم الهاتف نفسه", "Same email": "البريد الإلكتروني نفسه", "Same name": "الاسم نفسه" }, "listSeparator": "، ",
+    "since": "جهة اتصال منذ {date}", "mergedNotice": "تم دمج هذا السجل في", "mergedLink": "جهة اتصال أخرى.", "profile": "الملف الشخصي", "none": "لا شيء", "convsAndAppts": "المحادثات والمواعيد",
+    "channelConversation": "محادثة {channel}", "consentHistory": "سجل الموافقات",
+    "consentEvent": { "OPT_IN": "وافق على الاشتراك", "OPT_OUT": "ألغى الاشتراك", "SERVICE_OPT_IN": "سمح برسائل الخدمة", "SERVICE_OPT_OUT": "أوقف رسائل الخدمة", "PRIVACY_NOTICE_SHOWN": "عُرض إشعار الخصوصية" },
+    "noConsent": "لا توجد أحداث موافقة.", "savedToast": "تم حفظ جهة الاتصال", "fullName": "الاسم الكامل", "preferredLanguage": "اللغة المفضلة", "mobile": "الجوال", "save": "حفظ جهة الاتصال",
+    "prefsTitle": "تفضيلات التواصل والموافقات", "channel": "القناة", "followUpConsent": "المتابعات (موافقة)", "serviceMessages": "رسائل الخدمة", "status": "الحالة",
+    "followUpConsentFor": "موافقة المتابعة عبر {channel}", "serviceMessagesFor": "رسائل الخدمة عبر {channel}", "optedOut": "ألغى الاشتراك", "active": "نشط", "prefsSavedToast": "تم حفظ التفضيلات (وتسجيل أحداث الموافقة)",
+    "savePrefs": "حفظ التفضيلات", "reviewDuplicates": "مراجعة السجلات المكررة المحتملة ({count})", "mergeTitle": "دمج جهات الاتصال",
+    "mergeDescription": "ينقل الدمج العملاء المحتملين والمحادثات والمواعيد والمتابعات إلى جهة الاتصال هذه. يُحتفظ بالسجل المكرر كسجل مدموج لأغراض التدقيق. لا يمكن التراجع عن ذلك تلقائياً.",
+    "mergeField": "السجل المكرر المراد دمجه في جهة الاتصال هذه", "mergeAck": "تحققت من أن هذه السجلات تخص الشخص نفسه.", "cancel": "إلغاء", "mergedToast": "تم دمج جهات الاتصال", "mergeButton": "دمج جهات الاتصال"
+  },
+  "followUps": {
+    "title": "قائمة المتابعات", "description": "تسلسل قابل للتهيئة (افتراضياً 24 ساعة ← 72 ساعة ← 7 أيام). لا يُرسل إلا بموافقة، ويتوقف عند الرد أو الحجز أو إلغاء الاشتراك أو تولي موظف للمحادثة. لا يوجد بث جماعي.",
+    "statusFilter": "تصفية حسب الحالة", "open": "المفتوحة", "empty": "لا توجد متابعات هنا", "due": "الاستحقاق", "contact": "جهة الاتصال", "task": "المهمة", "channelTemplate": "القناة / القالب", "assigned": "المكلَّف",
+    "status": "الحالة", "actions": "الإجراءات", "step": "الخطوة {n}", "approvedToast": "تمت الموافقة — ستُرسل عند الاستحقاق", "approve": "موافقة", "doneToast": "تم التحديد كمنجزة", "markDone": "تحديد كمنجزة",
+    "retryToast": "أُعيدت جدولتها الآن", "retry": "إعادة المحاولة", "cancelConfirm": "إلغاء هذه المتابعة؟", "cancelToast": "تم إلغاء المتابعة", "cancel": "إلغاء"
+  },
+  "handover": {
+    "title": "قائمة التحويل إلى الموظفين", "description": "محادثات أوقفها المساعد الذكي مؤقتاً لصالح الموظفين. لا يستطيع المساعد الرد ما دامت المحادثة بعهدة موظف.", "descriptionClinician": "تحويلات طبية تتطلب مراجعة أخصائي.",
+    "waiting": "بالانتظار", "resolved": "تم الحل", "emptyResolved": "لا توجد تحويلات محلولة", "emptyWaiting": "القائمة فارغة", "emptyDescription": "ستظهر هنا الأسئلة الطبية الجديدة والشكاوى وطلبات التحدث مع موظف.",
+    "clinicianReview": "مراجعة أخصائي", "requestedBy": "بطلب من {who}", "resolvedAt": "حُلّت في {time}", "waitingFor": "بالانتظار منذ {time}", "assignedTo": "مُسندة إلى {name}", "unassigned": "غير مُسندة",
+    "openConversation": "فتح المحادثة"
+  }
+}

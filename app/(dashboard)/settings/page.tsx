@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { getLocale, getTranslations } from "next-intl/server";
+import { asUiLocale, enumLabeler, statusLabeler } from "@/lib/i18n/labels";
 import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
-import { can, PERMISSIONS, ROLES, ROLE_DESCRIPTIONS } from "@/lib/permissions";
+import { can, PERMISSIONS, ROLES } from "@/lib/permissions";
 import { PageHeader, formatDateTime, relativeTime } from "@/components/shared/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,28 +11,20 @@ import { cn } from "@/lib/utils";
 import { BranchHoursForm, IntegrationCard, InviteForm, MemberControls, OrgSettingsForm, PrivacyTools, RetentionForm, TemplateEditor } from "@/components/settings/settings-forms";
 import { DemoResetButton } from "@/components/settings/demo-reset";
 
-export const metadata = { title: "Settings" };
+export async function generateMetadata() {
+  return { title: (await getTranslations("nav"))("settings") };
+}
 
-const TABS = [
-  ["organization", "Organization & booking"], ["branches", "Branches & hours"], ["team", "Team"], ["roles", "Roles & permissions"], ["providers", "Providers"],
-  ["integrations", "Integrations"], ["templates", "Message templates"], ["privacy", "Privacy & retention"], ["audit", "Audit logs"], ["outbox", "Email outbox (mock)"],
-] as const;
-
-const INTEGRATION_DESC: Record<string, string> = {
-  WHATSAPP: "Meta WhatsApp Cloud API. Live sending requires a verified business, approved templates, credentials and LIVE_MESSAGING_ENABLED=true.",
-  EMAIL: "Provider-independent email adapter (Resend adapter implemented). Demo mode stores emails in the mock outbox.",
-  INSTAGRAM: "Instagram messaging requires an approved Meta app and webhook subscription. Simulated only.",
-  FACEBOOK: "Messenger requires an approved Meta app and page subscription. Simulated only.",
-  GOOGLE_CALENDAR: "One-way sync of confirmed appointments (minimal event content). OAuth connect flow not implemented; mock calendar active.",
-  EXTERNAL_CRM: "Generic HMAC-signed REST webhook connector with field mapping. Mock external CRM in demo.",
-  N8N: "Separately hosted n8n claims N8N-executor jobs via signed internal APIs.",
-  OPENAI: "OpenAI Responses API for Flow Assistant; deterministic mock provider without an API key.",
-};
+const TABS = ["organization", "branches", "team", "roles", "providers", "integrations", "templates", "privacy", "audit", "outbox"] as const;
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const sp = await searchParams;
   const ctx = await requirePage();
-  const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab! : "organization";
+  const locale = asUiLocale(await getLocale());
+  const t = await getTranslations("settings");
+  const label = enumLabeler(await getTranslations("enums"));
+  const statusLabel = statusLabeler(await getTranslations("status"));
+  const tab = TABS.some((k) => k === sp.tab) ? sp.tab! : "organization";
   const data = await withUser(ctx.userId, async (tx) => {
     switch (tab) {
       case "organization": { const [o] = await tx<Array<{ name: string; default_locale: string; settings: Record<string, never> }>>`select name, default_locale, settings from organizations where id = ${ctx.orgId}`; return { org: o }; }
@@ -66,42 +60,42 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const st = (d.org?.settings ?? {}) as { booking?: { minNoticeMinutes: number; maxHorizonDays: number; slotIntervalMinutes: number }; followUp?: { delaysHours: number[]; maxSteps: number }; reminders?: { offsetsHours: number[] } };
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Settings" description={`${ctx.org.organizationName} · your role: ${ctx.role.toLowerCase()}`} actions={ctx.org.isDemo && can(ctx.role, "demo:reset") ? <DemoResetButton /> : undefined} />
+      <PageHeader title={t("title")} description={t("description", { org: ctx.org.organizationName, role: label("role", ctx.role) })} actions={ctx.org.isDemo && can(ctx.role, "demo:reset") ? <DemoResetButton /> : undefined} />
       <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
-        <nav aria-label="Settings sections" className="flex gap-1 overflow-x-auto lg:flex-col">
-          {TABS.map(([k, label]) => <Link key={k} href={`?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={cn("whitespace-nowrap rounded-md px-3 py-2 text-sm", tab === k ? "bg-accent-soft font-medium text-primary" : "text-muted-foreground hover:bg-muted")}>{label}</Link>)}
+        <nav aria-label={t("sections")} className="flex gap-1 overflow-x-auto lg:flex-col">
+          {TABS.map((k) => <Link key={k} href={`?tab=${k}`} aria-current={tab === k ? "page" : undefined} className={cn("whitespace-nowrap rounded-md px-3 py-2 text-sm", tab === k ? "bg-accent-soft font-medium text-primary" : "text-muted-foreground hover:bg-muted")}>{t(`tabs.${k}`)}</Link>)}
         </nav>
         <div className="grid content-start gap-4">
-          {tab === "organization" && d.org && <Card><CardHeader><CardTitle>Organization, appointments & automation defaults</CardTitle></CardHeader><CardContent>
+          {tab === "organization" && d.org && <Card><CardHeader><CardTitle>{t("orgTitle")}</CardTitle></CardHeader><CardContent>
             <OrgSettingsForm canEdit={can(ctx.role, "settings:manage")} initial={{ name: d.org.name, defaultLocale: d.org.default_locale, booking: st.booking ?? { minNoticeMinutes: 120, maxHorizonDays: 60, slotIntervalMinutes: 15 }, followUp: st.followUp ?? { delaysHours: [24, 72, 168], maxSteps: 3 }, reminders: st.reminders ?? { offsetsHours: [24, 2] } }} />
-            <p className="mt-4 text-xs text-muted-foreground">Currency: AED (amounts stored in fils) · Timezone: Asia/Dubai · Notification preferences: in-app, role-targeted (email/push delivery not implemented).</p>
+            <p className="mt-4 text-xs text-muted-foreground">{t("orgFootnote")}</p>
           </CardContent></Card>}
           {tab === "branches" && (d.branches as Array<{ id: string; name: string; address: string | null; phone: string | null; hours: Array<{ weekday: number; opens: string | null; closes: string | null; closed: boolean }> }>).map((b) => (
-            <Card key={b.id}><CardHeader><CardTitle>{b.name}</CardTitle><p className="text-xs text-muted-foreground">{b.address} · {b.phone}</p></CardHeader><CardContent><BranchHoursForm branchId={b.id} hours={b.hours} canEdit={can(ctx.role, "settings:manage")} /></CardContent></Card>
+            <Card key={b.id}><CardHeader><CardTitle>{b.name}</CardTitle><p className="text-xs text-muted-foreground">{b.address} · <span dir="ltr">{b.phone}</span></p></CardHeader><CardContent><BranchHoursForm branchId={b.id} hours={b.hours} canEdit={can(ctx.role, "settings:manage")} /></CardContent></Card>
           ))}
-          {tab === "team" && <Card><CardHeader><CardTitle>Team members</CardTitle></CardHeader><CardContent className="grid gap-4">
+          {tab === "team" && <Card><CardHeader><CardTitle>{t("teamTitle")}</CardTitle></CardHeader><CardContent className="grid gap-4">
             {can(ctx.role, "team:manage") && <InviteForm />}
-            <ul className="divide-y divide-border">{(d.members ?? []).map((m) => <li key={m.user_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span>{m.full_name} {m.status !== "ACTIVE" && <Badge tone="danger">{m.status.toLowerCase()}</Badge>}{m.user_id === ctx.userId && <Badge tone="primary">you</Badge>}</span><MemberControls userId={m.user_id} role={m.role} status={m.status} canEdit={can(ctx.role, "team:manage") && m.user_id !== ctx.userId} /></li>)}</ul>
-            {(d.invites ?? []).length > 0 && <div><p className="mb-1 text-xs font-medium text-muted-foreground">Invitations</p><ul className="text-xs">{(d.invites ?? []).map((i, k) => <li key={k}>{i.email} · {i.role.toLowerCase()} · {i.status.toLowerCase()} · expires {formatDateTime(i.expires_at)}</li>)}</ul></div>}
+            <ul className="divide-y divide-border">{(d.members ?? []).map((m) => <li key={m.user_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"><span>{m.full_name} {m.status !== "ACTIVE" && <Badge tone="danger">{statusLabel(m.status)}</Badge>}{m.user_id === ctx.userId && <Badge tone="primary">{t("you")}</Badge>}</span><MemberControls userId={m.user_id} role={m.role} status={m.status} canEdit={can(ctx.role, "team:manage") && m.user_id !== ctx.userId} /></li>)}</ul>
+            {(d.invites ?? []).length > 0 && <div><p className="mb-1 text-xs font-medium text-muted-foreground">{t("invitations")}</p><ul className="text-xs">{(d.invites ?? []).map((i, k) => <li key={k}><span dir="ltr">{i.email}</span> · {label("role", i.role)} · {statusLabel(i.status)} · {t("expires", { date: formatDateTime(i.expires_at, locale) })}</li>)}</ul></div>}
           </CardContent></Card>}
-          {tab === "roles" && <Card><CardHeader><CardTitle>Permission matrix</CardTitle><p className="text-xs text-muted-foreground">Enforced on the server for every request and independently by PostgreSQL Row Level Security.</p></CardHeader><CardContent>
-            <ul className="mb-4 grid gap-1 text-sm sm:grid-cols-2">{ROLES.map((r) => <li key={r}><b>{r.toLowerCase()}</b> — <span className="text-muted-foreground">{ROLE_DESCRIPTIONS[r]}</span></li>)}</ul>
-            <div className="overflow-x-auto"><table className="w-full text-xs"><thead><tr><th className="py-1 text-start">Permission</th>{ROLES.map((r) => <th key={r} className="px-1 text-center font-medium">{r.slice(0, 5).toLowerCase()}</th>)}</tr></thead>
-              <tbody>{Object.entries(PERMISSIONS).map(([p, roles]) => <tr key={p} className="border-t border-border"><td className="py-1 font-mono">{p}</td>{ROLES.map((r) => <td key={r} className="text-center">{(roles as readonly string[]).includes(r) ? <span className="text-success" aria-label="allowed">●</span> : <span className="text-muted-foreground" aria-label="denied">·</span>}</td>)}</tr>)}</tbody></table></div>
+          {tab === "roles" && <Card><CardHeader><CardTitle>{t("matrixTitle")}</CardTitle><p className="text-xs text-muted-foreground">{t("matrixDescription")}</p></CardHeader><CardContent>
+            <ul className="mb-4 grid gap-1 text-sm sm:grid-cols-2">{ROLES.map((r) => <li key={r}><b>{label("role", r)}</b> — <span className="text-muted-foreground">{t(`roleDescriptions.${r}`)}</span></li>)}</ul>
+            <div className="relative overflow-x-auto"><table className="w-full text-xs"><thead><tr><th scope="col" className="py-1 text-start">{t("permission")}</th>{ROLES.map((r) => <th key={r} scope="col" className="px-1 text-center font-medium"><abbr title={label("role", r)} className="no-underline">{locale === "ar" ? label("role", r) : r.slice(0, 5).toLowerCase()}</abbr></th>)}</tr></thead>
+              <tbody>{Object.entries(PERMISSIONS).map(([p, roles]) => <tr key={p} className="border-t border-border"><td className="py-1 font-mono" dir="ltr">{p}</td>{ROLES.map((r) => <td key={r} className="text-center">{(roles as readonly string[]).includes(r) ? <span className="text-success" role="img" aria-label={t("allowed")}>●</span> : <span className="text-muted-foreground" role="img" aria-label={t("denied")}>·</span>}</td>)}</tr>)}</tbody></table></div>
           </CardContent></Card>}
-          {tab === "providers" && <Card><CardHeader><CardTitle>Providers (fictional)</CardTitle></CardHeader><CardContent><ul className="divide-y divide-border text-sm">{(d.providers ?? []).map((p) => <li key={p.id} className="flex items-start gap-3 py-2"><span className="mt-1 size-3 rounded-full" style={{ background: p.color }} /><span><span className="font-medium">{p.display_name}</span> · {p.title} · {p.branch}<span className="block text-xs text-muted-foreground">{p.services.join(", ")}</span></span></li>)}</ul></CardContent></Card>}
-          {tab === "integrations" && <div className="grid gap-3 md:grid-cols-2">{(d.integrations ?? []).map((i) => <IntegrationCard key={i.provider} provider={i.provider} status={i.status} mode={i.mode} hint={i.secret_hint} externalAccountId={i.external_account_id} lastChecked={i.last_checked_at?.toISOString() ?? null} verified={Boolean(i.verified_at)} canManage={can(ctx.role, "integrations:manage")} description={INTEGRATION_DESC[i.provider] ?? ""} />)}{!can(ctx.role, "integrations:view") && <p className="text-sm text-muted-foreground">Your role cannot view integrations.</p>}</div>}
-          {tab === "templates" && <Card><CardHeader><CardTitle>Message templates</CardTitle><p className="text-xs text-muted-foreground">Seeded templates are EXAMPLES and are not approved by Meta. Outside the 24-hour WhatsApp window the live adapter only sends templates explicitly mapped to an approved Meta template.</p></CardHeader><CardContent className="grid gap-3">{(d.templates ?? []).map((t) => <TemplateEditor key={t.id} t={t} canEdit={can(ctx.role, "settings:manage")} />)}</CardContent></Card>}
+          {tab === "providers" && <Card><CardHeader><CardTitle>{t("providersTitle")}</CardTitle></CardHeader><CardContent><ul className="divide-y divide-border text-sm">{(d.providers ?? []).map((p) => <li key={p.id} className="flex items-start gap-3 py-2"><span className="mt-1 size-3 rounded-full" style={{ background: p.color }} /><span><span className="font-medium">{p.display_name}</span> · {p.title} · {p.branch}<span className="block text-xs text-muted-foreground">{p.services.join(t("listSeparator"))}</span></span></li>)}</ul></CardContent></Card>}
+          {tab === "integrations" && <div className="grid gap-3 md:grid-cols-2">{(d.integrations ?? []).map((i) => <IntegrationCard key={i.provider} provider={i.provider} status={i.status} mode={i.mode} hint={i.secret_hint} externalAccountId={i.external_account_id} lastChecked={i.last_checked_at?.toISOString() ?? null} verified={Boolean(i.verified_at)} canManage={can(ctx.role, "integrations:manage")} description={t.has(`integrationDesc.${i.provider}`) ? t(`integrationDesc.${i.provider}`) : ""} />)}{!can(ctx.role, "integrations:view") && <p className="text-sm text-muted-foreground">{t("integrationsDenied")}</p>}</div>}
+          {tab === "templates" && <Card><CardHeader><CardTitle>{t("templatesTitle")}</CardTitle><p className="text-xs text-muted-foreground">{t("templatesDescription")}</p></CardHeader><CardContent className="grid gap-3">{(d.templates ?? []).map((t) => <TemplateEditor key={t.id} t={t} canEdit={can(ctx.role, "settings:manage")} />)}</CardContent></Card>}
           {tab === "privacy" && <>
-            <Card><CardHeader><CardTitle>Retention policy</CardTitle><p className="text-xs text-muted-foreground">Configured retention windows. Automated purging and backup/log deletion are documented limitations (docs/privacy-and-compliance.md).</p></CardHeader><CardContent>{d.retention ? <RetentionForm initial={d.retention} canEdit={can(ctx.role, "privacy:manage")} /> : <p className="text-sm text-muted-foreground">Not available for your role.</p>}</CardContent></Card>
-            {can(ctx.role, "privacy:manage") && <Card><CardHeader><CardTitle>Data export & erasure</CardTitle></CardHeader><CardContent><PrivacyTools /></CardContent></Card>}
-            <Card><CardContent className="pt-4 text-xs text-muted-foreground">Synthetic-data portfolio build. No DHA, DoH, MOHAP, HIPAA or GDPR compliance is claimed. See the <Link href="/privacy" className="text-primary underline">privacy notice</Link>.</CardContent></Card>
+            <Card><CardHeader><CardTitle>{t("retentionTitle")}</CardTitle><p className="text-xs text-muted-foreground">{t("retentionDescription")}</p></CardHeader><CardContent>{d.retention ? <RetentionForm initial={d.retention} canEdit={can(ctx.role, "privacy:manage")} /> : <p className="text-sm text-muted-foreground">{t("notAvailable")}</p>}</CardContent></Card>
+            {can(ctx.role, "privacy:manage") && <Card><CardHeader><CardTitle>{t("exportErasure")}</CardTitle></CardHeader><CardContent><PrivacyTools /></CardContent></Card>}
+            <Card><CardContent className="pt-4 text-xs text-muted-foreground">{t.rich("complianceNote", { link: (c) => <Link href="/privacy" className="text-primary underline">{c}</Link> })}</CardContent></Card>
           </>}
-          {tab === "audit" && <Card><CardHeader><CardTitle>Audit log</CardTitle><p className="text-xs text-muted-foreground">Append-only; updates are rejected by a database trigger. Metadata is redacted.</p></CardHeader><CardContent>
-            {(d.audit ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No entries or no permission.</p> : <ul className="divide-y divide-border text-xs">{(d.audit ?? []).map((a) => <li key={a.id} className="grid gap-0.5 py-2"><span><b>{a.action}</b> · {a.entity_type} · {a.actor ?? a.actor_type.toLowerCase()} · {relativeTime(a.created_at)}</span><code className="truncate text-muted-foreground">{JSON.stringify(a.metadata)}</code></li>)}</ul>}
+          {tab === "audit" && <Card><CardHeader><CardTitle>{t("auditTitle")}</CardTitle><p className="text-xs text-muted-foreground">{t("auditDescription")}</p></CardHeader><CardContent>
+            {(d.audit ?? []).length === 0 ? <p className="text-sm text-muted-foreground">{t("auditEmpty")}</p> : <ul className="divide-y divide-border text-xs">{(d.audit ?? []).map((a) => <li key={a.id} className="grid gap-0.5 py-2"><span><b dir="ltr">{a.action}</b> · <span dir="ltr">{a.entity_type}</span> · {a.actor ?? label("changeSource", a.actor_type)} · {relativeTime(a.created_at, locale)}</span><code dir="ltr" className="truncate text-muted-foreground">{JSON.stringify(a.metadata)}</code></li>)}</ul>}
           </CardContent></Card>}
-          {tab === "outbox" && <Card><CardHeader><CardTitle>Mock email outbox</CardTitle><p className="text-xs text-muted-foreground">Emails “sent” by the mock email provider are stored here. Nothing is delivered externally.</p></CardHeader><CardContent>
-            {(d.outbox ?? []).length === 0 ? <p className="text-sm text-muted-foreground">No emails yet (or no permission).</p> : <ul className="divide-y divide-border text-sm">{(d.outbox ?? []).map((m) => <li key={m.id} className="py-2"><p className="font-medium">{m.subject}</p><p className="text-xs text-muted-foreground">to {m.to_address} · {m.purpose.toLowerCase()} · {relativeTime(m.created_at)}</p><p className="mt-1 whitespace-pre-wrap text-xs">{m.body}</p></li>)}</ul>}
+          {tab === "outbox" && <Card><CardHeader><CardTitle>{t("outboxTitle")}</CardTitle><p className="text-xs text-muted-foreground">{t("outboxDescription")}</p></CardHeader><CardContent>
+            {(d.outbox ?? []).length === 0 ? <p className="text-sm text-muted-foreground">{t("outboxEmpty")}</p> : <ul className="divide-y divide-border text-sm">{(d.outbox ?? []).map((m) => <li key={m.id} className="py-2"><p dir="auto" className="font-medium">{m.subject}</p><p className="text-xs text-muted-foreground">{t("outboxTo", { to: m.to_address })} · {t.has(`emailPurpose.${m.purpose}`) ? t(`emailPurpose.${m.purpose}`) : m.purpose} · {relativeTime(m.created_at, locale)}</p><p dir="auto" className="mt-1 whitespace-pre-wrap text-xs">{m.body}</p></li>)}</ul>}
           </CardContent></Card>}
         </div>
       </div>

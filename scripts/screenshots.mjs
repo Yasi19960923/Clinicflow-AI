@@ -48,6 +48,14 @@ await ctx.addCookies([{ name: "NEXT_LOCALE", value: "ar", url: base }]);
 await page.goto(`${base}/dashboard`);
 await page.waitForLoadState("networkidle");
 await page.screenshot({ path: `${out}dashboard-arabic-rtl.png` });
+for (const [name, path] of [["crm-pipeline-arabic", "/leads?view=pipeline"], ["calendar-arabic", "/calendar?view=week"], ["automations-arabic", "/automations"], ["settings-arabic", "/settings?tab=roles"]]) {
+  await page.goto(`${base}${path}`);
+  await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: `${out}${name}.png` });
+}
+await page.goto(`${base}/handover`);
+const arLink = page.locator('a[href^="/inbox/"]').first();
+if (await arLink.count()) { await arLink.click(); await page.waitForLoadState("networkidle"); await page.screenshot({ path: `${out}inbox-arabic.png` }); }
 await ctx.addCookies([{ name: "NEXT_LOCALE", value: "en", url: base }]);
 await ctx.close();
 
@@ -63,6 +71,13 @@ await mp.screenshot({ path: `${out}mobile-dashboard.png` });
 await mp.goto(`${base}/inbox`);
 await mp.waitForLoadState("networkidle");
 await mp.screenshot({ path: `${out}mobile-inbox.png` });
+await m.addCookies([{ name: "NEXT_LOCALE", value: "ar", url: base }]);
+await mp.goto(`${base}/dashboard`);
+await mp.waitForLoadState("networkidle");
+await mp.screenshot({ path: `${out}mobile-dashboard-arabic.png` });
+await mp.getByRole("button", { name: "فتح القائمة" }).click();
+await mp.getByRole("dialog").waitFor();
+await mp.screenshot({ path: `${out}mobile-menu-arabic.png` });
 await m.close();
 
 // Website widget on the fictional demo site (uses an isolated demo sandbox).

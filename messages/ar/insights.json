@@ -1,0 +1,29 @@
+{
+  "dashboard": {
+    "title": "لوحة التحكم", "subtitle": "نظرة تشغيلية عامة", "rangeDescription": "{org} · {from} – {to} (توقيت دبي)", "keyMetrics": "المؤشرات الرئيسية",
+    "kpiTotalLeads": "إجمالي العملاء المحتملين", "kpiTotalLeadsHint": "المُنشأون خلال الفترة", "kpiNewToday": "عملاء محتملون جدد اليوم", "kpiQualified": "العملاء المؤهَّلون", "kpiQualifiedHint": "بلغوا مرحلة التأهيل",
+    "kpiBooked": "المواعيد المحجوزة", "kpiBookedHint": "المُنشأة خلال الفترة وغير الملغاة", "kpiCompleted": "المواعيد المكتملة", "kpiFollowUps": "المتابعات المعلّقة",
+    "kpiUnread": "المحادثات غير المقروءة", "kpiAiResolved": "محادثات حلّها الذكاء الاصطناعي", "kpiAiResolvedHint": "نسبة الحل بالذكاء الاصطناعي {rate}", "kpiFirstResponse": "متوسط أول استجابة",
+    "kpiConversion": "التحويل من عميل محتمل إلى حجز", "kpiConversionHint": "عملاء محتملون مميّزون ضمن المجموعة", "durationSeconds": "{n} ث", "durationMinutes": "{n} د", "durationHours": "{n} س",
+    "chartTrend": "العملاء المحتملون والحجوزات يومياً", "chartTrendDescription": "أعداد يومية حسب أيام تقويم دبي", "leads": "العملاء المحتملون", "appointments": "المواعيد", "appointmentsBooked": "المواعيد المحجوزة",
+    "day": "اليوم", "stage": "المرحلة", "source": "المصدر", "service": "الخدمة", "status": "الحالة", "outcome": "النتيجة", "conversations": "المحادثات",
+    "chartFunnel": "مسار التحويل", "chartFunnelDescription": "العملاء المحتملون في المجموعة الذين بلغوا كل مرحلة", "chartSource": "العملاء المحتملون حسب المصدر", "chartService": "المواعيد حسب الخدمة",
+    "chartApptStatus": "حالة المواعيد", "chartResolution": "الحل بالذكاء الاصطناعي مقابل الموظفين", "automationSuccess": "نسبة نجاح الأتمتة:", "automationSuccessHint": "(الناجحة ÷ عمليات التنفيذ المنتهية)",
+    "upcoming": "المواعيد القادمة", "calendarLink": "التقويم", "noUpcoming": "لا توجد مواعيد قادمة", "pendingHandovers": "طلبات التحويل إلى موظف المعلّقة", "queueLink": "القائمة",
+    "noHandovers": "لا توجد طلبات تحويل معلّقة", "failedAlerts": "تنبيهات الأتمتة الفاشلة", "automationsLink": "الأتمتة", "noFailures": "لا توجد مهام فاشلة", "recentActivity": "النشاط الأخير",
+    "activityBy": "بواسطة {source} · {time}"
+  },
+  "analytics": {
+    "metaTitle": "التحليلات", "title": "التحليلات والتقارير", "description": "{from} – {to}. مستخرجة من سجلات قاعدة البيانات؛ القيم الأولية اصطناعية وليست نتائج أعمال حقيقية.",
+    "exportCsv": "تصدير CSV", "rates": "النِّسب", "conversion": "التحويل من عميل محتمل إلى حجز", "conversionHint": "عملاء محتملون مميّزون لديهم حجز مؤكد ÷ عملاء المجموعة",
+    "noShow": "نسبة عدم الحضور", "noShowHint": "حالات عدم الحضور ÷ (المكتملة + عدم الحضور)", "cancellation": "نسبة الإلغاء", "cancellationHint": "الملغاة ÷ المواعيد خلال الفترة",
+    "aiResolution": "نسبة الحل بالذكاء الاصطناعي", "aiResolutionHint": "المحلولة دون تدخل موظف ÷ المحلولة", "handoverRate": "نسبة التحويل إلى موظف", "handoverRateHint": "المحادثات المحوّلة ÷ المحادثات الجديدة",
+    "automationSuccess": "نجاح الأتمتة", "automationSuccessHint": "الناجحة ÷ عمليات التنفيذ المنتهية (دون المعلّقة)", "firstResponse": "متوسط أول استجابة", "firstResponseHint": "أول رسالة واردة ← أول رد صالح",
+    "minutes": "{n} دقيقة", "qualified": "العملاء المؤهَّلون", "qualifiedHint": "من أصل {total} عميل محتمل في المجموعة", "chartAcquisition": "اكتساب العملاء المحتملين والحجوزات", "leads": "العملاء المحتملون", "bookings": "الحجوزات",
+    "day": "اليوم", "stage": "المرحلة", "source": "المصدر", "status": "الحالة", "tasks": "المهام", "chartFunnel": "مسار تأهيل العملاء المحتملين", "chartSources": "مصادر العملاء المحتملين",
+    "chartFollowUps": "أداء المتابعات", "chartFollowUpsDescription": "المهام المستحقة خلال الفترة (+30 يوماً)", "workflowRates": "نِسب نجاح مسارات العمل", "workflow": "مسار العمل",
+    "succeeded": "ناجحة", "failed": "فاشلة", "skipped": "متخطّاة", "successRate": "نسبة النجاح", "aiUsage": "استخدام الذكاء الاصطناعي", "requests": "الطلبات:", "handovers": "التحويلات:",
+    "refusals": "الرفض بموجب السياسة:", "errors": "الأخطاء:", "tokens": "الرموز (Tokens):", "estimatedCost": "التكلفة التقديرية:", "costNote": "التكاليف تقديرية بناءً على افتراضات تسعير مخزّنة؛ استخدام المزوّد التجريبي يكلّف 0 دولار.",
+    "integrationHealth": "سلامة التكاملات"
+  }
+}

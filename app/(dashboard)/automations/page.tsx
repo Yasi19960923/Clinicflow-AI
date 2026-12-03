@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { getLocale, getTranslations } from "next-intl/server";
+import { asUiLocale, enumLabeler } from "@/lib/i18n/labels";
 import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
@@ -10,13 +12,21 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { RetryButton, RunDueJobsButton, WorkflowControls } from "@/components/ai/automation-client";
 
-export const metadata = { title: "Automations" };
+export async function generateMetadata() {
+  return { title: (await getTranslations("nav"))("automations") };
+}
 
 type Wf = { id: string; key: string; name: string; description: string; trigger_description: string; schedule_description: string | null; executor: string; is_enabled: boolean; n8n_workflow_file: string | null; executions: number; succeeded: number; failed: number; last_run: Date | null; avg_ms: number | null; next_run: Date | null };
 
 export default async function AutomationsPage({ searchParams }: { searchParams: Promise<{ wf?: string; exec?: string }> }) {
   const sp = await searchParams;
   const ctx = await requirePage("automations:view");
+  const locale = asUiLocale(await getLocale());
+  const t = await getTranslations("automations");
+  const tw = await getTranslations("workflows");
+  const label = enumLabeler(await getTranslations("enums"));
+  const wfText = (w: { key: string; name: string; description: string; trigger_description: string }, field: "name" | "description" | "trigger") =>
+    tw.has(`${w.key}.${field}`) ? tw(`${w.key}.${field}`) : field === "name" ? w.name : field === "description" ? w.description : w.trigger_description;
   const n8n = Boolean(env().N8N_BASE_URL);
   const d = await withUser(ctx.userId, async (tx) => {
     const wfs = await tx<Wf[]>`
@@ -39,53 +49,53 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
   const execId = sp.exec;
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Automation center" description="Twelve workflows with real execution history. Each workflow has exactly one authoritative executor (built-in or n8n) so messages are never sent twice." actions={can(ctx.role, "automations:retry") ? <RunDueJobsButton /> : undefined} />
+      <PageHeader title={t("title")} description={t("description")} actions={can(ctx.role, "automations:retry") ? <RunDueJobsButton /> : undefined} />
       <div className="mb-4 flex flex-wrap gap-2 text-xs">
-        <Badge tone={n8n ? "success" : "neutral"}>n8n: {n8n ? "base URL configured (connectivity not verified)" : "not connected — built-in executor active"}</Badge>
-        <Badge tone="info">{d.pending?.due ?? 0} jobs due · {d.pending?.scheduled ?? 0} scheduled</Badge>
-        <Badge>Executions labeled BUILT_IN are run by ClinicFlow&apos;s demo/default executor</Badge>
+        <Badge tone={n8n ? "success" : "neutral"}>{n8n ? t("n8nConfigured") : t("n8nNotConnected")}</Badge>
+        <Badge tone="info">{t("jobsDue", { due: d.pending?.due ?? 0, scheduled: d.pending?.scheduled ?? 0 })}</Badge>
+        <Badge>{t("builtInNote")}</Badge>
       </div>
       <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
         <Card><Table>
-          <THead><tr><TH>Workflow</TH><TH>Runs</TH><TH>Success</TH><TH className="hidden md:table-cell">Last run</TH><TH className="hidden lg:table-cell">Next</TH><TH>Executor / on</TH></tr></THead>
+          <THead><tr><TH>{t("workflow")}</TH><TH>{t("runs")}</TH><TH>{t("success")}</TH><TH className="hidden md:table-cell">{t("lastRun")}</TH><TH className="hidden lg:table-cell">{t("nextRun")}</TH><TH>{t("executorOn")}</TH></tr></THead>
           <TBody>{d.wfs.map((w) => (
             <TR key={w.id} className={w.id === sel?.id ? "bg-accent-soft/40" : undefined}>
-              <TD><Link href={`?wf=${w.id}`} className="font-medium hover:text-primary">{w.name}</Link><div className="text-xs text-muted-foreground">{w.trigger_description}</div></TD>
-              <TD className="tabular-nums">{w.executions}{w.failed > 0 && <span className="block text-xs text-danger">{w.failed} failed</span>}</TD>
+              <TD><Link href={`?wf=${w.id}`} aria-current={w.id === sel?.id ? "true" : undefined} className="font-medium hover:text-primary">{wfText(w, "name")}</Link><div className="text-xs text-muted-foreground">{wfText(w, "trigger")}</div></TD>
+              <TD className="tabular-nums">{w.executions}{w.failed > 0 && <span className="block text-xs text-danger">{t("failedCount", { n: w.failed })}</span>}</TD>
               <TD className="tabular-nums">{pct(safeDivide(w.succeeded, w.succeeded + w.failed), 0)}</TD>
-              <TD className="hidden text-xs md:table-cell">{relativeTime(w.last_run)}</TD>
-              <TD className="hidden text-xs lg:table-cell">{w.next_run ? formatDateTime(w.next_run) : w.schedule_description ?? "on event"}</TD>
+              <TD className="hidden text-xs md:table-cell">{relativeTime(w.last_run, locale)}</TD>
+              <TD className="hidden text-xs lg:table-cell">{w.next_run ? formatDateTime(w.next_run, locale) : w.schedule_description ? <span dir="ltr">{w.schedule_description}</span> : t("onEvent")}</TD>
               <TD><WorkflowControls id={w.id} enabled={w.is_enabled} executor={w.executor} canConfigure={can(ctx.role, "automations:configure")} /></TD>
             </TR>
           ))}</TBody>
         </Table></Card>
         <div className="grid content-start gap-4">
-          {sel && <Card><CardHeader><CardTitle>{sel.name}</CardTitle><p className="text-xs text-muted-foreground">{sel.description}</p></CardHeader><CardContent className="grid gap-2 text-xs">
-            <p><span className="text-muted-foreground">Trigger:</span> {sel.trigger_description}</p>
-            <p><span className="text-muted-foreground">Importable n8n JSON:</span> <code>{sel.n8n_workflow_file}</code></p>
-            <p><span className="text-muted-foreground">Average duration:</span> {sel.avg_ms ? `${Math.round(sel.avg_ms)} ms` : "—"}</p>
-            <p className="font-medium">Execution history</p>
-            {d.executions.length === 0 ? <EmptyState title="No executions yet" /> : (
+          {sel && <Card><CardHeader><CardTitle>{wfText(sel, "name")}</CardTitle><p className="text-xs text-muted-foreground">{wfText(sel, "description")}</p></CardHeader><CardContent className="grid gap-2 text-xs">
+            <p><span className="text-muted-foreground">{t("trigger")}</span> {wfText(sel, "trigger")}</p>
+            <p><span className="text-muted-foreground">{t("n8nJson")}</span> <code dir="ltr">{sel.n8n_workflow_file}</code></p>
+            <p><span className="text-muted-foreground">{t("avgDuration")}</span> {sel.avg_ms ? t("ms", { n: Math.round(sel.avg_ms) }) : "—"}</p>
+            <p className="font-medium">{t("history")}</p>
+            {d.executions.length === 0 ? <EmptyState title={t("noExecutions")} /> : (
               <ul className="divide-y divide-border">{d.executions.map((e) => (
                 <li key={e.id} className="py-2">
-                  <Link href={`?wf=${sel.id}&exec=${e.id}`} className="flex items-center justify-between gap-2 hover:text-primary"><span>{formatDateTime(e.started_at)} · {e.executor.toLowerCase().replace("_", "-")} · attempt {e.attempt} · {e.duration_ms ?? "—"}ms</span><StatusBadge value={e.status} /></Link>
+                  <Link href={`?wf=${sel.id}&exec=${e.id}`} className="flex items-center justify-between gap-2 hover:text-primary"><span>{formatDateTime(e.started_at, locale)} · {label("executor", e.executor)} · {t("attempt", { n: e.attempt })} · {e.duration_ms == null ? "—" : t("ms", { n: e.duration_ms })}</span><StatusBadge value={e.status} /></Link>
                   {execId === e.id && (
                     <div className="mt-2 rounded-md bg-muted/60 p-2">
-                      <p className="text-muted-foreground">Correlation ID: <code>{e.correlation_id ?? "—"}</code></p>
-                      <ol className="mt-1 space-y-0.5">{e.steps.map((s, i) => <li key={i} className="flex justify-between gap-2"><span>{i + 1}. {s.step.replaceAll("_", " ")}{s.detail ? ` — ${s.detail}` : ""}</span><span className={s.status === "failed" || s.status === "error" ? "text-danger" : "text-muted-foreground"}>{s.status}</span></li>)}</ol>
-                      {e.error_code && <p className="mt-1 text-danger">{e.error_code}: {e.error_message}</p>}
-                      <p className="mt-1 text-muted-foreground">Input (redacted): <code>{JSON.stringify(e.input_summary)}</code></p>
-                      <p className="text-muted-foreground">Output (redacted): <code>{JSON.stringify(e.output_summary)}</code></p>
+                      <p className="text-muted-foreground">{t("correlationId")} <code dir="ltr">{e.correlation_id ?? "—"}</code></p>
+                      <ol className="mt-1 space-y-0.5" dir="ltr">{e.steps.map((s, i) => <li key={i} className="flex justify-between gap-2"><span>{i + 1}. {s.step.replaceAll("_", " ")}{s.detail ? ` — ${s.detail}` : ""}</span><span className={s.status === "failed" || s.status === "error" ? "text-danger" : "text-muted-foreground"}>{s.status}</span></li>)}</ol>
+                      {e.error_code && <p className="mt-1 text-danger" dir="ltr">{e.error_code}: {e.error_message}</p>}
+                      <p className="mt-1 text-muted-foreground">{t("inputRedacted")} <code dir="ltr">{JSON.stringify(e.input_summary)}</code></p>
+                      <p className="text-muted-foreground">{t("outputRedacted")} <code dir="ltr">{JSON.stringify(e.output_summary)}</code></p>
                     </div>
                   )}
                 </li>
               ))}</ul>
             )}
           </CardContent></Card>}
-          {can(ctx.role, "automations:retry") && <Card><CardHeader><CardTitle>Failed, dead-letter & in-flight jobs</CardTitle><p className="text-xs text-muted-foreground">Failed jobs retry automatically with exponential backoff + jitter; dead-letter jobs need a manual retry.</p></CardHeader><CardContent>
-            {d.jobs.length === 0 ? <EmptyState title="No failed jobs" /> : <ul className="divide-y divide-border text-sm">{d.jobs.map((j) => (
+          {can(ctx.role, "automations:retry") && <Card><CardHeader><CardTitle>{t("jobsTitle")}</CardTitle><p className="text-xs text-muted-foreground">{t("jobsDescription")}</p></CardHeader><CardContent>
+            {d.jobs.length === 0 ? <EmptyState title={t("noFailedJobs")} /> : <ul className="divide-y divide-border text-sm">{d.jobs.map((j) => (
               <li key={j.id} className="flex items-center justify-between gap-2 py-2">
-                <span className="min-w-0"><span className="block font-medium">{j.job_type.replaceAll("_", " ")}</span><span className="block truncate text-xs text-muted-foreground">{j.last_error_code ?? "—"} · attempt {j.attempts}/{j.max_attempts} · {j.status === "FAILED" ? `next try ${formatDateTime(j.run_at)}` : relativeTime(j.updated_at)}</span></span>
+                <span className="min-w-0"><span className="block font-medium">{label("jobType", j.job_type)}</span><span className="block truncate text-xs text-muted-foreground"><span dir="ltr">{j.last_error_code ?? "—"}</span> · {t("attemptOf", { n: j.attempts, max: j.max_attempts })} · {j.status === "FAILED" ? t("nextTry", { date: formatDateTime(j.run_at, locale) }) : relativeTime(j.updated_at, locale)}</span></span>
                 <span className="flex items-center gap-2"><StatusBadge value={j.status} />{j.status !== "PROCESSING" && <RetryButton jobId={j.id} />}</span>
               </li>
             ))}</ul>}

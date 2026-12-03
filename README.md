@@ -1,5 +1,7 @@
 <p align="center"><img src="public/brand/wordmark.svg" alt="ClinicFlow AI" width="280"></p>
 
+<p align="center"><a href="https://github.com/Yasi19960923/Clinicflow-AI/actions/workflows/ci.yml"><img src="https://github.com/Yasi19960923/Clinicflow-AI/actions/workflows/ci.yml/badge.svg" alt="CI"></a></p>
+
 <p align="center"><b>Connect. Automate. Convert.</b><br>AI-powered customer communication, CRM, appointment booking and workflow automation for clinics in the UAE.</p>
 
 > **Portfolio project — synthetic data only.** "Nova Aesthetic Clinic" and every person, phone number, price and appointment in this repository are fictional. ClinicFlow AI is not affiliated with or endorsed by any real clinic and must not be used for real patient data without an independent regulatory, privacy, security and clinical assessment.
@@ -11,6 +13,10 @@
 | ![Inbox](docs/screenshots/inbox.png) | ![AI playground](docs/screenshots/ai-agent-playground.png) | ![Widget](docs/screenshots/website-widget.png) |
 | **CRM pipeline** | **Calendar** | **Arabic (RTL)** |
 | ![Pipeline](docs/screenshots/crm-pipeline.png) | ![Calendar](docs/screenshots/calendar.png) | ![RTL](docs/screenshots/dashboard-arabic-rtl.png) |
+| **Inbox (Arabic)** | **Pipeline (Arabic)** | **Mobile (Arabic)** |
+| ![Inbox Arabic](docs/screenshots/inbox-arabic.png) | ![Pipeline Arabic](docs/screenshots/crm-pipeline-arabic.png) | ![Mobile Arabic](docs/screenshots/mobile-dashboard-arabic.png) |
+
+**Quick links:** [architecture](docs/architecture.md) · [10-minute interview demo script](docs/interview-demo.md) · [demo guide](docs/demo-guide.md) · [test results](docs/testing.md) · [final audit](docs/final-audit.md)
 
 ## The problem
 Aesthetic, dermatology and dental clinics receive inquiries around the clock on WhatsApp, the website, Instagram and email. Reception teams answer the same administrative questions (prices, hours, locations) all day, follow-ups get missed, no-shows are handled manually, and conversations are scattered across apps — while clinical questions must still reach qualified humans quickly.
@@ -116,7 +122,7 @@ Migrations live in `supabase/migrations` and are Supabase-compatible (they rely 
 `pnpm db:reset` loads two fictional tenants: **Nova Aesthetic Clinic** (3 branches, 8 staff users, 8 providers, 10 services, 80 contacts, 100 leads, 40 conversations, ~157 messages, 60 appointments, 12 workflows with mixed executions, EN/AR knowledge base, pending handovers and follow-ups) and **Crescent Dental Studio** (small second tenant for isolation tests). Generation is deterministic (seeded PRNG) and relative to "now".
 
 ### n8n
-See [`n8n/README.md`](n8n/README.md). `docker compose up -d` starts a pinned n8n locally; import the 12 workflows from `n8n/workflows`. Without n8n, the built-in executor runs every workflow (`pnpm worker:run --loop`, the scheduler endpoint, or **Run due jobs now** in the Automation Center).
+See [`n8n/README.md`](n8n/README.md). `docker compose up -d` starts a pinned n8n locally; import the 12 workflows from `n8n/workflows`. `node scripts/n8n-local-verify.mjs` verifies Workflow 01 end to end (header-auth webhook → signed internal API → pipeline) with a per-run demo credential. Without n8n, the built-in executor runs every workflow (`pnpm worker:run --loop`, the scheduler endpoint, or **Run due jobs now** in the Automation Center).
 
 ### WhatsApp
 Demo mode uses the simulator (`/demo`), which builds Meta-shaped webhook payloads and runs them through the same parser and pipeline as `/api/webhooks/whatsapp`. To go live you need a verified Meta business, a WhatsApp Business Account, approved templates, `WHATSAPP_*` credentials, the webhook URL subscribed in Meta, the phone number ID saved in Settings → Integrations, and `LIVE_MESSAGING_ENABLED=true` with `APP_MODE=production`. See [`docs/integrations.md`](docs/integrations.md).
@@ -132,7 +138,7 @@ Without `OPENAI_API_KEY`, Flow Assistant uses a deterministic mock provider that
 | `pnpm test:db` | SQL tests: RLS on all tables, cross-tenant read/write/link denial, roles, double-booking exclusion, append-only audit, dedup constraints |
 | `pnpm test:integration` | DB-backed: concurrent booking, idempotency, atomic reschedule, WhatsApp→AI→booking journey, webhook dedup, handover lock, opt-out, queue claims/backoff/dead-letter/leases, tenant-scoped retrieval |
 | `pnpm test:evals` | 63 deterministic AI evaluation cases (EN/AR FAQs, prices, booking, handover, medical, urgent, injection, cross-tenant, …) |
-| `pnpm build && pnpm test:e2e` | Playwright desktop + mobile journeys against a production build |
+| `pnpm build && pnpm test:e2e` | Playwright against a production build: desktop + mobile journeys, **Arabic/RTL checks and an axe-core WCAG 2.1 A/AA scan of 22 routes in EN and AR**, nonce-CSP tests |
 
 Latest recorded results: [`docs/testing.md`](docs/testing.md) and [`docs/final-audit.md`](docs/final-audit.md).
 
@@ -140,22 +146,22 @@ Latest recorded results: [`docs/testing.md`](docs/testing.md) and [`docs/final-a
 Vercel (app) + Supabase (Postgres/Auth) + separately hosted n8n. Step-by-step checklist: [`docs/deployment.md`](docs/deployment.md). **No deployment has been performed or verified from this repository.**
 
 ## Security approach
-Defense in depth: server-side permission checks **and** RLS; validated memberships instead of client org IDs; verified and de-duplicated webhooks; HMAC + timestamp machine auth; deterministic AI safety; encrypted integration secrets; CSP and security headers; DB-backed rate limits; redacted logs; append-only audit log. Details: [`SECURITY.md`](SECURITY.md), [`docs/threat-model.md`](docs/threat-model.md).
+Defense in depth: server-side permission checks **and** RLS; validated memberships instead of client org IDs; verified and de-duplicated webhooks; HMAC + timestamp machine auth; deterministic AI safety; encrypted integration secrets; per-request **nonce-based CSP** (no inline scripts) and security headers; DB-backed rate limits; redacted logs; append-only audit log. Details: [`SECURITY.md`](SECURITY.md), [`docs/threat-model.md`](docs/threat-model.md).
 
 ## Privacy limitations
-Synthetic data only; live messaging and real patient data are disabled by default; no DHA/DoH/MOHAP/HIPAA/GDPR compliance is claimed. Retention is configurable but automated purging, backup deletion and provider-side retention are not guaranteed. See [`docs/privacy-and-compliance.md`](docs/privacy-and-compliance.md).
+Synthetic data only; live messaging and real patient data are disabled by default; no DHA/DoH/MOHAP/HIPAA/GDPR compliance is claimed. Retention is configurable and enforced in the database by a daily purge job; backups, log drains and provider-side retention are outside it. See [`docs/privacy-and-compliance.md`](docs/privacy-and-compliance.md).
 
 ## Known issues & limitations
 - External integrations (WhatsApp, OpenAI, email, Google Calendar, Instagram/Facebook, external CRM, Supabase Auth) are **implemented but not live-tested**; only mock/simulated paths are verified.
 - Realtime uses polling (4–30 s) locally; Supabase Realtime is prepared (publication) but not wired in the UI.
-- CSP allows `'unsafe-inline'` scripts (Next.js bootstrap); nonce-based CSP is on the roadmap.
+- CSP: scripts are nonce-only; `style-src` still allows `'unsafe-inline'` for inline style attributes (Radix/Recharts).
 - The mock AI provider uses keyword intent detection; eval results do not represent live-model quality.
-- Arabic: navigation, auth, widget, AI replies, templates and knowledge are localized and layouts are RTL, but most dashboard page body strings are still English.
-- n8n: 12/12 workflows imported into n8n 2.49.9 and 11/11 trigger-based workflows executed against the app via the n8n CLI; the Docker Compose stack itself was not run here.
+- Arabic: the whole UI is translated and RTL; data such as names, service names and seeded message bodies is shown as stored. The development-only `/dev/mailbox` and the fictional clinic website copy are English.
+- n8n: 12/12 workflows imported into n8n 2.49.9, 11/11 trigger-based workflows executed via the CLI and WF01 executed end to end through its header-auth webhook — all against a local n8n process; the Docker Compose stack and a hosted n8n were not run here.
 - Full list: [`docs/final-audit.md`](docs/final-audit.md) and [`docs/production-readiness.md`](docs/production-readiness.md).
 
 ## Roadmap
-Supabase Realtime subscriptions in the inbox · nonce-based CSP · Google Calendar OAuth connect flow · scheduled retention purge job · PDF knowledge ingestion with safe extraction · live-model eval runs · distributed rate limiting (Redis) · Vercel deployment with preview databases.
+Supabase Realtime subscriptions in the inbox · Google Calendar OAuth connect flow · PDF knowledge ingestion with safe extraction · live-model eval runs · distributed rate limiting (Redis) · Vercel deployment with preview databases.
 
 ## Job description alignment
 How each responsibility of an *AI Automation Specialist* role maps to routes, code, workflows, demo scenarios and tests: [`docs/job-alignment.md`](docs/job-alignment.md). Portfolio narrative: [`docs/portfolio-case-study.md`](docs/portfolio-case-study.md); demo script: [`docs/interview-demo.md`](docs/interview-demo.md).

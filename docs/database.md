@@ -71,7 +71,7 @@ erDiagram
 | Leads, contacts | Archive (`archived_at`); contacts merged via `merged_into_id` (kept for audit); erasure = anonymization |
 | Appointments | Never deleted; status transitions with history |
 | Knowledge documents | `ARCHIVED` status; chunks deactivated |
-| Messages | Retained per `retention_policies.message_retention_days` (purge job not yet implemented — see privacy doc) |
+| Messages | Retained per `retention_policies.message_retention_days` (enforced by the daily `retention_purge` job — see privacy doc) |
 | Organizations | Demo organizations are deleted on expiry (cascades to all tenant data) |
 | Audit logs | Append-only; removed only by organization deletion |
 

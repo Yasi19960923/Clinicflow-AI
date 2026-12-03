@@ -1,0 +1,20 @@
+# Gitleaks configuration: default rules plus a narrow allowlist of known synthetic values.
+# Every entry is an exact, anchored match on the detected secret — never a path or rule exemption —
+# so a real credential committed anywhere (including these files) is still reported.
+title = "ClinicFlow AI gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic, non-secret identifiers and documented test placeholders"
+regexTarget = "secret"
+regexes = [
+  # Automation workflow keys (e.g. wf04_appointment_reminder) — public identifiers, not credentials.
+  '''^wf\d{2}_[a-z0-9_]+$''',
+  # Placeholder in docs/api.md curl example.
+  '''^example-cron-secret$''',
+  # Test-only values used by Vitest (vitest.config.mts) and Playwright (tests/e2e/journeys.spec.ts).
+  '''^test-internal-secret-123456$''',
+  '''^E2e-Strong-Passw0rd$''',
+]

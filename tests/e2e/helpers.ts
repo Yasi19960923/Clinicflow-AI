@@ -1,5 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 
+/** Authenticated owner session saved by auth.setup.ts (gitignored). */
+export const OWNER_STATE = "tests/e2e/.auth/owner.json";
+
 export const PASSWORD = process.env.SEED_USER_PASSWORD ?? "ClinicFlow-Local-Only-2026!";
 
 export async function login(page: Page, email = "owner@nova-demo.example") {

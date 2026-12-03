@@ -27,7 +27,7 @@ docker compose up -d
 ```bash
 docker compose exec n8n n8n import:workflow --separate --input=/workflows
 ```
-Environment (see `docker-compose.yml`): `CLINICFLOW_BASE_URL`, `CLINICFLOW_INTERNAL_API_SECRET` (= app `INTERNAL_API_SECRET`), `CLINICFLOW_CRON_SECRET` (= app `CRON_SECRET`), `NODE_FUNCTION_ALLOW_BUILTIN=crypto`, `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, `N8N_ENCRYPTION_KEY`. WF01's webhook needs an n8n **Header Auth** credential (create it in n8n; never commit it). No credentials or customer payloads are stored in the JSON files.
+Environment (see `docker-compose.yml`): `CLINICFLOW_BASE_URL`, `CLINICFLOW_INTERNAL_API_SECRET` (= app `INTERNAL_API_SECRET`), `CLINICFLOW_CRON_SECRET` (= app `CRON_SECRET`), `NODE_FUNCTION_ALLOW_BUILTIN=crypto`, `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, `N8N_ENCRYPTION_KEY`. WF01's webhook needs an n8n **Header Auth** credential (create it in n8n; never commit it). `scripts/n8n-local-verify.mjs` documents the full local procedure (env, credential import, publish, assertions); run it against a throwaway `N8N_USER_FOLDER`. No credentials or customer payloads are stored in the JSON files.
 
 Signed request format (see `lib/security/machine-auth.ts`): `x-clinicflow-timestamp: <unix seconds>` and `x-clinicflow-signature: sha256=<hex HMAC-SHA256(secret, "<timestamp>.<raw body>")>`, accepted within ±5 minutes.
 
@@ -47,14 +47,14 @@ Signed request format (see `lib/security/machine-auth.ts`): `x-clinicflow-timest
 | 11 | Contact Opt-Out | claims `opt_out_cleanup` | INTERNAL | claim response | outcome | same | same |
 | 12 | Knowledge Base Sync | claims `knowledge_index` | INTERNAL | claim response | outcome | same | same |
 
-## Verification status (recorded 2026-12-02, this repository)
+## Verification status (recorded 2026-12-02, WF01 on 2026-12-03, this repository)
 | Check | Result |
 |---|---|
 | Structural validation (`N8N_NODES_BASE=… node scripts/validate-n8n-workflows.mjs`): node types and typeVersions exist in n8n-nodes-base 2.49.9, connections resolve, no embedded credentials/secrets | **12/12 PASS** |
 | `n8n import:workflow --separate` into n8n **2.49.9** (sqlite) | **12/12 imported** |
 | `n8n execute` of workflows 02–12 against a running ClinicFlow production build (signed scheduler/claim/execute calls) | **11/11 status `success`** |
 | End-to-end executor proof: a real `knowledge_index` job with executor `N8N` was claimed by WF12, executed by ClinicFlow and completed | job `SUCCEEDED`, execution recorded with executor `N8N` |
-| WF01 (webhook + Header Auth credential) | **Imported only — not executed** (requires an n8n server and a credential) |
+| WF01 end to end — `node scripts/n8n-local-verify.mjs`: per-run demo Header Auth credential (generated at runtime, never committed), temporary WF01 copy imported and published, `n8n start`, real HTTP calls to `/webhook/clinicflow-incoming-message` against a running ClinicFlow build | **8/8 PASS**: wrong header → 403 and missing header → 403 (no message created); authorized event → `{"received":true,"aiOutcome":"REPLIED"}`; inbound message persisted; AI reply recorded (simulated delivery); replayed external id de-duplicated |
 | Docker Compose stack | **Not run here** (no Docker daemon in the build environment) |
 
 Note: the npm package `n8n@2.49.9` requires **Node.js ≥ 24** when run outside Docker (verification used Node 24.23.0 with `isolated-vm` rebuilt). The official Docker image bundles its own Node runtime.

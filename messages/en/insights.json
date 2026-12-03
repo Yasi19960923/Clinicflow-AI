@@ -1,0 +1,29 @@
+{
+  "dashboard": {
+    "title": "Dashboard", "subtitle": "Operational overview", "rangeDescription": "{org} · {from} – {to} (Asia/Dubai)", "keyMetrics": "Key metrics",
+    "kpiTotalLeads": "Total leads", "kpiTotalLeadsHint": "Created in range", "kpiNewToday": "New leads today", "kpiQualified": "Qualified leads", "kpiQualifiedHint": "Reached Qualified",
+    "kpiBooked": "Appointments booked", "kpiBookedHint": "Created in range, not cancelled", "kpiCompleted": "Completed appointments", "kpiFollowUps": "Pending follow-ups",
+    "kpiUnread": "Unread conversations", "kpiAiResolved": "AI-resolved conversations", "kpiAiResolvedHint": "AI resolution rate {rate}", "kpiFirstResponse": "Avg first response",
+    "kpiConversion": "Lead → booking", "kpiConversionHint": "Distinct leads in cohort", "durationSeconds": "{n}s", "durationMinutes": "{n}m", "durationHours": "{n}h",
+    "chartTrend": "Leads and bookings per day", "chartTrendDescription": "Daily counts, Asia/Dubai calendar days", "leads": "Leads", "appointments": "Appointments", "appointmentsBooked": "Appointments booked",
+    "day": "Day", "stage": "Stage", "source": "Source", "service": "Service", "status": "Status", "outcome": "Outcome", "conversations": "Conversations",
+    "chartFunnel": "Conversion funnel", "chartFunnelDescription": "Leads in cohort that reached each stage", "chartSource": "Leads by source", "chartService": "Appointments by service",
+    "chartApptStatus": "Appointment status", "chartResolution": "AI vs human resolution", "automationSuccess": "Automation success rate:", "automationSuccessHint": "(succeeded ÷ terminal executions)",
+    "upcoming": "Upcoming appointments", "calendarLink": "Calendar", "noUpcoming": "No upcoming appointments", "pendingHandovers": "Pending human handovers", "queueLink": "Queue",
+    "noHandovers": "No pending handovers", "failedAlerts": "Failed automation alerts", "automationsLink": "Automations", "noFailures": "No failed jobs", "recentActivity": "Recent activity",
+    "activityBy": "by {source} · {time}"
+  },
+  "analytics": {
+    "metaTitle": "Analytics", "title": "Analytics & reporting", "description": "{from} – {to}. Derived from database records; seeded values are synthetic, not real business results.",
+    "exportCsv": "Export CSV", "rates": "Rates", "conversion": "Lead → booking conversion", "conversionHint": "Distinct cohort leads with a confirmed booking ÷ cohort leads",
+    "noShow": "No-show rate", "noShowHint": "No-shows ÷ (completed + no-shows)", "cancellation": "Cancellation rate", "cancellationHint": "Cancelled ÷ appointments in range",
+    "aiResolution": "AI resolution rate", "aiResolutionHint": "Resolved without human ÷ resolved", "handoverRate": "Human handover rate", "handoverRateHint": "Conversations with handover ÷ new conversations",
+    "automationSuccess": "Automation success", "automationSuccessHint": "Succeeded ÷ terminal executions (pending excluded)", "firstResponse": "Avg first response", "firstResponseHint": "First inbound → first valid reply",
+    "minutes": "{n} min", "qualified": "Qualified leads", "qualifiedHint": "of {total} leads in cohort", "chartAcquisition": "Lead acquisition & bookings", "leads": "Leads", "bookings": "Bookings",
+    "day": "Day", "stage": "Stage", "source": "Source", "status": "Status", "tasks": "Tasks", "chartFunnel": "Lead qualification funnel", "chartSources": "Lead sources",
+    "chartFollowUps": "Follow-up performance", "chartFollowUpsDescription": "Tasks due in range (+30 days)", "workflowRates": "Workflow success rates", "workflow": "Workflow",
+    "succeeded": "Succeeded", "failed": "Failed", "skipped": "Skipped", "successRate": "Success rate", "aiUsage": "AI usage", "requests": "Requests:", "handovers": "Handovers:",
+    "refusals": "Policy refusals:", "errors": "Errors:", "tokens": "Tokens:", "estimatedCost": "Estimated cost:", "costNote": "Costs are estimates from stored pricing assumptions; mock provider usage costs $0.",
+    "integrationHealth": "Integration health"
+  }
+}

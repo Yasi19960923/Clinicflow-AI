@@ -2,9 +2,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Sparkles } from "lucide-react";
-import { api, type ApiError } from "@/lib/api/client";
+import { api, errorMessage } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 
@@ -14,7 +14,7 @@ function useSubmit() {
   const [message, setMessage] = React.useState<string | null>(null);
   const run = async (fn: () => Promise<void>) => {
     setPending(true); setError(null); setMessage(null);
-    try { await fn(); } catch (e) { setError((e as ApiError).message ?? "Something went wrong"); } finally { setPending(false); }
+    try { await fn(); } catch (e) { setError(errorMessage(e)); } finally { setPending(false); }
   };
   return { pending, error, message, setMessage, run };
 }
@@ -29,7 +29,7 @@ export function DemoButton({ className, size = "default" }: { className?: string
       <Button size={size} className={className} loading={pending} onClick={async () => {
         setPending(true); setError(null);
         try { const r = await api<{ redirect: string }>("/api/demo/session", { method: "POST", body: {} }); router.push(r.redirect); router.refresh(); }
-        catch (e) { setError((e as ApiError).message); setPending(false); }
+        catch (e) { setError(errorMessage(e)); setPending(false); }
       }}><Sparkles />{t("ctaDemo")}</Button>
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
     </div>
@@ -46,7 +46,7 @@ export function LoginForm() {
       router.push(r.redirect); router.refresh();
     }); }}>
       <h1 className="text-lg font-semibold">{t("signIn")}</h1>
-      <Field label={t("email")} htmlFor="email"><Input id="email" name="email" type="email" autoComplete="email" required /></Field>
+      <Field label={t("email")} htmlFor="email"><Input id="email" name="email" type="email" dir="ltr" autoComplete="email" required /></Field>
       <Field label={t("password")} htmlFor="password"><Input id="password" name="password" type="password" autoComplete="current-password" required /></Field>
       {s.error && <p role="alert" className="text-sm text-danger">{s.error}</p>}
       <Button type="submit" loading={s.pending}>{t("signIn")}</Button>
@@ -58,16 +58,17 @@ export function LoginForm() {
 
 export function RegisterForm() {
   const t = useTranslations("auth");
+  const locale = useLocale();
   const s = useSubmit();
   return (
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); s.run(async () => {
       const r = await api<{ message: string }>("/api/auth/register", { body: { email: f.get("email"), password: f.get("password"), fullName: f.get("fullName") } });
-      s.setMessage(r.message);
+      s.setMessage(locale === "en" ? r.message : t("registerDone"));
     }); }}>
       <h1 className="text-lg font-semibold">{t("signUp")}</h1>
       <Field label={t("fullName")} htmlFor="fullName"><Input id="fullName" name="fullName" autoComplete="name" required minLength={2} /></Field>
-      <Field label={t("email")} htmlFor="email"><Input id="email" name="email" type="email" autoComplete="email" required /></Field>
-      <Field label={t("password")} htmlFor="password" hint="At least 10 characters, with letters and a number."><Input id="password" name="password" type="password" autoComplete="new-password" required minLength={10} /></Field>
+      <Field label={t("email")} htmlFor="email"><Input id="email" name="email" type="email" dir="ltr" autoComplete="email" required /></Field>
+      <Field label={t("password")} htmlFor="password" hint={t("passwordHint")}><Input id="password" name="password" type="password" autoComplete="new-password" required minLength={10} /></Field>
       {s.error && <p role="alert" className="text-sm text-danger">{s.error}</p>}
       {s.message && <p role="status" className="rounded-md bg-accent-soft p-3 text-sm text-primary">{s.message}</p>}
       <Button type="submit" loading={s.pending}>{t("signUp")}</Button>
@@ -78,13 +79,14 @@ export function RegisterForm() {
 
 export function ForgotForm() {
   const t = useTranslations("auth");
+  const locale = useLocale();
   const s = useSubmit();
   return (
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); s.run(async () => {
-      const r = await api<{ message: string }>("/api/auth/forgot-password", { body: { email: f.get("email") } }); s.setMessage(r.message);
+      const r = await api<{ message: string }>("/api/auth/forgot-password", { body: { email: f.get("email") } }); s.setMessage(locale === "en" ? r.message : t("resetSent"));
     }); }}>
       <h1 className="text-lg font-semibold">{t("reset")}</h1>
-      <Field label={t("email")} htmlFor="email"><Input id="email" name="email" type="email" autoComplete="email" required /></Field>
+      <Field label={t("email")} htmlFor="email"><Input id="email" name="email" type="email" dir="ltr" autoComplete="email" required /></Field>
       {s.error && <p role="alert" className="text-sm text-danger">{s.error}</p>}
       {s.message && <p role="status" className="rounded-md bg-accent-soft p-3 text-sm text-primary">{s.message}</p>}
       <Button type="submit" loading={s.pending}>{t("sendReset")}</Button>
@@ -95,15 +97,16 @@ export function ForgotForm() {
 
 export function ResetForm() {
   const t = useTranslations("auth");
+  const locale = useLocale();
   const token = useSearchParams().get("token") ?? "";
   const s = useSubmit();
   return (
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); s.run(async () => {
-      const r = await api<{ message: string }>("/api/auth/reset-password", { body: { token, password: f.get("password") } }); s.setMessage(r.message);
+      const r = await api<{ message: string }>("/api/auth/reset-password", { body: { token, password: f.get("password") } }); s.setMessage(locale === "en" ? r.message : t("resetDone"));
     }); }}>
       <h1 className="text-lg font-semibold">{t("reset")}</h1>
-      {!token && <p role="alert" className="text-sm text-danger">This link is missing its token. Request a new reset email.</p>}
-      <Field label={t("newPassword")} htmlFor="password" hint="At least 10 characters, with letters and a number."><Input id="password" name="password" type="password" autoComplete="new-password" required minLength={10} /></Field>
+      {!token && <p role="alert" className="text-sm text-danger">{t("missingToken")}</p>}
+      <Field label={t("newPassword")} htmlFor="password" hint={t("passwordHint")}><Input id="password" name="password" type="password" autoComplete="new-password" required minLength={10} /></Field>
       {s.error && <p role="alert" className="text-sm text-danger">{s.error}</p>}
       {s.message && <p role="status" className="rounded-md bg-accent-soft p-3 text-sm text-primary">{s.message} <Link href="/login" className="underline">{t("signIn")}</Link></p>}
       <Button type="submit" loading={s.pending} disabled={!token}>{t("reset")}</Button>

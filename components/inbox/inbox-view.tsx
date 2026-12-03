@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { getLocale, getTranslations } from "next-intl/server";
+import { asUiLocale, enumLabeler } from "@/lib/i18n/labels";
 import { ArrowLeft, AtSign, Globe, Inbox as InboxIcon, Mail, MessageCircle, MessagesSquare, Bot, UserRound } from "lucide-react";
 import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
@@ -35,14 +37,16 @@ export async function InboxView({ conversationId, sp }: { conversationId?: strin
     return { list, detail: { conv, messages, lead: lead[0] ?? null, appts, prefs, handover: handover[0] ?? null, templates, team } };
   });
   const d = data.detail;
-  const locale = ctx.locale;
+  const locale = asUiLocale(await getLocale());
+  const t = await getTranslations("inbox");
+  const label = enumLabeler(await getTranslations("enums"));
   return (
     <div className="-m-3 flex h-[calc(100dvh-3.5rem)] sm:-m-6">
       {/* Left: conversation list */}
-      <section aria-label="Conversations" className={cn("flex w-full flex-col border-e border-border bg-card md:w-80 md:shrink-0", d && "hidden md:flex")}>
-        <div className="border-b border-border p-3"><h1 className="mb-2 text-base font-semibold">Inbox</h1><InboxSearch /></div>
+      <section aria-label={t("conversations")} className={cn("flex w-full flex-col border-e border-border bg-card md:w-80 md:shrink-0", d && "hidden md:flex")}>
+        <div className="border-b border-border p-3"><h1 className="mb-2 text-base font-semibold">{t("title")}</h1><InboxSearch /></div>
         <ul className="min-h-0 flex-1 overflow-y-auto scrollbar-thin">
-          {data.list.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">No conversations.</li>}
+          {data.list.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">{t("noConversations")}</li>}
           {data.list.map((c) => {
             const Icon = CHANNEL_ICON[c.channel as keyof typeof CHANNEL_ICON] ?? InboxIcon;
             const qs = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]).toString();
@@ -50,15 +54,15 @@ export async function InboxView({ conversationId, sp }: { conversationId?: strin
               <li key={c.id}>
                 <Link href={`/inbox/${c.id}${qs ? `?${qs}` : ""}`} aria-current={c.id === conversationId ? "page" : undefined}
                   className={cn("flex gap-3 border-b border-border px-3 py-3 hover:bg-muted/60", c.id === conversationId && "bg-accent-soft/60")}>
-                  <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label={c.channel.toLowerCase()} />
+                  <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-label={label("channel", c.channel)} />
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center justify-between gap-2"><span className={cn("truncate text-sm", c.unread_count > 0 ? "font-semibold" : "font-medium")}>{c.contact_name}</span><span className="shrink-0 text-[11px] text-muted-foreground">{relativeTime(c.last_message_at)}</span></span>
+                    <span className="flex items-center justify-between gap-2"><span className={cn("truncate text-sm", c.unread_count > 0 ? "font-semibold" : "font-medium")}>{c.contact_name}</span><span className="shrink-0 text-[11px] text-muted-foreground">{relativeTime(c.last_message_at, locale)}</span></span>
                     <span dir="auto" className="block truncate text-xs text-muted-foreground">{c.last_message_preview}</span>
                     <span className="mt-1 flex flex-wrap items-center gap-1">
-                      {c.owner_type === "HUMAN" ? <Badge tone="warning"><UserRound className="size-3" />Human</Badge> : <Badge tone="primary"><Bot className="size-3" />AI</Badge>}
-                      {c.priority === "URGENT" && <Badge tone="danger">Urgent</Badge>}{c.priority === "HIGH" && <Badge tone="warning">High</Badge>}
-                      {c.status === "RESOLVED" && <Badge>Resolved</Badge>}
-                      {c.unread_count > 0 && <span className="ms-auto flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground" aria-label={`${c.unread_count} unread`}>{c.unread_count}</span>}
+                      {c.owner_type === "HUMAN" ? <Badge tone="warning"><UserRound className="size-3" />{t("human")}</Badge> : <Badge tone="primary"><Bot className="size-3" />{t("ai")}</Badge>}
+                      {c.priority === "URGENT" && <Badge tone="danger">{t("urgent")}</Badge>}{c.priority === "HIGH" && <Badge tone="warning">{t("high")}</Badge>}
+                      {c.status === "RESOLVED" && <Badge>{t("resolved")}</Badge>}
+                      {c.unread_count > 0 && <span className="ms-auto flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground" aria-label={t("unread", { count: c.unread_count })}>{c.unread_count}</span>}
                     </span>
                   </span>
                 </Link>
@@ -69,13 +73,13 @@ export async function InboxView({ conversationId, sp }: { conversationId?: strin
       </section>
 
       {/* Center: thread */}
-      <section aria-label="Conversation" className={cn("min-w-0 flex-1 flex-col bg-background", d ? "flex" : "hidden md:flex")}>
+      <section aria-label={t("conversation")} className={cn("min-w-0 flex-1 flex-col bg-background", d ? "flex" : "hidden md:flex")}>
         {d ? (
           <>
             <div className="flex items-center gap-2 border-b border-border bg-card px-3 py-2.5">
-              <Link href="/inbox" className="md:hidden" aria-label="Back to conversations"><ArrowLeft className="size-5 rtl:rotate-180" /></Link>
-              <div className="min-w-0"><h2 className="truncate text-sm font-semibold">{d.conv.full_name}</h2><p className="text-xs text-muted-foreground">{d.conv.channel.toLowerCase()} · {d.conv.phone_e164 ?? d.conv.email ?? "website visitor"}</p></div>
-              {d.conv.channel === "WHATSAPP" && <Badge className="ms-auto" tone={withinServiceWindow(d.conv.last_inbound_at, new Date()) ? "success" : "warning"}>{withinServiceWindow(d.conv.last_inbound_at, new Date()) ? "24h window open" : "Window closed — templates only"}</Badge>}
+              <Link href="/inbox" className="md:hidden" aria-label={t("backToList")}><ArrowLeft className="size-5 rtl:rotate-180" /></Link>
+              <div className="min-w-0"><h2 className="truncate text-sm font-semibold">{d.conv.full_name}</h2><p className="text-xs text-muted-foreground">{label("channel", d.conv.channel)} · <span dir="ltr">{d.conv.phone_e164 ?? d.conv.email ?? t("websiteVisitor")}</span></p></div>
+              {d.conv.channel === "WHATSAPP" && <Badge className="ms-auto" tone={withinServiceWindow(d.conv.last_inbound_at, new Date()) ? "success" : "warning"}>{withinServiceWindow(d.conv.last_inbound_at, new Date()) ? t("windowOpen") : t("windowClosed")}</Badge>}
             </div>
             <div className="min-h-0 flex-1">
               <Thread key={d.conv.id} conversationId={d.conv.id} locale={locale} canReply={can(ctx.role, "inbox:reply")} canAssign={can(ctx.role, "inbox:assign")}
@@ -84,33 +88,33 @@ export async function InboxView({ conversationId, sp }: { conversationId?: strin
                 templates={d.templates} team={d.team.filter((t) => t.role !== "VIEWER" && t.role !== "MARKETER").map((t) => ({ value: t.user_id, label: t.full_name }))} />
             </div>
           </>
-        ) : <div className="m-auto p-6"><EmptyState icon={<InboxIcon />} title="Select a conversation" description="Choose a conversation to read and reply." /></div>}
+        ) : <div className="m-auto p-6"><EmptyState icon={<InboxIcon />} title={t("selectTitle")} description={t("selectDescription")} /></div>}
       </section>
 
       {/* Right: context panel */}
       {d && (
-        <aside aria-label="Contact details" className="hidden w-80 shrink-0 overflow-y-auto border-s border-border bg-card p-4 text-sm xl:block">
+        <aside aria-label={t("contactDetails")} className="hidden w-80 shrink-0 overflow-y-auto border-s border-border bg-card p-4 text-sm xl:block">
           <h3 className="font-semibold">{d.conv.full_name}</h3>
-          <p className="text-xs text-muted-foreground">{d.conv.phone_e164 ?? "—"} · {d.conv.email ?? "—"}</p>
-          <p className="text-xs text-muted-foreground">Language: {d.conv.preferred_language === "ar" ? "Arabic" : "English"}</p>
-          <Link href={`/contacts/${d.conv.contact_id}`} className="mt-1 inline-block text-xs text-primary hover:underline">Open contact profile</Link>
+          <p className="text-xs text-muted-foreground" dir="ltr">{d.conv.phone_e164 ?? "—"} · {d.conv.email ?? "—"}</p>
+          <p className="text-xs text-muted-foreground">{t("language")} {label("language", d.conv.preferred_language)}</p>
+          <Link href={`/contacts/${d.conv.contact_id}`} className="mt-1 inline-block text-xs text-primary hover:underline">{t("openContact")}</Link>
           {d.handover && (
             <div className={cn("mt-4 rounded-md border p-3", d.handover.status === "RESOLVED" ? "border-border" : "border-warning/50 bg-warning/5")}>
-              <p className="flex items-center justify-between text-xs font-semibold">Handover <StatusBadge value={d.handover.status} /></p>
-              <p className="mt-1 text-xs">{d.handover.reason.replaceAll("_", " ").toLowerCase()}{d.handover.requires_clinician ? " · clinician review" : ""}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{d.handover.summary}</p>
-              <p className="mt-1 text-[11px] text-muted-foreground">Waiting since {relativeTime(d.handover.created_at)}</p>
+              <p className="flex items-center justify-between text-xs font-semibold">{t("handover")} <StatusBadge value={d.handover.status} /></p>
+              <p className="mt-1 text-xs">{label("handoverReason", d.handover.reason)}{d.handover.requires_clinician ? ` · ${t("clinicianReview")}` : ""}</p>
+              <p dir="auto" className="mt-1 text-xs text-muted-foreground">{d.handover.summary}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">{t("waitingSince", { time: relativeTime(d.handover.created_at, locale) })}</p>
             </div>
           )}
-          {d.conv.summary && <div className="mt-4"><p className="text-xs font-semibold">Summary</p><p className="text-xs text-muted-foreground">{d.conv.summary}</p></div>}
-          <div className="mt-4"><p className="text-xs font-semibold">Lead</p>
-            {d.lead ? <Link href={`/leads/${d.lead.id}`} className="mt-1 flex items-center justify-between rounded-md border border-border p-2 hover:bg-muted"><span><span className="block text-xs">{d.lead.reference}</span><span className="text-xs text-muted-foreground">{d.lead.service ?? "No service yet"} · score {d.lead.score}</span></span><StatusBadge value={d.lead.stage} /></Link> : <p className="text-xs text-muted-foreground">No open lead.</p>}
+          {d.conv.summary && <div className="mt-4"><p className="text-xs font-semibold">{t("summary")}</p><p dir="auto" className="text-xs text-muted-foreground">{d.conv.summary}</p></div>}
+          <div className="mt-4"><p className="text-xs font-semibold">{t("lead")}</p>
+            {d.lead ? <Link href={`/leads/${d.lead.id}`} className="mt-1 flex items-center justify-between rounded-md border border-border p-2 hover:bg-muted"><span><span className="block text-xs">{d.lead.reference}</span><span className="text-xs text-muted-foreground">{d.lead.service ?? t("noServiceYet")} · {t("score", { score: d.lead.score })}</span></span><StatusBadge value={d.lead.stage} /></Link> : <p className="text-xs text-muted-foreground">{t("noLead")}</p>}
           </div>
-          <div className="mt-4"><p className="text-xs font-semibold">Appointments</p>
-            {d.appts.length === 0 ? <p className="text-xs text-muted-foreground">None.</p> : <ul className="mt-1 space-y-1">{d.appts.map((a) => <li key={a.id}><Link href={`/appointments/${a.id}`} className="flex items-center justify-between text-xs hover:text-primary"><span>{a.service}<span className="block text-muted-foreground">{formatDateTime(a.starts_at)}</span></span><StatusBadge value={a.status} /></Link></li>)}</ul>}
-            <Link href={`/appointments?new=1&contact=${d.conv.contact_id}`} className="mt-2 inline-block text-xs text-primary hover:underline">Book appointment</Link>
+          <div className="mt-4"><p className="text-xs font-semibold">{t("appointments")}</p>
+            {d.appts.length === 0 ? <p className="text-xs text-muted-foreground">{t("none")}</p> : <ul className="mt-1 space-y-1">{d.appts.map((a) => <li key={a.id}><Link href={`/appointments/${a.id}`} className="flex items-center justify-between text-xs hover:text-primary"><span>{a.service}<span className="block text-muted-foreground">{formatDateTime(a.starts_at, locale)}</span></span><StatusBadge value={a.status} /></Link></li>)}</ul>}
+            <Link href={`/appointments?new=1&contact=${d.conv.contact_id}`} className="mt-2 inline-block text-xs text-primary hover:underline">{t("bookAppointment")}</Link>
           </div>
-          <div className="mt-4"><p className="text-xs font-semibold">Consent</p><div className="mt-1 flex flex-wrap gap-1">{d.prefs.map((p) => <Badge key={p.channel} tone={p.opted_out_at ? "danger" : p.marketing_opt_in ? "success" : "neutral"}>{p.channel.toLowerCase()}: {p.opted_out_at ? "opted out" : p.marketing_opt_in ? "follow-ups ok" : "service only"}</Badge>)}</div></div>
+          <div className="mt-4"><p className="text-xs font-semibold">{t("consent")}</p><div className="mt-1 flex flex-wrap gap-1">{d.prefs.map((p) => <Badge key={p.channel} tone={p.opted_out_at ? "danger" : p.marketing_opt_in ? "success" : "neutral"}>{label("channel", p.channel)}: {p.opted_out_at ? t("optedOut") : p.marketing_opt_in ? t("followUpsOk") : t("serviceOnly")}</Badge>)}</div></div>
         </aside>
       )}
     </div>

@@ -1,0 +1,60 @@
+{
+  "leads": {
+    "title": "Leads", "metaTitle": "Lead", "description": "Administrative lead pipeline. Scores are explainable engagement heuristics, not medical priority.", "view": "View", "viewTable": "Table", "viewPipeline": "Pipeline",
+    "empty": "No leads match these filters", "emptyDescription": "Adjust the filters, or create a lead manually.", "colContact": "Contact", "colStage": "Stage", "colScore": "Score", "colService": "Service",
+    "colSource": "Source", "colAssigned": "Assigned", "colFollowUp": "Next follow-up", "colCreated": "Created", "override": "override", "unassigned": "Unassigned",
+    "scoreTitle": "Engagement score {score}/100 ({band})", "bandHigh": "high", "bandMedium": "medium", "bandLow": "low",
+    "searchLabel": "Search leads", "searchPlaceholder": "Search name, phone, email or reference…", "allStages": "All stages", "allSources": "All sources", "engagement": "Engagement",
+    "anyEngagement": "Any engagement", "engHigh": "High (70+)", "engMedium": "Medium (40–69)", "engLow": "Low (<40)", "assignee": "Assignee", "anyone": "Anyone", "assignedToMe": "Assigned to me",
+    "sort": "Sort", "sortNewest": "Newest first", "sortOldest": "Oldest first", "sortScore": "Highest score", "sortInteraction": "Recent interaction", "sortFollowUp": "Next follow-up", "archived": "Archived",
+    "lostPrompt": "Why was this lead lost? (required)", "movedToast": "{name} moved to {stage}", "undo": "Undo", "pipeline": "Lead pipeline", "noServiceYet": "No service yet",
+    "moveLabel": "Move {name} to stage", "noLeads": "No leads", "pagination": "Pagination", "pageSummary": "{total, plural, one {# result} other {# results}} · page {page} of {pages}",
+    "previous": "Previous", "next": "Next", "detailDescription": "{ref} · {source} lead · created {date}", "contactProfile": "Contact profile", "scoreTitleCard": "Engagement score",
+    "scoreExplainer": "Explainable demonstration heuristic (0–100). Not a predictive or clinical score.", "engagementBand": { "HIGH": "high engagement", "MEDIUM": "medium engagement", "LOW": "low engagement" },
+    "manualOverride": "manual override (computed {score})",
+    "rule": { "APPOINTMENT_REQUEST": "Appointment requested", "CONSULTATION_INTEREST": "Explicit consultation interest", "CONTACT_INFO_PROVIDED": "Valid contact information voluntarily provided", "SERVICE_INQUIRY": "Service inquiry", "FOLLOW_UP_RESPONSE": "Responded to follow-up", "REPEAT_ENGAGEMENT": "Repeat engagement", "CONTACT_PREFERENCE_CONFIRMED": "Contact preference confirmed" },
+    "noScoreEvents": "No scoring events yet.", "overrideHistory": "Override history", "overrideEntry": "{date} — set to {score}:", "notes": "Notes", "noNotes": "No notes yet.", "system": "System",
+    "conversations": "Conversations", "noConversations": "No conversations.", "appointments": "Appointments", "noAppointments": "No appointments.", "stageHistory": "Stage history", "lostReason": "Lost reason:",
+    "contact": "Contact", "preferredLanguage": "Preferred language:", "optedOut": "opted out", "followUpsOk": "follow-ups ok", "serviceOnly": "service only", "leadDetails": "Lead details",
+    "followUpTasks": "Follow-up tasks", "noFollowUps": "No follow-ups", "updatedToast": "Lead updated", "pipelineStage": "Pipeline stage", "movedToStage": "Moved to {stage}", "assignedTo": "Assigned to",
+    "assignmentUpdated": "Assignment updated", "serviceOfInterest": "Service of interest", "branch": "Branch", "followUpSaved": "Follow-up date saved", "tags": "Tags", "tagsUpdated": "Tags updated",
+    "archiveConfirm": "Archive this lead? It will be hidden from the pipeline but kept for reporting.", "restoredToast": "Lead restored", "archivedToast": "Lead archived", "restore": "Restore lead", "archive": "Archive lead",
+    "overrideButton": "Manual override", "overrideTitle": "Override engagement score", "overrideDescription": "Overrides are audited. Never base a score on medical conditions or protected characteristics.",
+    "overrideSaved": "Score override saved", "overrideScore": "Score (0–100, empty to clear)", "overrideReason": "Reason", "overrideSave": "Save override", "noteAdded": "Note added",
+    "noteLabel": "Administrative note", "notePlaceholder": "Administrative note (no medical details)…", "addNote": "Add note", "createdToast": "Lead {ref} created", "newLead": "New lead",
+    "newLeadDescription": "Only collect administrative details. Never record medical information here.", "fullName": "Full name", "mobile": "Mobile number", "mobileHint": "E.164 or UAE local format",
+    "email": "Email", "preferredLanguageField": "Preferred language", "assignTo": "Assign to", "consentWhatsApp": "Customer consented to WhatsApp follow-up messages", "dupFound": "Possible duplicates found",
+    "dupConfidence": { "EXACT": "exact", "POSSIBLE": "possible" }, "dupReason": { "Same phone number": "Same phone number", "Same email": "Same email", "Same name": "Same name" }, "listSeparator": ", ",
+    "useContact": "Use this contact", "createAnyway": "Create a new contact anyway", "cancel": "Cancel", "createLead": "Create lead", "importedToast": "Imported {created} leads ({skipped} skipped)",
+    "importCsv": "Import CSV", "importTitle": "Import leads from CSV", "importDescription": "Columns: full_name, phone, email, source, language. Nothing is saved until you confirm the preview.",
+    "csvFile": "CSV file", "fileTooLarge": "File too large (max ~450 KB).", "pasteCsv": "…or paste CSV", "rows": "{n} rows", "valid": "{n} valid", "invalid": "{n} invalid", "duplicates": "{n} duplicates",
+    "line": "Line", "name": "Name", "phoneEmail": "Phone / email", "result": "Result", "dupSkipped": "Duplicate — skipped", "willImport": "Will import", "validatePreview": "Validate & preview",
+    "importN": "Import {n} leads", "export": "Export"
+  },
+  "contacts": {
+    "title": "Contacts", "metaTitle": "Contact", "description": "People who contacted the clinic. Only administrative details are stored.", "searchLabel": "Search contacts", "searchPlaceholder": "Search name, phone or email…",
+    "search": "Search", "empty": "No contacts found", "name": "Name", "phone": "Phone", "email": "Email", "language": "Language", "leads": "Leads", "appointments": "Appointments", "lastInbound": "Last inbound",
+    "dupConfidence": { "EXACT": "exact", "POSSIBLE": "possible" }, "dupReason": { "Same phone number": "Same phone number", "Same email": "Same email", "Same name": "Same name" }, "listSeparator": ", ",
+    "since": "Contact since {date}", "mergedNotice": "This record was merged into", "mergedLink": "another contact.", "profile": "Profile", "none": "None", "convsAndAppts": "Conversations & appointments",
+    "channelConversation": "{channel} conversation", "consentHistory": "Consent history",
+    "consentEvent": { "OPT_IN": "Opted in", "OPT_OUT": "Opted out", "SERVICE_OPT_IN": "Service messages allowed", "SERVICE_OPT_OUT": "Service messages stopped", "PRIVACY_NOTICE_SHOWN": "Privacy notice shown" },
+    "noConsent": "No consent events.", "savedToast": "Contact saved", "fullName": "Full name", "preferredLanguage": "Preferred language", "mobile": "Mobile", "save": "Save contact",
+    "prefsTitle": "Communication preferences & consent", "channel": "Channel", "followUpConsent": "Follow-ups (consent)", "serviceMessages": "Service messages", "status": "Status",
+    "followUpConsentFor": "{channel} follow-up consent", "serviceMessagesFor": "{channel} service messages", "optedOut": "Opted out", "active": "Active", "prefsSavedToast": "Preferences saved (consent events recorded)",
+    "savePrefs": "Save preferences", "reviewDuplicates": "Review possible duplicates ({count})", "mergeTitle": "Merge contacts",
+    "mergeDescription": "Merging moves leads, conversations, appointments and follow-ups to this contact. The duplicate is kept as a merged record for audit. This cannot be undone automatically.",
+    "mergeField": "Duplicate to merge into this contact", "mergeAck": "I have verified these records belong to the same person.", "cancel": "Cancel", "mergedToast": "Contacts merged", "mergeButton": "Merge contacts"
+  },
+  "followUps": {
+    "title": "Follow-up queue", "description": "Configurable sequence (default 24h → 72h → 7 days). Sends only with consent, stops on reply, booking, opt-out or human handling. No bulk broadcast.",
+    "statusFilter": "Filter by status", "open": "Open", "empty": "No follow-ups here", "due": "Due", "contact": "Contact", "task": "Task", "channelTemplate": "Channel / template", "assigned": "Assigned",
+    "status": "Status", "actions": "Actions", "step": "step {n}", "approvedToast": "Approved — will send when due", "approve": "Approve", "doneToast": "Marked done", "markDone": "Mark done",
+    "retryToast": "Rescheduled now", "retry": "Retry", "cancelConfirm": "Cancel this follow-up?", "cancelToast": "Follow-up cancelled", "cancel": "Cancel"
+  },
+  "handover": {
+    "title": "Human handover queue", "description": "Conversations the AI has paused for staff. The AI cannot reply while a human owns the conversation.", "descriptionClinician": "Clinical handovers requiring clinician review.",
+    "waiting": "Waiting", "resolved": "Resolved", "emptyResolved": "No resolved handovers", "emptyWaiting": "Queue is clear", "emptyDescription": "New clinical questions, complaints and human requests will appear here.",
+    "clinicianReview": "clinician review", "requestedBy": "requested by {who}", "resolvedAt": "resolved {time}", "waitingFor": "waiting since {time}", "assignedTo": "assigned to {name}", "unassigned": "unassigned",
+    "openConversation": "Open conversation"
+  }
+}

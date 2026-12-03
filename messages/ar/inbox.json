@@ -1,0 +1,20 @@
+{
+  "inbox": {
+    "title": "صندوق الرسائل", "composer": "اكتب رداً…", "internalNote": "ملاحظة داخلية", "aiDraft": "مسودة بالذكاء الاصطناعي", "resolve": "إغلاق", "reopen": "إعادة فتح", "takeOver": "تولّي المحادثة",
+    "returnToAi": "إعادة إلى المساعد الذكي", "assign": "إسناد", "conversations": "المحادثات", "conversation": "المحادثة", "noConversations": "لا توجد محادثات.", "human": "موظف", "ai": "ذكاء اصطناعي",
+    "urgent": "عاجلة", "high": "عالية", "resolved": "تم الحل", "unread": "{count} غير مقروءة", "backToList": "العودة إلى المحادثات", "websiteVisitor": "زائر الموقع",
+    "windowOpen": "نافذة الـ24 ساعة مفتوحة", "windowClosed": "النافذة مغلقة — القوالب فقط", "selectTitle": "اختر محادثة", "selectDescription": "اختر محادثة لقراءتها والرد عليها.",
+    "contactDetails": "بيانات جهة الاتصال", "language": "اللغة:", "openContact": "فتح ملف جهة الاتصال", "handover": "التحويل", "clinicianReview": "مراجعة من أخصائي",
+    "waitingSince": "بالانتظار منذ {time}", "summary": "الملخص", "lead": "العميل المحتمل", "noServiceYet": "لم تُحدَّد خدمة بعد", "score": "التقييم {score}", "noLead": "لا يوجد عميل محتمل مفتوح.",
+    "appointments": "المواعيد", "none": "لا شيء.", "bookAppointment": "حجز موعد", "consent": "الموافقات", "optedOut": "ألغى الاشتراك", "followUpsOk": "يقبل المتابعات", "serviceOnly": "رسائل الخدمة فقط",
+    "searchLabel": "البحث في المحادثات", "searchPlaceholder": "بحث…", "statusFilter": "تصفية حسب الحالة", "activeFilter": "النشطة (غير المؤرشفة)", "mine": "محادثاتي",
+    "deliverySimulated": "محاكاة — غير مؤكد من المزوّد", "deliveryProvider": "مؤكد من المزوّد", "sim": "محاكاة", "noteAdded": "تمت إضافة الملاحظة الداخلية", "replySent": "تم إرسال الرد",
+    "humanOwns": "المحادثة بعهدة موظف", "aiActive": "المساعد الذكي نشط", "assignLabel": "إسناد المحادثة", "assignmentUpdated": "تم تحديث الإسناد", "unassigned": "غير مُسندة",
+    "resolutionPrompt": "ملاحظة الإغلاق (إدارية)", "returnToAiConfirm": "هل تريد إعادة هذه المحادثة إلى المساعد الذكي بعد الإغلاق؟", "handoverResolved": "تم إغلاق التحويل",
+    "resolveHandover": "إغلاق التحويل", "aiReactivated": "تمت إعادة تفعيل المساعد الذكي", "takeOverDone": "تم إنشاء التحويل — المساعد الذكي متوقف مؤقتاً", "conversationResolved": "تم إغلاق المحادثة",
+    "conversationReopened": "تمت إعادة فتح المحادثة", "messages": "الرسائل", "noteBanner": "ملاحظة داخلية — لا تظهر للعميل", "agent": "موظف", "system": "النظام", "customer": "العميل",
+    "automationTemplate": "أتمتة · {key}", "messageType": "نوع الرسالة", "reply": "رد", "templateLabel": "قالب معتمد", "noTemplate": "بدون قالب",
+    "draftFlagged": "أشار المساعد الذكي إلى أن هذه الرسالة تحتاج إلى موظف — راجعها بعناية.", "templatePreview": "القالب:", "notePlaceholder": "ملاحظة داخلية للفريق…", "templateSelected": "تم اختيار قالب",
+    "replyPlaceholder": "اكتب رداً… (الإرسال يعني توليك المحادثة بدلاً من المساعد الذكي)", "send": "إرسال", "readOnly": "صلاحية قراءة فقط."
+  }
+}

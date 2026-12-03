@@ -1,20 +1,22 @@
-# Final engineering audit — 2026-12-02
+# Final engineering audit — updated 2026-12-03 (round 2)
 
 Independent-style review of the repository at the end of this development session. Passing tests do **not** prove the software is secure.
 
-## Verified checks (actual commands, actual results)
+## Verified checks (actual commands, actual results — 2026-12-03)
 | Command | Result |
 |---|---|
 | `pnpm lint` | pass (0 problems) |
 | `pnpm typecheck` | pass |
-| `pnpm test` | 69/69 passed (6 files) |
+| `pnpm test` | 100/100 passed (8 files, incl. CSP and i18n catalog tests) |
 | `pnpm test:db` | 3/3 SQL files passed |
 | `pnpm test:integration` | 18/18 passed (4 files) |
 | `pnpm db:reset && pnpm test:evals` | 63/63 passed (mock provider) |
 | `pnpm build` | pass |
-| `pnpm test:e2e` | 15/15 passed (desktop + mobile) |
-| `pnpm audit --prod --audit-level high` | no known vulnerabilities |
-| n8n 2.49.9 import / execution | 12/12 imported; 11/11 executed successfully against ClinicFlow; one real N8N-executor job claimed, executed and completed |
+| `pnpm test:e2e` | 72/72 passed (desktop + mobile, EN + AR, axe, CSP, chart hover/touch/focus, Arabic notifications) |
+| `pnpm audit --prod` | no known vulnerabilities |
+| `gitleaks detect` (full history) | no leaks with `.gitleaks.toml` (exact-match allowlist of synthetic values) |
+| n8n validator / WF01 | 12/12 valid; WF01 8/8 end-to-end checks in a local n8n 2.49.9 with a per-run demo credential |
+| GitHub Actions | `main` @ f630445 ✅ 3/3 jobs; dev branch @ 2362f92 ✅ 3/3 jobs; latest run: see the pull request |
 
 ## Audit by area
 | Area | Assessment |
@@ -28,25 +30,28 @@ Independent-style review of the repository at the end of this development sessio
 | Privacy | Synthetic-only defaults, consent history, export/erasure, retention enforcement (DB only), no compliance claims. |
 | Reliability | Outbox + leased job queue, backoff with jitter, dead-letter, manual retry, idempotent handlers. |
 | Error handling | Sanitized error envelope with correlation IDs; error/loading/empty states in UI. |
-| Dependencies | Exact pins + lockfile; audit clean; CI action SHAs need confirmation. |
-| UI / mobile / accessibility | Consistent design tokens, dark mode, skip link, labelled controls, focus styles, reduced motion, chart table views; mobile layout E2E-tested. No formal WCAG audit performed. |
-| Localization | Navigation, auth, widget, landing hero, AI replies, templates and knowledge in EN/AR with RTL. **Most dashboard page body strings remain English.** |
+| Dependencies | Exact pins + lockfile; audit clean; CI action SHAs verified against upstream tags and upgraded to Node 24 releases. |
+| UI / mobile / accessibility | axe-core WCAG 2.1 A/AA scan of 22 routes in EN and AR (and dark mode, manually): 0 serious/critical violations after fixing contrast, chart focus and accessible-name issues. Automated scanning is not a full manual WCAG audit (screen-reader and keyboard walkthroughs not performed). |
+| Localization | Complete EN/AR UI: all dashboard pages, forms, statuses/enums, toasts, API errors, notifications, landing and privacy page; RTL verified on desktop and mobile by E2E. Data (names, service names, seeded message bodies, staff-entered notes) is shown as stored. `/dev/mailbox` (development only) and the fictional clinic website copy stay English. |
 | Performance | Server rendering, pagination/limits, indexes for main queries; no profiling or Web Vitals measurement performed. |
-| CI/CD | Lint, typecheck, unit, SQL, integration, evals, build, E2E, audit, gitleaks with least-privilege permissions — **not yet executed on GitHub** at time of writing. |
+| CI/CD | Lint, typecheck, unit, SQL, integration, evals, build, E2E, audit, gitleaks; least-privilege permissions; SHA-pinned actions. **Executed on GitHub-hosted runners and green** on `main` and the dev branch. |
 | Documentation | README, architecture, database, API + OpenAPI, integrations, threat model, privacy, production readiness, deployment, demo, testing, portfolio docs. |
 
 ## Defects fixed in this session
 See `docs/testing.md` § "Defects found by tests and fixed" (8 items, including two found by integration tests in the booking/outbox path and the incomplete local signup journey).
 
+## Resolved in round 2
+- Dashboard Arabic translation (was: page bodies English) · nonce-based CSP (was: `'unsafe-inline'` scripts) · WF01 executed end to end (was: import only) · CI action SHAs verified (was: unverified) · CI executed on GitHub (was: never run) · accessibility scan + fixes · mobile overflow fixes.
+
 ## Remaining defects / gaps (known)
-1. Dashboard page body text not translated to Arabic (layout is RTL-correct).
-2. Inbox/notifications use polling, not Supabase Realtime.
-3. CSP allows `'unsafe-inline'` scripts.
-4. Google Calendar OAuth connect flow not implemented; HubSpot/Zoho not implemented.
-5. WF01 n8n workflow import-verified only; Docker Compose stack not run (no Docker daemon).
-6. Supabase hosted deployment, Supabase Auth and Realtime not exercised.
-7. Rate limiting is DB-backed (adequate for demo scale only).
-8. CI workflow action SHAs were pinned without online verification.
+1. Inbox/notifications use polling, not Supabase Realtime.
+2. `style-src` still allows `'unsafe-inline'` (inline style attributes from Radix/Recharts/sonner); scripts are nonce-only.
+3. Google Calendar OAuth connect flow not implemented; HubSpot/Zoho not implemented.
+4. n8n verified as a local process only; the Docker Compose stack was not run (no Docker daemon) and no hosted n8n was used.
+5. Supabase hosted deployment, Supabase Auth and Realtime not exercised.
+6. Rate limiting is DB-backed (adequate for demo scale only).
+7. The repository default branch is still the dev branch: changing it requires a repository-settings write that this environment cannot perform (owner action: Settings → General → Default branch → `main`).
+8. No manual screen-reader/keyboard audit; no performance/field Web Vitals measurement.
 
 ## Untested integrations
 WhatsApp Cloud API (live), OpenAI Responses API and embeddings, Resend email, Google Calendar, Instagram/Facebook messaging, external REST CRM, Supabase Auth.
@@ -61,8 +66,8 @@ No hosting accounts were used; deployment is documented only (`docs/deployment.m
 No DHA/DoH/MOHAP/HIPAA/GDPR/UAE PDPL compliance is claimed; Federal Law No. 2 of 2019 data-localization and transfer requirements must be assessed for hosting, backups, logs and AI processing.
 
 ## Recommended next steps
-1. Push and let GitHub Actions run; fix any CI-environment differences.
+1. Review and merge the round-2 pull request; set `main` as the default branch.
 2. Deploy a preview (Vercel + Supabase) with synthetic data; run E2E against it.
-3. Wire Supabase Realtime; implement nonce CSP; translate remaining dashboard strings.
+3. Wire Supabase Realtime; run a hosted n8n against the preview with WF01–WF12.
 4. Live-test OpenAI with a budgeted key and run evals against the real model.
 5. WhatsApp sandbox/test number with approved templates in a non-patient setting.
