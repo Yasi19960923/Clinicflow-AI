@@ -141,6 +141,22 @@ test.describe("staff workflows (seeded tenant)", () => {
     await expect(page.getByText("Job retried")).toBeVisible();
   });
 
+  test("executor selector offers n8n only for job-claiming workflows; the API refuses the rest", async ({ page }) => {
+    await page.goto("/automations");
+    const row = (name: string) => page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
+    const n8nOption = (name: string) => row(name).getByRole("combobox", { name: "Executor" }).locator('option[value="N8N"]');
+    for (const [name, hint] of [["Appointment Reminder", /n8n can trigger this workflow's schedule/], ["Incoming WhatsApp Message", /n8n can receive inbound webhooks/]] as const) {
+      await expect(n8nOption(name)).toBeDisabled();
+      await expect(row(name).getByText(hint)).toBeVisible();
+    }
+    await expect(n8nOption("Website Lead Capture")).toBeEnabled();
+    const href = await row("Appointment Reminder").getByRole("link", { name: "Appointment Reminder", exact: true }).getAttribute("href");
+    const id = new URL(href!, page.url()).searchParams.get("wf")!;
+    const res = await page.request.patch(`/api/automations/${id}`, { data: { executor: "N8N" }, headers: { origin: new URL(page.url()).origin } });
+    expect(res.status()).toBe(422);
+    expect((await res.json()).error.code).toBe("VALIDATION_FAILED");
+  });
+
   test("switch to Arabic renders RTL", async ({ page }) => {
     await page.getByRole("button", { name: "Account menu" }).click();
     await page.getByRole("menuitem", { name: "العربية" }).click();

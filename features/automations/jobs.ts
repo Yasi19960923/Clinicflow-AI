@@ -1,5 +1,6 @@
 import { withService, type Tx } from "@/lib/db";
 import { backoffMs } from "@/lib/queue/backoff";
+import { BUILT_IN_ONLY_WORKFLOW_KEYS } from "@/features/automations/executor-policy";
 
 export type JobRow = {
   id: string; organization_id: string; job_type: string; workflow_key: string | null; executor: string; status: string;
@@ -54,8 +55,13 @@ export async function failJob(tx: Tx, job: JobRow, workerId: string, errorCode: 
 }
 
 /** Authorized manual retry: re-queue a FAILED or DEAD_LETTER job immediately with a fresh attempt budget. */
+/**
+ * Manual retry. A job of a built-in-only workflow is re-stamped BUILT_IN: an N8N job of such a workflow (left from a
+ * misconfiguration before the executor policy) would otherwise be retried into a PENDING job that nothing claims.
+ */
 export async function retryJob(tx: Tx, orgId: string, jobId: string): Promise<boolean> {
-  const rows = await tx`update jobs set status = 'PENDING', run_at = now(), attempts = 0, last_error_code = null, last_error_message = null, updated_at = now()
+  const rows = await tx`update jobs set status = 'PENDING', run_at = now(), attempts = 0, last_error_code = null, last_error_message = null, updated_at = now(),
+      executor = case when workflow_key = any (${[...BUILT_IN_ONLY_WORKFLOW_KEYS]}::text[]) then 'BUILT_IN' else executor end
     where id = ${jobId} and organization_id = ${orgId} and status in ('FAILED','DEAD_LETTER') returning id`;
   return rows.length > 0;
 }

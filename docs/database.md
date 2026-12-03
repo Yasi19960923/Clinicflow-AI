@@ -15,6 +15,7 @@ PostgreSQL 16 with `pgcrypto`, `btree_gist`, `vector` (pgvector) and `pg_trgm`. 
 | `…000800_conversation_pending_actions` | Server-held AI pending actions + unknown-intent streak |
 | `20261203000100_ai_spend_ledger` | `private.ai_spend_days` / `private.ai_spend_reservations`: deployment-wide atomic AI spend ledger (service role only) |
 | `20261204000100_knowledge_embedding_space` | `knowledge_chunks.embedding_provider` / `embedding_dimensions` / `embedding_version` (with `embedding_model`: the chunk's embedding space), backfill, check constraint (known provider, dimensions = `vector_dims(embedding)`), space index |
+| `20261205000100_automation_executor_policy` | Trigger `app.enforce_workflow_executor()` on `automation_workflows`: rejects assigning the `N8N` executor to built-in-only workflows (WF01, WF04, WF06, WF09, WF10, `system_retention`) on any write path; existing rows are not modified |
 
 **Strategy:** never edit an applied migration; add a new one. Locally, `pnpm db:migrate` tracks applied versions in `cf_meta.schema_migrations`; on Supabase use `supabase db push`. Switching between providers or models of the same dimension (1536) needs no migration: each chunk records its embedding space, retrieval only compares vectors in the querying provider's space, and the scheduler re-indexes stale documents (`features/knowledge-base/rebuild.ts`). Changing the dimension still requires a new migration altering `knowledge_chunks.embedding`.
 

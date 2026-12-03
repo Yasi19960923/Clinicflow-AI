@@ -1,4 +1,5 @@
 import { asSystem, type Tx } from "@/lib/db";
+import { effectiveExecutor } from "@/features/automations/executor-policy";
 
 /**
  * Transactional outbox. Events are written in the same transaction as the
@@ -65,7 +66,7 @@ export type EnqueueArgs = {
   maxAttempts?: number;
 };
 
-/** Enqueue a job for the workflow's single authoritative executor (built-in or n8n). */
+/** Enqueue a job for the workflow's single authoritative executor (built-in or n8n; built-in-only workflows always get BUILT_IN). */
 export async function enqueueJob(tx: Tx, args: EnqueueArgs): Promise<string | null> {
   return asSystem(tx, () => enqueueJobInner(tx, args));
 }
@@ -76,7 +77,7 @@ async function enqueueJobInner(tx: Tx, args: EnqueueArgs): Promise<string | null
   if (wf && !wf.is_enabled) return null;
   const [job] = await tx<{ id: string }[]>`
     insert into jobs (organization_id, job_type, workflow_key, executor, payload, dedup_key, run_at, correlation_id, max_attempts)
-    values (${args.orgId}, ${args.jobType}, ${args.workflowKey}, ${wf?.executor ?? "BUILT_IN"},
+    values (${args.orgId}, ${args.jobType}, ${args.workflowKey}, ${effectiveExecutor(args.workflowKey, wf?.executor)},
             ${tx.json(args.payload as Record<string, never>)}, ${args.dedupKey}, ${args.runAt ?? new Date()}, ${args.correlationId ?? null}::uuid, ${args.maxAttempts ?? 5})
     on conflict (organization_id, dedup_key) do nothing
     returning id`;

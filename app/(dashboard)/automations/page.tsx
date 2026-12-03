@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { RetryButton, RunDueJobsButton, WorkflowControls } from "@/components/ai/automation-client";
+import { n8nRole } from "@/features/automations/executor-policy";
 
 export async function generateMetadata() {
   return { title: (await getTranslations("nav"))("automations") };
@@ -55,6 +56,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
         <Badge tone="info">{t("jobsDue", { due: d.pending?.due ?? 0, scheduled: d.pending?.scheduled ?? 0 })}</Badge>
         <Badge>{t("builtInNote")}</Badge>
       </div>
+      <p className="mb-4 max-w-4xl text-xs text-muted-foreground">{t("executorLegend")}</p>
       <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr]">
         <Card><Table>
           <THead><tr><TH>{t("workflow")}</TH><TH>{t("runs")}</TH><TH>{t("success")}</TH><TH className="hidden md:table-cell">{t("lastRun")}</TH><TH className="hidden lg:table-cell">{t("nextRun")}</TH><TH>{t("executorOn")}</TH></tr></THead>
@@ -65,7 +67,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
               <TD className="tabular-nums">{pct(safeDivide(w.succeeded, w.succeeded + w.failed), 0)}</TD>
               <TD className="hidden text-xs md:table-cell">{relativeTime(w.last_run, locale)}</TD>
               <TD className="hidden text-xs lg:table-cell">{w.next_run ? formatDateTime(w.next_run, locale) : w.schedule_description ? <span dir="ltr">{w.schedule_description}</span> : t("onEvent")}</TD>
-              <TD><WorkflowControls id={w.id} enabled={w.is_enabled} executor={w.executor} canConfigure={can(ctx.role, "automations:configure")} /></TD>
+              <TD><WorkflowControls id={w.id} enabled={w.is_enabled} executor={w.executor} canConfigure={can(ctx.role, "automations:configure")} n8nRole={n8nRole(w.key)} /></TD>
             </TR>
           ))}</TBody>
         </Table></Card>

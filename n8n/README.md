@@ -13,7 +13,56 @@ ClinicFlow owns business rules and messaging policy (consent, opt-out, WhatsApp 
 | Event-driven executor | 02, 03, 05, 07, 08, 11, 12 | Schedule (every minute) → Code: HMAC-sign → `POST /api/internal/jobs/claim` → Split Out → Code: sign → `POST /api/internal/jobs/execute` |
 | Ingestion | 01 Incoming message | Webhook (header auth) → validate → sign → `POST /api/internal/messages` → respond |
 
-One authoritative executor per workflow: set a workflow's executor to **n8n** in ClinicFlow → Automations before activating its event-driven n8n workflow; otherwise the built-in executor processes those jobs and n8n claims nothing. Scheduler workflows only trigger ClinicFlow's scheduler and are safe to run alongside the built-in executor (idempotent dedup keys per time bucket).
+### One authoritative executor per workflow
+Each ClinicFlow workflow has exactly one **authoritative executor**: the component that claims and runs its jobs. The n8n workflows play four different roles, and only one of them can be an executor:
+
+| Role | What it does | Workflows | Executor setting in ClinicFlow |
+|---|---|---|---|
+| **Built-in authoritative executor** | ClinicFlow's own worker claims and runs the jobs (default) | all 12 | `Built-in` |
+| **n8n authoritative job executor** | n8n claims the jobs (`/api/internal/jobs/claim`) and runs them through ClinicFlow (`/api/internal/jobs/execute`) | 02, 03, 05, 07, 08, 11, 12 | `n8n` allowed: switch to it **before** activating the n8n workflow, otherwise the built-in executor processes the jobs and n8n claims nothing |
+| **n8n scheduler trigger** | n8n is only a clock: it POSTs `/api/internal/scheduler`; the jobs are claimed by the built-in executor | 04, 06, 09, 10 (and the internal `system_retention` job) | `Built-in` only |
+| **n8n inbound webhook orchestration** | n8n receives an inbound webhook and forwards the verified message to `/api/internal/messages`; ClinicFlow processes it on its built-in pipeline | 01 | `Built-in` only |
+
+Scheduler triggers are safe to run alongside the built-in executor (idempotent dedup keys per time bucket). Because the scheduler-trigger and inbound-webhook workflows never claim jobs, an `n8n` executor for them would leave their jobs `PENDING` forever. The policy is enforced in three places (`features/automations/executor-policy.ts`):
+- `PATCH /api/automations/[id]` rejects `executor: "N8N"` for them with `422 VALIDATION_FAILED` and a workflow-specific message, before anything is written;
+- the database trigger `app.enforce_workflow_executor()` rejects assigning `N8N` to them through any other path (for example the Supabase Data API);
+- the Automations UI disables the n8n option for them and explains why in English and Arabic.
+
+New jobs of these workflows are always stamped `BUILT_IN`, even if a workflow row was misconfigured before the policy existed.
+
+### Remediating a workflow already set to n8n
+A workflow row set to `N8N` before this policy existed stays editable and can be switched back. Run the remediation per organization, and only with the operator's authorization on a hosted database.
+1. **Detect** (read-only):
+   ```sql
+   select w.organization_id, w.key,
+          count(j.*) filter (where j.status in ('PENDING','FAILED'))                              as movable_jobs,
+          count(j.*) filter (where j.status = 'PROCESSING' and j.lease_expires_at < now())        as expired_leases,
+          count(j.*) filter (where j.status = 'PROCESSING' and j.lease_expires_at >= now())       as active_leases
+   from automation_workflows w
+   left join jobs j on j.organization_id = w.organization_id and j.workflow_key = w.key and j.executor = 'N8N'
+   where w.executor = 'N8N'
+     and w.key in ('wf01_incoming_whatsapp','wf04_appointment_reminder','wf06_lead_follow_up',
+                   'wf09_daily_operations_summary','wf10_integration_failure_recovery')
+   group by 1, 2;
+   ```
+   Also list every stranded job, including `system_retention` (which has no workflow row):
+   ```sql
+   select organization_id, workflow_key, status, count(*) from jobs
+   where executor = 'N8N' and status in ('PENDING','FAILED','PROCESSING','DEAD_LETTER')
+     and workflow_key in ('wf01_incoming_whatsapp','wf04_appointment_reminder','wf06_lead_follow_up',
+                          'wf09_daily_operations_summary','wf10_integration_failure_recovery','system_retention')
+   group by 1, 2, 3;
+   ```
+2. **Switch back** in ClinicFlow → Automations (OWNER/ADMIN): set the executor to **Built-in**. This is the supported path: it is audited (`automation.workflow_updated`) and moves the workflow's `PENDING`/`FAILED` jobs to `BUILT_IN` in the same transaction. Job ids, `dedup_key`, `run_at`, `attempts` and payloads are preserved, so message idempotency keys are unchanged and nothing is sent twice. Execution history (`automation_executions`) is not touched. `SUCCEEDED`, `CANCELLED` and `DEAD_LETTER` jobs are not moved. A dead letter can be retried from the jobs panel at any time, before or after the switch: a manual retry re-stamps a job of a built-in-only workflow `BUILT_IN` (`retryJob` in `features/automations/jobs.ts`), so it is not retried into an unclaimed `N8N` job.
+3. **Expired leases** (only possible if a custom n8n workflow claimed these jobs without a `jobTypes` filter): after the lease has expired, move them in one service-role transaction scoped to the organization, and the built-in executor reclaims them like any abandoned lease:
+   ```sql
+   update jobs set executor = 'BUILT_IN'
+   where organization_id = '<org id>' and executor = 'N8N' and status = 'PROCESSING' and lease_expires_at < now()
+     and workflow_key in ('wf01_incoming_whatsapp','wf04_appointment_reminder','wf06_lead_follow_up',
+                          'wf09_daily_operations_summary','wf10_integration_failure_recovery','system_retention');
+   ```
+   Do not touch jobs with an active lease; wait for them to finish or expire.
+4. **Verify**: re-run the detection query (no rows), then run due jobs (Automations → *Run due jobs now*, or `pnpm worker:run`).
 
 Every scheduled and executor workflow also has a **Run now (manual test)** trigger.
 
