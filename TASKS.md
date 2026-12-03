@@ -48,6 +48,7 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ 12 n8n workflows: validated, imported into n8n 2.49.9, 11 executed against the app
 - ✅ WF01 n8n executed end to end against the app with a local demo credential (8/8 checks)
 - ✅ n8n schedule profiles (standard/preview/minimal) with executions-per-month budget check
+- ✅ Scheduler workflows (WF04/06/09/10, retention) locked to the built-in executor (server guard + disabled UI option)
 - 🟡 Docker Compose n8n stack not run (no Docker daemon); no hosted n8n
 - 🟡 WhatsApp Cloud API live sending/webhooks, Resend, Google Calendar adapter, social webhooks, REST CRM (not live-tested)
 - ⬜ Google Calendar OAuth connect flow; HubSpot/Zoho connectors

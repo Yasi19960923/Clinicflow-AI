@@ -2,6 +2,10 @@
 
 All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Dubai.
 
+## [Unreleased] — scheduler workflows are built-in executor only
+### Fixed
+- `PATCH /api/automations/[id]` now rejects `executor: "N8N"` for the scheduler workflows (`wf04_appointment_reminder`, `wf06_lead_follow_up`, `wf09_daily_operations_summary`, `wf10_integration_failure_recovery`, `system_retention`) with `VALIDATION_FAILED`. Their n8n workflows only tick `/api/internal/scheduler` and claim no jobs, so switching them stranded their jobs in `PENDING`. The Automations UI disables the n8n option for them. Rule in `features/automations/executor-policy.ts`; unit-tested against the generated n8n workflow JSON (`tests/unit/executor-policy.test.ts`).
+
 ## [Unreleased] — portfolio presentation (documentation only)
 ### Added
 - `docs/capabilities.md`: every demonstrated capability with its evidence level: live on the preview, CI-tested, simulated, or implemented but not live-tested.

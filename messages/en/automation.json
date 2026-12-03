@@ -25,7 +25,7 @@
     "jobsTitle": "Failed, dead-letter & in-flight jobs", "jobsDescription": "Failed jobs retry automatically with exponential backoff + jitter; dead-letter jobs need a manual retry.",
     "noFailedJobs": "No failed jobs", "attemptOf": "attempt {n}/{max}", "nextTry": "next try {date}",
     "runResult": "Processed {claimed} due job(s): {succeeded} succeeded, {skipped} skipped, {failed} failed (retry scheduled), {dead} dead-lettered.", "runNow": "Run due jobs now",
-    "retried": "Job retried", "retry": "Retry", "executor": "Executor", "executorSet": "Executor set to {executor}", "workflowEnabled": "Workflow enabled", "enabledToast": "Workflow enabled", "disabledToast": "Workflow disabled"
+    "retried": "Job retried", "retry": "Retry", "executor": "Executor", "executorSet": "Executor set to {executor}", "builtInOnly": "Built-in executor only: the n8n workflow for this automation triggers the scheduler and does not claim jobs.", "workflowEnabled": "Workflow enabled", "enabledToast": "Workflow enabled", "disabledToast": "Workflow disabled"
   },
   "workflows": {
     "wf01_incoming_whatsapp": { "name": "Incoming WhatsApp Message", "trigger": "Authenticated internal event after webhook signature verification", "description": "Validates a normalized inbound WhatsApp message, checks preferences and ownership, updates the lead, routes AI processing with safety checks and queues a reply or handover." },

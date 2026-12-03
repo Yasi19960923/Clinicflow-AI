@@ -107,7 +107,7 @@ flowchart LR
 ```
 
 * Delivery is **at-least-once**. Handlers are idempotent via deterministic message idempotency keys (`confirmation:<appt>:v<version>`, `reminder-msg:<appt>:v<version>:<h>h`, …) and unique constraints.
-* Each workflow has exactly **one authoritative executor** (`automation_workflows.executor`): `BUILT_IN` (default) or `N8N`. Jobs are stamped with the executor at enqueue time; switching a workflow's executor moves its pending jobs.
+* Each workflow has exactly **one authoritative executor** (`automation_workflows.executor`): `BUILT_IN` (default) or `N8N`. Jobs are stamped with the executor at enqueue time; switching a workflow's executor moves its pending jobs. Only workflows with an n8n job claimer (WF02, WF03, WF05, WF07, WF08, WF11, WF12) may be set to `N8N`. The scheduler workflows (WF04, WF06, WF09, WF10, `system_retention`) are built-in only: their n8n workflows just POST `/api/internal/scheduler`, so `N8N` jobs would never be claimed. `features/automations/executor-policy.ts` enforces this server-side (422 `VALIDATION_FAILED`), and the UI disables the option.
 * Abandoned leases (`PROCESSING` with expired `lease_expires_at`) are reclaimed automatically.
 
 ## AI agent

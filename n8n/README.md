@@ -13,7 +13,7 @@ ClinicFlow owns business rules and messaging policy (consent, opt-out, WhatsApp 
 | Event-driven executor | 02, 03, 05, 07, 08, 11, 12 | Schedule (every minute) → Code: HMAC-sign → `POST /api/internal/jobs/claim` → Split Out → Code: sign → `POST /api/internal/jobs/execute` |
 | Ingestion | 01 Incoming message | Webhook (header auth) → validate → sign → `POST /api/internal/messages` → respond |
 
-One authoritative executor per workflow: set a workflow's executor to **n8n** in ClinicFlow → Automations before activating its event-driven n8n workflow; otherwise the built-in executor processes those jobs and n8n claims nothing. Scheduler workflows only trigger ClinicFlow's scheduler and are safe to run alongside the built-in executor (idempotent dedup keys per time bucket).
+One authoritative executor per workflow: set a workflow's executor to **n8n** in ClinicFlow → Automations before activating its event-driven n8n workflow; otherwise the built-in executor processes those jobs and n8n claims nothing. Scheduler workflows only trigger ClinicFlow's scheduler and are safe to run alongside the built-in executor (idempotent dedup keys per time bucket). Their workflows (`wf04_appointment_reminder`, `wf06_lead_follow_up`, `wf09_daily_operations_summary`, `wf10_integration_failure_recovery`, plus the internal `system_retention`) are **built-in executor only**: their n8n workflows never claim jobs, so ClinicFlow rejects switching them to n8n (`PATCH /api/automations/[id]` returns `VALIDATION_FAILED`) and the Automations UI disables the n8n option for them.
 
 Every scheduled and executor workflow also has a **Run now (manual test)** trigger.
 

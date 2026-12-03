@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { RetryButton, RunDueJobsButton, WorkflowControls } from "@/components/ai/automation-client";
+import { supportsN8nExecutor } from "@/features/automations/executor-policy";
 
 export async function generateMetadata() {
   return { title: (await getTranslations("nav"))("automations") };
@@ -65,7 +66,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
               <TD className="tabular-nums">{pct(safeDivide(w.succeeded, w.succeeded + w.failed), 0)}</TD>
               <TD className="hidden text-xs md:table-cell">{relativeTime(w.last_run, locale)}</TD>
               <TD className="hidden text-xs lg:table-cell">{w.next_run ? formatDateTime(w.next_run, locale) : w.schedule_description ? <span dir="ltr">{w.schedule_description}</span> : t("onEvent")}</TD>
-              <TD><WorkflowControls id={w.id} enabled={w.is_enabled} executor={w.executor} canConfigure={can(ctx.role, "automations:configure")} /></TD>
+              <TD><WorkflowControls id={w.id} enabled={w.is_enabled} executor={w.executor} canConfigure={can(ctx.role, "automations:configure")} n8nSupported={supportsN8nExecutor(w.key)} /></TD>
             </TR>
           ))}</TBody>
         </Table></Card>
