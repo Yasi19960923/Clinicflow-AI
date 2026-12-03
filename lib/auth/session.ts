@@ -8,7 +8,13 @@ export const SESSION_COOKIE = "cf_session";
 export const ORG_COOKIE = "cf_org";
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12h
 
-export type SessionUser = { userId: string; sessionId: string | null; provider: "local" | "supabase" };
+export type SessionUser = {
+  userId: string;
+  sessionId: string | null;
+  provider: "local" | "supabase";
+  /** Supabase Auth only: identity facts verified by `getUser()` (the local provider reads them from its own tables). */
+  supabase?: { email: string | null; emailConfirmed: boolean; fullName: string | null };
+};
 
 function key() {
   return new TextEncoder().encode(sessionSecret());
@@ -84,7 +90,15 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     const { createSupabaseServerClient } = await import("@/lib/auth/supabase");
     const supabase = await createSupabaseServerClient();
     const { data } = await supabase.auth.getUser(); // validates the JWT with Supabase Auth
-    if (data.user) return { userId: data.user.id, sessionId: null, provider: "supabase" };
+    if (data.user) {
+      const meta = (data.user.user_metadata ?? {}) as Record<string, unknown>;
+      return {
+        userId: data.user.id,
+        sessionId: null,
+        provider: "supabase",
+        supabase: { email: data.user.email ?? null, emailConfirmed: Boolean(data.user.email_confirmed_at), fullName: typeof meta.full_name === "string" ? meta.full_name : null },
+      };
+    }
   }
   return null;
 }

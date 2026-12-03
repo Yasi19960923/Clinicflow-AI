@@ -33,6 +33,9 @@ export const POST = publicHandler(async (req) => {
   await enforceRateLimit(`onboarding:${user.userId}`, 3, 3600);
   const b = await readJson(req, schema, 32 * 1024);
   const orgId = await withService(async (tx) => {
+    // Public demo visitors stay inside their expiring sandbox: they cannot create permanent organizations.
+    const [demo] = await tx`select 1 from demo_sessions where user_id = ${user.userId} limit 1`;
+    if (demo) throw new AppError("FORBIDDEN", "Demo visitors cannot create organizations. Register an account instead.");
     const [existing] = await tx<{ n: number }[]>`select count(*)::int as n from organization_memberships where user_id = ${user.userId} and role = 'OWNER'`;
     if ((existing?.n ?? 0) >= 3) throw new AppError("FORBIDDEN", "Organization limit reached for this account.");
     const [o] = await tx<{ id: string }[]>`insert into organizations (name, slug, default_locale, onboarding_completed_at, settings)

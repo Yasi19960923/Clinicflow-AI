@@ -21,6 +21,8 @@
     "db:migrate": "tsx scripts/db.ts migrate",
     "db:seed": "tsx scripts/db.ts seed",
     "db:reset": "tsx scripts/db.ts reset",
+    "db:push:hosted": "tsx scripts/db-hosted.ts push",
+    "db:rehearse:hosted": "tsx scripts/db-hosted.ts rehearse",
     "db:types": "tsx scripts/gen-types.ts",
     "worker:run": "node --conditions=react-server --import tsx scripts/run-worker.ts",
     "screenshots": "node scripts/screenshots.mjs",
