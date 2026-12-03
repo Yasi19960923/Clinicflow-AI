@@ -113,10 +113,14 @@ flowchart LR
 ## AI agent
 
 `features/ai-agent/agent.ts` (orchestrator) — order of precedence per turn:
-1. AI enabled? daily/org budget and demo quota? → otherwise staff handover.
+1. AI enabled? Daily/org budget, demo quota (playground and drafts count in sandboxes) and the deployment-wide spend cap not reached? Otherwise → staff handover.
 2. **Deterministic safety** (`policy.ts`, EN+AR): urgent → fixed emergency guidance (998) + urgent handover; clinical/medication/suitability → fixed reply + clinician handover; prompt injection / other-customer data / sensitive IDs → refusal; opt-out; complaints and human requests → handover.
 3. **Server-held pending actions**: numeric slot selection, contact capture, and *explicit* YES/NO (`isAffirmative`) before any booking, reschedule or cancellation executes.
-4. **Provider** (`providers/openai.ts` Responses API with strict JSON schema + function tools, `store:false`, ≤4 rounds, ≤6 tool calls; or `providers/mock.ts`) using **scoped tools** (`tools.ts`) bound to the conversation's organization and contact.
+4. **Provider** using **scoped tools** (`tools.ts`) bound to the conversation's organization and contact:
+   - `providers/openai.ts`: Responses API with strict JSON schema + function tools, `store:false`, ≤4 rounds, one tool call per round, ≤6 tool calls per turn, tool results ≤8 KB;
+   - or `providers/mock.ts`.
+
+   Each paid round (and each paid embedding) first reserves its worst-case cost in the deployment-wide spend ledger (`spend.ts`; see docs/deployment.md, "AI spend controls"). A refusal hands the turn to staff with `BUDGET_EXCEEDED`.
 5. **Post-validation**: Zod schema, false-booking-claim guard, safety category enforcement.
 6. Recording: `ai_interactions` (tool names + status only), `ai_usage_events` (tokens, estimated cost with stored pricing assumption).
 

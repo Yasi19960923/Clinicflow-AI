@@ -13,7 +13,7 @@
 | No real patient data | `REAL_PATIENT_DATA_ENABLED=false` (the app refuses to start if `true` — `lib/env.ts`) |
 | No live external messaging | `LIVE_MESSAGING_ENABLED=false`; WhatsApp/email/social keys left **empty** (simulators and mock outbox stay active); `EMAIL_PROVIDER=mock` |
 | Demo isolation | `APP_MODE=demo`, `DEMO_MODE=true` (isolated, expiring sandboxes; external messaging disabled in sandboxes) |
-| Bounded AI spend | OpenAI **project-level budget limit** set in the OpenAI dashboard + `OPENAI_DAILY_SPEND_CAP_USD` (deployment-wide estimated USD/day, enforced before every live call) + the per-organization daily request budget (AI agent settings) + demo quotas; live evals need `EVAL_LIVE_CONFIRM=yes` and stop at `EVAL_MAX_USD` |
+| Bounded AI spend | OpenAI **project-level budget limit** set in the OpenAI dashboard + `OPENAI_DAILY_SPEND_CAP_USD` (deployment-wide estimated USD/day, enforced by an atomic worst-case reservation before every paid request, concurrency-safe across instances) + the per-organization daily request budget (AI agent settings) + demo quotas; live evals need `EVAL_LIVE_CONFIRM=yes` and reserve each case's worst-case cost against `EVAL_MAX_USD` before it runs |
 | No paid infrastructure without approval | every 🔒 gate below |
 | Synthetic seed only | `pnpm db:seed` creates the fictional Nova/Crescent tenants; no imports of real data |
 

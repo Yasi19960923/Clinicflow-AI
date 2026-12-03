@@ -31,6 +31,23 @@ All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Du
 - `docs/deployment.md` rewritten as a runbook (guarded migrations, Supabase Auth, Vercel, n8n profiles, smoke tests, rollback); `docs/next-phase-hosted-preview.md` updated.
 ### Fixed
 - Docs claimed `OPENAI_ORG_DAILY_BUDGET` was enforced; the app never reads it (per-org budgets live in AI agent settings). Now documented as unused.
+### Fixed (PR #2 review)
+- **Concurrent AI requests could exceed the deployment-wide spend cap.** The cap was checked against usage recorded after earlier calls finished, so parallel requests all passed. Replaced by an atomic spend ledger (`private.ai_spend_days` / `private.ai_spend_reservations`, migration `20261203000100`):
+  - every paid request (each agent round including tool rounds, query and indexing embeddings, jobs, live evals) reserves its worst-case cost in an independently committed transaction before it is sent, then settles to the reported usage;
+  - 4xx rejections are released; timeouts, 5xx and abandoned reservations stay charged;
+  - unpriced models and ledger errors fail closed;
+  - `maxRetries: 0` on the OpenAI client;
+  - one tool call per round; tool results truncated to 8,000 bytes.
+  - Query embeddings were previously not counted at all.
+- **Live evals admitted a case without bounding it.** The first case always ran, and the largest earlier case was used as the next case's bound. Each case's conservative upper bound (input, max output, all tool rounds, embeddings) is now reserved before it runs, the first case included. Cases that do not fit are rejected; missing pricing stops the run.
+- Deployment safety audit:
+  - Destructive DB tooling and direct `auth.users` writes now also refuse a server that fingerprints as hosted Supabase (Supabase roles or `auth.schema_migrations`), even when its URL looks local (tunnel, alias, CNAME).
+  - A Supavisor `<role>.<project-ref>` user name is classified as Supabase on any host.
+  - Demo sandboxes count playground and draft AI turns against their quota, and a sandbox reset no longer refills it.
+- Tests:
+  - unit 150 → 175;
+  - integration 25 → 37 (parallel turns and reservations against the cap, multi-round refusal, reconciliation, hosted alias guard, demo isolation and quota);
+  - SQL policy 3 → 4 files (ledger is service-role only).
 
 ## [0.3.0] — 2026-12-03
 ### Added

@@ -15,14 +15,40 @@ Never point a preview at a database that holds real data. `REAL_PATIENT_DATA_ENA
 
 | Risk | Rail | Where |
 |---|---|---|
-| Applying the local auth shim to Supabase, or dropping its `auth` schema | `pnpm db:migrate`, `db:reset` and `test:db` refuse a hosted Supabase URL. Other non-local hosts need `ALLOW_REMOTE_DB_TOOLING=1`. | `lib/db/target.ts`, `scripts/db.ts` |
-| Writing `auth.users` directly on Supabase | All user creation and deletion goes through `lib/auth/identity.ts`. On Supabase that means the Auth Admin API with `SUPABASE_SECRET_KEY`, and it fails closed without it. The built-in password provider is refused on a Supabase database. | `lib/auth/identity.ts`, `features/auth/local-auth.ts` |
+| Applying the local auth shim to Supabase, or dropping its `auth` schema | `pnpm db:migrate`, `db:reset` and `test:db` refuse a hosted Supabase URL: the direct host (`db.<ref>.supabase.co`), the pooler (`*.pooler.supabase.com`), and any host when the user name is Supavisor's `<role>.<project-ref>`. Other non-local hosts need `ALLOW_REMOTE_DB_TOOLING=1`. Because a host name can be an SSH tunnel, a hosts-file alias or a CNAME, every command also fingerprints the **server** first (Supabase roles or `auth.schema_migrations`) and refuses whatever the URL says. | `lib/db/target.ts`, `scripts/db.ts` |
+| Writing `auth.users` directly on Supabase | All user creation and deletion goes through `lib/auth/identity.ts`. On Supabase that means the Auth Admin API with `SUPABASE_SECRET_KEY`, and it fails closed without it. The local-shim backend checks the same server fingerprint before every direct `auth.users` write. The built-in password provider is refused on a Supabase database. | `lib/auth/identity.ts`, `features/auth/local-auth.ts` |
 | Accidental hosted migration | `pnpm db:push:hosted` is a dry run by default. `--apply` also needs `CONFIRM_HOSTED_MIGRATION=<database host>`. The connection URL is never printed. | `scripts/db-hosted.ts` |
 | Plaintext DB connections | Non-local hosts default to TLS (`sslmode=require`) unless the URL or `PGSSLMODE` sets it. | `lib/db/target.ts` → `lib/db/index.ts` |
 | E2E suite wiping a deployment | `pnpm test:e2e` only starts its own local server and resets its own local database (and `db:reset` now refuses hosted URLs). Deployments are checked with `pnpm test:smoke`, which only speaks HTTP and is read-only by default. | `playwright.smoke.config.ts` |
-| Runaway AI spend | `OPENAI_DAILY_SPEND_CAP_USD` (deployment-wide, default $2/day, `0` blocks live calls), plus the per-org request budget and demo quotas. Live evals need `EVAL_LIVE_CONFIRM=yes` and stop at `EVAL_MAX_USD`. | `features/ai-agent/spend.ts`, `tests/ai-evals/budget.ts` |
+| Runaway AI spend | `OPENAI_DAILY_SPEND_CAP_USD` (deployment-wide, default $2/day, `0` blocks live calls) is enforced by atomic reservations shared by every paid request (see "AI spend controls" below). The per-org request budget and demo quotas still apply. Live evals need `EVAL_LIVE_CONFIRM=yes` and reserve each case's worst-case cost against `EVAL_MAX_USD` before it runs. | `features/ai-agent/spend.ts`, `tests/ai-evals/budget.ts` |
 | n8n execution quota | Schedule profiles with an executions-per-month report and `--max-executions` check. | `scripts/n8n-schedule.mjs` |
 | Live messaging | `LIVE_MESSAGING_ENABLED=false` and demo mode; provider keys stay unset. | `lib/env.ts`, `sendOutbound()` |
+
+### AI spend controls
+Every paid OpenAI request goes through `guardedLiveCall()` in `features/ai-agent/spend.ts`. That covers each agent response round (tool-calling rounds included), query and indexing embeddings, background jobs, and live evals.
+
+1. **Price it.** Only models listed in `PRICING_ASSUMPTIONS` (`lib/openai/client.ts`) can be called live. Any other model is refused before anything is sent.
+2. **Reserve the worst case.** The request's maximum cost is its input-token upper bound plus `max_output_tokens` (which includes reasoning tokens). It is reserved in `private.ai_spend_days` / `private.ai_spend_reservations` by one conditional `UPDATE` that keeps committed spend ≤ the cap. The reservation runs in its own short transaction on a separate one-connection pool and commits *before* the request is sent, so every instance sees it at once. A ledger error refuses the request.
+3. **Reconcile.**
+
+   | Outcome | Ledger result |
+   |---|---|
+   | Success with reported usage | Settled to the actual cost; the unused part is released. |
+   | Success without usage | Stays charged at the reservation. |
+   | Provider 4xx (except 408) | Released; nothing was billed. |
+   | Timeout, network error, 5xx | Stays charged (`UNCERTAIN`). |
+   | Process dies mid-call | The reservation expires (`OPENAI_TIMEOUT_MS` + 60 s) and stays charged (`EXPIRED`). A late report can still settle it. |
+
+   The SDK client runs with `maxRetries: 0`, so one reservation always covers exactly one request.
+
+**Assumptions behind the guarantee.**
+- The input-token upper bound is the UTF-8 byte length of the serialized request (instructions, tool and output schemas, every input item) + 256 tokens, plus the earlier rounds' output tokens again for carried-forward reasoning items. OpenAI's byte-level BPE tokenizers use at least one byte per token.
+- Tool results are cut to 8,000 UTF-8 bytes. With `parallel_tool_calls: false`, a round that returns more than one tool call ends the turn (handover).
+- Embedding inputs are bounded by their byte length + 8 tokens each.
+
+Under these assumptions and the listed prices, concurrent requests cannot take the day's committed spend above the cap. If a provider ever reports more than the bound, the actual amount is recorded and logged (`ai.spend_bound_exceeded`), and later requests are refused once the cap is reached. The ledger is in the `private` schema (service role only, not exposed through the Data API). It holds one deployment-wide total; reservation rows keep the organization id for audit only.
+
+At the default `max_output_tokens` (600), one agent round reserves about $0.005, so the default $2 cap admits roughly 400 rounds in flight.
 
 ## 2. Prerequisites (owner decisions)
 1. 🔒 Supabase project (region next to the Vercel function region; see the plan, §Region choice). Enable `vector`.
@@ -110,7 +136,8 @@ How it works:
   - `DATABASE_URL` is the Supavisor **transaction** pooler (port 6543) with `?sslmode=require`; `DATABASE_POOL_MAX=2`.
   - `APP_MODE=demo`, `DEMO_MODE=true`, `LIVE_MESSAGING_ENABLED=false`.
   - Set the Supabase Auth variables (§5).
-  - `OPENAI_DAILY_SPEND_CAP_USD` defaults to 2.
+  - `OPENAI_DAILY_SPEND_CAP_USD` defaults to 2. It is enforced atomically across all instances (see §1, "AI spend controls"). Also set an OpenAI project budget as an independent limit.
+  - The spend ledger uses one extra database connection per instance besides `DATABASE_POOL_MAX`.
 - **Route durations.** Routes that call the model, seed sandboxes or run job batches declare `maxDuration` (30–60 s).
 - **Cron.** `vercel.json` registers a **daily** `GET /api/internal/scheduler` at 03:17 UTC, which the Hobby plan allows. Vercel sends `Authorization: Bearer $CRON_SECRET`. It is a safety net for demo cleanup and due jobs; n8n is the primary scheduler.
 
@@ -170,7 +197,13 @@ For Vercel Deployment Protection, also set `VERCEL_AUTOMATION_BYPASS_SECRET`.
 
 Manual checks that the suite does not automate are in the plan, §9: S4/S5 scenario journeys, S7 AI safety, S8 live evals, S10 n8n WF01 and S12 RLS.
 
-Live evals, run from the operator machine against a **local** seeded database. They stop before exceeding `EVAL_MAX_USD`, and a stop for budget exits 3, never as a pass:
+Live evals run from the operator machine against a **local** seeded database.
+
+- Before **every** case (the first included), the runner computes a conservative upper bound on that case's cost (`evalCaseUpperBound` in `tests/ai-evals/budget.ts`) and reserves it against `EVAL_MAX_USD`.
+- The bound covers the first request's input bound, `max_output_tokens` for each of the 4 possible rounds, carried-forward output, up to one 8 KB tool result per round, and up to 4 query embeddings. It is about $0.034 per case at the defaults.
+- A case that does not fit is rejected and never sent. After a case, its actual charged cost from the spend ledger replaces the reservation.
+- If pricing is missing, the run stops before sending anything (exit 2). If a case costs more than its bound, the run stops.
+- Rejections or a budget stop exit 3, never as a pass.
 
 ```bash
 OPENAI_API_KEY=… EVAL_PROVIDER=openai EVAL_LIVE_CONFIRM=yes EVAL_MAX_USD=0.50 pnpm test:evals

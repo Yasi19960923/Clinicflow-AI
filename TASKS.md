@@ -34,7 +34,8 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ WhatsApp/email/social simulators through the real pipeline
 - ✅ Flow Assistant: safety policy, tools, pending-action confirmation, mock provider; 63/63 evals
 - 🟡 OpenAI Responses API provider + embeddings (not live-tested)
-- ✅ Deployment-wide live spend cap (`OPENAI_DAILY_SPEND_CAP_USD`) and budget-gated live evals (tested with a fake live provider)
+- ✅ Deployment-wide live spend cap (`OPENAI_DAILY_SPEND_CAP_USD`) enforced by atomic worst-case reservations shared by responses, tool rounds, embeddings, jobs and evals; concurrency-tested with parallel turns and reservations (fake live provider; **not live-tested against OpenAI**)
+- ✅ Live evals reserve a conservative per-case upper bound before every case (first included); fail-closed paths verified offline
 - ✅ Knowledge base workflow, versions, indexing, retrieval preview
 - ⬜ Supabase Realtime in UI (polling used)
 
@@ -62,4 +63,4 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ Default branch → `main` (changed by the owner)
 
 ## Resume point
-v0.4.0 cloud readiness (PR #2): hosted-migration guards, Supabase Auth Admin API identity layer, Supabase Auth flows, smoke tests, Vercel config, AI spend caps and n8n schedule profiles — all tested locally; **nothing provisioned or deployed**. Next: after owner approval of the gates in [`docs/next-phase-hosted-preview.md`](docs/next-phase-hosted-preview.md), follow [`docs/deployment.md`](docs/deployment.md) §8 and record live results (Supabase Auth flows, OpenAI evals, hosted n8n).
+v0.4.0 cloud readiness (PR #2): hosted-migration guards (now also server-fingerprinted against tunnels/aliases), Supabase Auth Admin API identity layer, Supabase Auth flows, smoke tests, Vercel config, atomic AI spend ledger and n8n schedule profiles — all tested locally; **nothing provisioned or deployed**. Both Codex P2 review findings fixed. Next: after owner approval of the gates in [`docs/next-phase-hosted-preview.md`](docs/next-phase-hosted-preview.md), follow [`docs/deployment.md`](docs/deployment.md) §8 and record live results (Supabase Auth flows, OpenAI evals, hosted n8n).
