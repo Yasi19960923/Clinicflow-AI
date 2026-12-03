@@ -35,6 +35,22 @@ All automated tests use synthetic data and mock providers — no paid API calls.
 
 Additional manual probes (scripts kept outside the repo): 24 routes × {EN, AR} × {desktop 1366 px, mobile 412 px} with no overflow/console errors, and the axe scan repeated in **dark mode** (0 serious/critical).
 
+### Automation executor policy (unreleased, 2026-12-03)
+Run in the session container (Node 22, PostgreSQL 16 + pgvector 0.6.0, Chromium via Playwright 1.63) on the branch that adds the executor policy:
+
+| Suite | Result |
+|---|---|
+| `pnpm lint`, `pnpm typecheck` | ✅ 0 problems / 0 errors |
+| `pnpm test` | ✅ **219/219** (14 files; `tests/unit/executor-policy.test.ts` adds the policy, WF01, `effectiveExecutor` and the classification of all 12 generated n8n workflows by endpoint) |
+| `pnpm test:db` | ✅ **6/6 files** (`05_automation_executor_policy.sql`: trigger under service role and under an OWNER's RLS context; legacy row switch-back) |
+| `pnpm test:integration` | ✅ **65/65** (13 files; `automation-executor-policy.test.ts`: 13 route-level tests through the real handler; with the API guard removed, 6 of them fail) |
+| `pnpm build` | ✅ |
+| `pnpm test:e2e` | ✅ **73/73** (new: executor selector disables n8n for WF04/WF01, enables it for WF02; API returns 422) |
+| n8n | ✅ `validate-n8n-workflows.mjs` **12/12** against `n8n-nodes-base@2.49.9`; regenerating the JSON produces no diff |
+| `pnpm db:types` | ✅ no change (the migration adds only a trigger) |
+
+Not run for this change: AI evals (no AI code changed), the hosted migration rehearsal (needs the pinned Supabase CLI), and anything against the hosted database.
+
 ### v0.5.0 additional checks
 | Check | Command | Result |
 |---|---|---|

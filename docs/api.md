@@ -36,7 +36,7 @@ All endpoints are Next.js route handlers under `/api`. A maintainable OpenAPI 3.
 | POST `/api/ai/playground`, PATCH `/api/ai/config` | ai:playground / ai:configure | Test conversations; AI settings (tone-only instructions, budgets) |
 | GET/POST `/api/knowledge`, PATCH `/api/knowledge/[id]`, POST `/api/knowledge/search` | knowledge:write / publish | Drafts, versions, review/publish/archive, retrieval preview |
 | GET `/api/analytics` (`format=json|csv`) | analytics:view / export | KPIs, series, breakdowns, automation & AI stats |
-| GET `/api/automations`, PATCH `/api/automations/[id]` | automations:view / configure | Workflows; enable/disable; executor |
+| GET `/api/automations`, PATCH `/api/automations/[id]` | automations:view / configure | Workflows; enable/disable; executor (`N8N` only for job-claiming workflows: 422 `VALIDATION_FAILED` otherwise) |
 | POST `/api/automations/[id]/retry` (id = job id), POST `/api/automations/run` | automations:retry | Manual retry; org-scoped scheduler tick |
 | PATCH `/api/follow-ups/[id]` | followups:manage | approve, complete, retry, cancel |
 | GET `/api/notifications`, POST `/api/notifications/read` | session | Role-targeted notifications |

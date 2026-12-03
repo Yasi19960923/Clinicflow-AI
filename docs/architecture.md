@@ -107,7 +107,12 @@ flowchart LR
 ```
 
 * Delivery is **at-least-once**. Handlers are idempotent via deterministic message idempotency keys (`confirmation:<appt>:v<version>`, `reminder-msg:<appt>:v<version>:<h>h`, …) and unique constraints.
-* Each workflow has exactly **one authoritative executor** (`automation_workflows.executor`): `BUILT_IN` (default) or `N8N`. Jobs are stamped with the executor at enqueue time; switching a workflow's executor moves its pending jobs. Only workflows with an n8n job claimer (WF02, WF03, WF05, WF07, WF08, WF11, WF12) may be set to `N8N`. The scheduler workflows (WF04, WF06, WF09, WF10, `system_retention`) are built-in only: their n8n workflows just POST `/api/internal/scheduler`, so `N8N` jobs would never be claimed. `features/automations/executor-policy.ts` enforces this server-side (422 `VALIDATION_FAILED`), and the UI disables the option.
+* Each workflow has exactly **one authoritative executor** (`automation_workflows.executor`): `BUILT_IN` (default) or `N8N`. Jobs are stamped with the executor at enqueue time; switching a workflow's executor moves its `PENDING`/`FAILED` jobs. n8n plays four distinct roles, and only one of them executes jobs (`features/automations/executor-policy.ts`):
+  * **Built-in authoritative executor**: ClinicFlow's worker claims and runs the jobs (all workflows; default).
+  * **n8n authoritative job executor**: n8n claims jobs via `/api/internal/jobs/claim` and runs them via `/api/internal/jobs/execute` (WF02, WF03, WF05, WF07, WF08, WF11, WF12). Only these may be set to `N8N`.
+  * **n8n scheduler trigger**: n8n only POSTs `/api/internal/scheduler` (WF04, WF06, WF09, WF10; `system_retention` is internal). Built-in only.
+  * **n8n inbound webhook orchestration**: n8n forwards verified inbound messages to `/api/internal/messages`, which runs the built-in pipeline (WF01). Built-in only.
+* `N8N` for a built-in-only workflow would never be claimed. It is rejected by `PATCH /api/automations/[id]` (422 `VALIDATION_FAILED`, checked before any write), by the database trigger `app.enforce_workflow_executor()` (covers the Supabase Data API and every other path; rejects only a transition *into* `N8N`, so legacy rows can still be switched back) and in the UI (option disabled). `enqueueJob` always stamps their jobs `BUILT_IN`. Remediation for legacy rows: `n8n/README.md`.
 * Abandoned leases (`PROCESSING` with expired `lease_expires_at`) are reclaimed automatically.
 
 ## AI agent
