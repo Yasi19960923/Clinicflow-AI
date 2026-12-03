@@ -22,3 +22,6 @@ export const POST = authed({ permission: "knowledge:write" }, async (req, ctx) =
   });
   return ok(doc, { status: 201 });
 });
+
+/** Upper bound for serverless platforms (Vercel): model calls, sandbox seeding or job batches. */
+export const maxDuration = 60;

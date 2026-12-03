@@ -23,3 +23,6 @@ export const POST = publicHandler(async (req) => {
   await withService((tx) => tx`update widget_sessions set message_count = message_count + 1, contact_id = coalesce(contact_id, ${r.contactId}), conversation_id = ${r.conversationId} where id = ${s.id}`);
   return ok({ reply: r.agent?.decision.reply ?? null, humanOwned: r.humanOwned, handover: r.agent?.decision.requires_human ?? false, booked: r.agent?.executed?.reference ?? null });
 });
+
+/** Upper bound for serverless platforms (Vercel): model calls, sandbox seeding or job batches. */
+export const maxDuration = 30;

@@ -1,5 +1,6 @@
 import postgres from "postgres";
 import { env } from "@/lib/env";
+import { classifyDatabaseUrl, defaultSslMode } from "@/lib/db/target";
 
 export type Sql = postgres.Sql;
 export type Tx = postgres.TransactionSql;
@@ -10,13 +11,15 @@ declare global {
 
 /**
  * Single shared connection pool. `prepare: false` keeps us compatible with
- * transaction-mode poolers (e.g. Supabase Supavisor).
+ * transaction-mode poolers (e.g. Supabase Supavisor). Non-local hosts default to TLS (lib/db/target.ts).
  */
 export function db(): Sql {
   if (!globalThis.__clinicflowSql) {
     const e = env();
+    const ssl = defaultSslMode(e.DATABASE_URL, classifyDatabaseUrl(e.DATABASE_URL, process.env.DATABASE_TARGET), process.env.PGSSLMODE);
     globalThis.__clinicflowSql = postgres(e.DATABASE_URL, {
-      max: e.DATABASE_POOL_MAX,
+      max: e.DATABASE_POOL_MAX, // serverless (Vercel): 1–2 per instance behind the Supavisor transaction pooler
+      ...(ssl ? { ssl } : {}),
       prepare: false,
       idle_timeout: 20,
       connect_timeout: 10,

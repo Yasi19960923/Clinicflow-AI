@@ -16,3 +16,6 @@ async function tick(req: Parameters<typeof verifyBearer>[0]) {
 
 export const GET = publicHandler(async (req) => tick(req));
 export const POST = publicHandler(async (req) => tick(req));
+
+/** Upper bound for serverless platforms (Vercel): model calls, sandbox seeding or job batches. */
+export const maxDuration = 60;

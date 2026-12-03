@@ -48,3 +48,6 @@ export async function POST(req: NextRequest) {
   }
   return NextResponse.json({ received: true });
 }
+
+/** Upper bound for serverless platforms (Vercel): model calls, sandbox seeding or job batches. */
+export const maxDuration = 30;

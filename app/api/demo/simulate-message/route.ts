@@ -41,3 +41,6 @@ export const POST = authed({ permission: "inbox:reply", rateLimit: { limit: 40, 
   const r = await processInboundMessage({ orgId: ctx.orgId, channel: body.channel, identity, text: body.text, externalId, correlationId: ctx.correlationId, simulateSendFailure: body.failSend });
   return ok({ results: [r] });
 });
+
+/** Upper bound for serverless platforms (Vercel): model calls, sandbox seeding or job batches. */
+export const maxDuration = 30;

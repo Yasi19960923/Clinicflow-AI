@@ -64,3 +64,13 @@ export function toolingDecision(
   if (opts.allowRemote) return { allowed: true };
   return { allowed: false, reason: `"${cmd}" targets a non-local database host. It applies the local auth shim${cmd === "reset" ? " and drops schemas" : ""}. Set ALLOW_REMOTE_DB_TOOLING=1 only for a disposable, self-managed PostgreSQL server (never Supabase).` };
 }
+
+/**
+ * TLS default for the app's connection pool: non-local databases require TLS unless the URL (sslmode=/ssl=) or
+ * PGSSLMODE says otherwise explicitly. The postgres driver would otherwise connect without TLS.
+ */
+export function defaultSslMode(url: string, target: DatabaseTarget, pgSslMode?: string | null): "require" | undefined {
+  if (target === "local") return undefined;
+  if (pgSslMode || /[?&](sslmode|ssl)=/i.test(url)) return undefined;
+  return "require";
+}

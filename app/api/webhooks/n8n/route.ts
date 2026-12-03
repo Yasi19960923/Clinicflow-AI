@@ -29,3 +29,6 @@ export const POST = publicHandler(async (req) => {
   await recordExecution({ orgId: r.organizationId, workflowKey: r.workflowKey, executor: "N8N", status: r.status, correlationId: r.correlationId, startedAt: new Date(), steps: r.steps, errorCode: r.errorCode ?? null, input: { n8nExecutionId: r.n8nExecutionId ?? null } });
   return ok({ recorded: true });
 });
+
+/** Upper bound for serverless platforms (Vercel): model calls, sandbox seeding or job batches. */
+export const maxDuration = 30;

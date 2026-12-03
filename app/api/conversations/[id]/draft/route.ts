@@ -13,3 +13,6 @@ export const POST = authed<{ id: string }>({ permission: "inbox:reply", rateLimi
   if (r.outcome === "BUDGET_EXCEEDED") throw new AppError("BUDGET_EXCEEDED", "AI budget reached for today.");
   return ok({ draft: r.decision.reply, intent: r.decision.intent, requiresHuman: r.decision.requires_human, safety: r.decision.safety_category });
 });
+
+/** Upper bound for serverless platforms (Vercel): model calls, sandbox seeding or job batches. */
+export const maxDuration = 30;

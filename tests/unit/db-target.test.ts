@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyDatabaseUrl, toolingDecision, type DbCommand } from "@/lib/db/target";
+import { classifyDatabaseUrl, defaultSslMode, toolingDecision, type DbCommand } from "@/lib/db/target";
 import { IdentityConfigError, identityAdmin, isSyntheticIdentity, localPasswordAuthAllowed } from "@/lib/auth/identity";
 import { safeNextPath } from "@/lib/auth/redirect";
 
@@ -90,5 +90,15 @@ describe("safeNextPath", () => {
     ["dashboard", "/dashboard"],
   ])("%s → %s", (raw, expected) => {
     expect(safeNextPath(raw)).toBe(expected);
+  });
+});
+
+describe("defaultSslMode", () => {
+  it("requires TLS for hosted databases unless configured explicitly", () => {
+    expect(defaultSslMode("postgres://localhost/x", "local")).toBeUndefined();
+    expect(defaultSslMode("postgres://u:p@db.ref.supabase.co:5432/postgres", "supabase")).toBe("require");
+    expect(defaultSslMode("postgres://u:p@db.example.net/app", "remote")).toBe("require");
+    expect(defaultSslMode("postgres://u:p@db.ref.supabase.co/postgres?sslmode=verify-full", "supabase")).toBeUndefined();
+    expect(defaultSslMode("postgres://u:p@db.example.net/app", "remote", "disable")).toBeUndefined();
   });
 });

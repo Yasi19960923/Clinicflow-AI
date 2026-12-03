@@ -11,3 +11,6 @@ export const POST = authed({ permission: "demo:reset", rateLimit: { limit: 3, wi
   (await cookies()).set(ORG_COOKIE, r.orgId, { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production" });
   return ok({ reset: true });
 });
+
+/** Upper bound for serverless platforms (Vercel): model calls, sandbox seeding or job batches. */
+export const maxDuration = 60;
