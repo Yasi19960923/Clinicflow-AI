@@ -8,10 +8,13 @@ import { createHash } from "node:crypto";
 
 export const EMBEDDING_DIMENSIONS = 1536;
 
+export type EmbedContext = { orgId: string | null; correlationId?: string | null };
+
 export interface EmbeddingProvider {
   readonly name: "openai" | "mock";
   readonly model: string;
-  embed(texts: string[]): Promise<{ vectors: number[][]; inputTokens: number }>;
+  /** `ctx` attributes a paid request to the deployment-wide spend ledger (features/ai-agent/spend.ts). */
+  embed(texts: string[], ctx: EmbedContext): Promise<{ vectors: number[][]; inputTokens: number }>;
 }
 
 const STOPWORDS = new Set([
@@ -56,7 +59,7 @@ export function mockEmbed(text: string): number[] {
 export class MockEmbeddingProvider implements EmbeddingProvider {
   readonly name = "mock" as const;
   readonly model = "mock-hash-embedding-1536";
-  async embed(texts: string[]) {
+  async embed(texts: string[], _ctx?: EmbedContext) {
     return { vectors: texts.map(mockEmbed), inputTokens: texts.reduce((s, t) => s + Math.ceil(t.length / 4), 0) };
   }
 }

@@ -23,6 +23,7 @@ export type ToolContext = {
   tx: Tx;
   orgId: string;
   conversationId: string | null; // null for playground
+  correlationId?: string | null; // attributes paid embedding requests in the spend ledger
   contactId: string | null;
   channel: string;
   locale: "en" | "ar";
@@ -66,7 +67,7 @@ export const TOOLS = [
     description: "Search the clinic's approved, published knowledge base. Returns quoted excerpts with document ids.",
     input: z.object({ query: z.string().min(2).max(300) }),
     mutating: false,
-    run: async (ctx, i) => (await searchKnowledge(ctx.tx, ctx.orgId, i.query, getEmbeddingProvider(), { limit: 4 })).map((c) => ({ document_id: c.documentId, title: c.title, excerpt: c.content.slice(0, 700), score: Number(c.score.toFixed(3)) })),
+    run: async (ctx, i) => (await searchKnowledge(ctx.tx, ctx.orgId, i.query, getEmbeddingProvider(), { limit: 4, correlationId: ctx.correlationId ?? null })).map((c) => ({ document_id: c.documentId, title: c.title, excerpt: c.content.slice(0, 700), score: Number(c.score.toFixed(3)) })),
   }),
   tool({
     name: "get_clinic_information",
