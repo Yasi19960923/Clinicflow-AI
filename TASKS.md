@@ -40,19 +40,22 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ Outbox, leased job queue, backoff, dead-letter, manual retry, execution history, 15 handlers
 - ✅ Retention purge job
 - ✅ 12 n8n workflows: validated, imported into n8n 2.49.9, 11 executed against the app
-- 🟡 WF01 n8n (import only); Docker Compose stack not run
+- ✅ WF01 n8n executed end to end against the app with a local demo credential (8/8 checks)
+- 🟡 Docker Compose n8n stack not run (no Docker daemon); no hosted n8n
 - 🟡 WhatsApp Cloud API live sending/webhooks, Resend, Google Calendar adapter, social webhooks, REST CRM (not live-tested)
 - ⬜ Google Calendar OAuth connect flow; HubSpot/Zoho connectors
 
 ## Insights, settings, privacy
 - ✅ Dashboard + analytics with metric definitions, filters, CSV export, print
 - ✅ Settings (org/booking, branches/hours, team, roles, providers, integrations, templates, retention, export/erasure, audit, mock outbox)
-- 🟡 Arabic translation of dashboard page bodies (nav/widget/AI localized)
+- ✅ Complete Arabic UI with RTL (all dashboard pages, forms, errors, notifications) — parity unit test + E2E on desktop and mobile
 
 ## Quality & delivery
-- ✅ Unit/security 69, SQL 3 files, integration 18, evals 63, E2E 15 — all passing
+- ✅ Unit/security 100, SQL 3 files, integration 18, evals 63, E2E 63 (incl. axe EN/AR, RTL, CSP) — all passing
+- ✅ Nonce-based CSP (proxy.ts); WCAG 2.1 A/AA automated scan with 0 serious/critical
 - ✅ CI workflow, templates, docs, screenshots, final audit
-- ⬜ CI executed on GitHub · ⬜ deployment (documented only)
+- ✅ CI executed on GitHub (main and dev branch green; action SHAs verified) · ⬜ deployment (documented only)
+- ⬜ Default branch → `main` (repository-settings change by the owner)
 
 ## Resume point
-All phases complete for the portfolio MVP. Next work: run CI on GitHub, preview deployment, Supabase Realtime, nonce CSP, remaining Arabic strings, live provider testing (see `docs/final-audit.md`).
+Round 2 (hardening) complete: Arabic UI, nonce CSP, accessibility, WF01 execution, CI verification. Next work: merge the PR and set `main` as default branch, preview deployment, Supabase Realtime, live provider testing (see `docs/final-audit.md`).

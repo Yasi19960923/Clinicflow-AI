@@ -15,7 +15,7 @@ Every integration sits behind an interface with a mock that executes the **same 
 | Instagram / Facebook Messenger | **Simulated and verified** (inbound simulation, replies) · live **blocked by external requirements** | Requires approved Meta app permissions and page/IG webhook subscriptions. Webhook handler implemented (signature check), not live-tested. |
 | Google Calendar | **Mock verified**; Google adapter **implemented, not live-tested**; OAuth connect flow **not implemented** | Calendar sync jobs, failure/retry (Scenario F). |
 | External CRM | Mock **verified**; signed REST connector **implemented, not live-tested** | Field mapping helper, SSRF-guarded URL, loop-prevention field. HubSpot/Zoho **not implemented** (integrate via n8n or their APIs). |
-| n8n | **Imported and executed against ClinicFlow (verified locally)** for workflows 02–12; WF01 import-only | See `n8n/README.md` verification table. Docker stack not run. |
+| n8n | **Imported and executed against ClinicFlow (verified locally)**: workflows 02–12 via CLI, WF01 end to end through its header-auth webhook with a per-run demo credential | See `n8n/README.md` verification table. Local n8n process only; Docker stack and hosted n8n not run. |
 | Supabase Auth | **Implemented, not live-tested** | `@supabase/ssr` login/register/reset paths; local auth provider used and verified instead. |
 | Supabase Realtime | **Not implemented** (publication prepared; UI polls) | |
 

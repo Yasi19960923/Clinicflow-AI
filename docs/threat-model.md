@@ -8,7 +8,7 @@ Scope: the ClinicFlow AI web app, its APIs, database, AI agent, webhooks, widget
 | Cross-tenant leakage (reads, writes, links, search, retrieval, realtime) | RLS deny-by-default + `FORCE`; composite `(organization_id, id)` FKs; retrieval filters by org; realtime publication relies on RLS | `supabase/tests/01_tenant_isolation.sql`, `queue-and-tenancy.test.ts`, Scenario H E2E |
 | Forged organization ID | No API accepts org IDs from clients for tenant operations; org switch only to validated memberships; RLS rejects forged rows (42501) | SQL + integration tests |
 | SQL injection | Parameterized tagged templates only; keyword search sanitizes tokens before `to_tsquery`; `LIKE` patterns escaped | Code review; unit tests |
-| XSS | React escaping; no `dangerouslySetInnerHTML` with user data (only JSON-LD from constants and a constant theme script); knowledge bodies rendered as text; CSP | Code review |
+| XSS | React escaping; no `dangerouslySetInnerHTML` with user data (only JSON-LD from constants and a constant theme script); knowledge bodies rendered as text; nonce-based CSP blocks injected inline scripts | Code review; E2E stored-XSS simulation (`tests/e2e/i18n-a11y.spec.ts`) |
 | CSRF | SameSite=Lax cookies + Origin/`Sec-Fetch-Site` checks on all cookie-authenticated mutations | E2E (API calls require origin) |
 | SSRF | Admin-configured URLs validated (`assertSafeOutboundUrl`: https, public DNS host, no IP/credentials/ports/internal names); provider hosts fixed in code; `redirect: "error"` for CRM webhook | `tests/security` |
 | Authentication bypass / session theft | Signed HS256 session JWT (issuer/audience) + server-side session row checked on every request; httpOnly, Secure (prod), SameSite; revocation on logout/password reset | Integration auth test |
@@ -26,4 +26,4 @@ Scope: the ClinicFlow AI web app, its APIs, database, AI agent, webhooks, widget
 | Audit tampering | Append-only trigger; no UPDATE/DELETE grants or policies | SQL test |
 
 ## Residual risks
-`'unsafe-inline'` scripts in CSP; rate limiting in PostgreSQL (fine for demo scale, use Redis/edge at scale); no DNS-rebinding pinning for outbound URLs; mock evals don't measure live-model behaviour; no WAF/bot protection on the public demo endpoint beyond rate limits; Supabase Auth path not live-tested.
+`'unsafe-inline'` styles in CSP (scripts are nonce-only); rate limiting in PostgreSQL (fine for demo scale, use Redis/edge at scale); no DNS-rebinding pinning for outbound URLs; mock evals don't measure live-model behaviour; no WAF/bot protection on the public demo endpoint beyond rate limits; Supabase Auth path not live-tested.

@@ -10,7 +10,7 @@ ClinicFlow AI is a **portfolio MVP**. It demonstrates production-grade patterns,
 ## Engineering gaps
 | Gap | Recommendation |
 |---|---|
-| CSP allows `'unsafe-inline'` scripts | Nonce-based CSP via `proxy.ts` |
+| ~~CSP allows `'unsafe-inline'` scripts~~ — **done**: per-request nonce + `'strict-dynamic'` in `proxy.ts` | Remaining: `style-src 'unsafe-inline'` for inline style attributes; consider hashing or refactoring those libraries |
 | Realtime by polling | Supabase Realtime channels with RLS (publication already defined) |
 | Rate limiting in PostgreSQL | Redis/Upstash or edge rate limiting at scale; WAF/bot protection for public demo |
 | Google Calendar OAuth connect flow not implemented | Implement OAuth with `calendar.events` scope, encrypted refresh tokens |
