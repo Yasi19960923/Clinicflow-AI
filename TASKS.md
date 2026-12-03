@@ -61,21 +61,18 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ Unit/security 100, SQL 3 files, integration 18, evals 63, E2E 63 (incl. axe EN/AR, RTL, CSP) — all passing
 - ✅ Nonce-based CSP (proxy.ts); WCAG 2.1 A/AA automated scan with 0 serious/critical
 - ✅ CI workflow, templates, docs, screenshots, final audit
-- ✅ CI executed on GitHub (main and dev branch green; action SHAs verified); v0.4.0 merged to `main` (`499a3ad`), post-merge CI green · ⬜ deployment (v0.5.0 setup guide + tooling ready, nothing provisioned)
+- ✅ CI executed on GitHub (main and dev branch green; action SHAs verified); v0.4.0 merged to `main` (`499a3ad`), post-merge CI green · ✅ v0.5.0 hosted preview deployed with the mock AI (https://clinicflow-ai-azure.vercel.app, `fra1`, `main` @ `f42948f`): smoke 12/12, live QA 21/21, sandbox expiry/cleanup verified — [`docs/hosted-preview-evidence.md`](docs/hosted-preview-evidence.md)
 - ✅ Session secret required on a hosted database (no dev fallback outside local)
 - 🟡 `pnpm ai:spend-check` live spend-control check (fake-provider tested; live run pending an OpenAI key)
 - ✅ Non-destructive smoke suite (`pnpm test:smoke`), verified against a local production build; Vercel config (`vercel.json`, `maxDuration`, TLS default); build verified without env vars
 - ✅ Default branch → `main` (changed by the owner)
 
 ## Resume point
-v0.4.0 is merged to `main` (merge commit `499a3ad`, PR #2; post-merge CI green). v0.5.0 is in PR #3 ("Hosted preview preparation, session security and AI model migration"), not merged:
-- the hosted-preview setup guide [`docs/hosted-preview-v0.5.0.md`](docs/hosted-preview-v0.5.0.md) (Supabase Free, Vercel Hobby, OpenAI $5 without auto-recharge, no hosted n8n, mock email);
-- the hosted session-secret guard;
-- the `gpt-5.4-mini` migration, budget protection, live-access gate and embedding spaces;
-- `pnpm ai:spend-check` and `pnpm kb:verify`.
+v0.5.0 is merged to `main` (merge commit `f42948f`, PR #3; post-merge CI green) and deployed as a hosted preview with the mock AI: https://clinicflow-ai-azure.vercel.app (Vercel Hobby `fra1`, Supabase Free, deployment `dpl_BmUhEob1PdndtoJTZMgQr6mYJsqS`). Evidence: [`docs/hosted-preview-evidence.md`](docs/hosted-preview-evidence.md).
 
-**Nothing is provisioned or deployed.** Next steps for the owner:
-1. Review and merge PR #3.
-2. Follow the guide §4–§7 to deploy with the mock AI and verify it.
-3. Then follow §10: configure the OpenAI project, run the live spend check, rebuild and verify the knowledge index, run the capped live evals, and authorize one organization.
-4. Record the results in `docs/testing.md`.
+Open items:
+1. 🟡 Observe the first daily scheduler cron run (03:17 UTC).
+2. 🟡 Live-test Supabase Auth email sign-up and password recovery with a team address (guide §7.2 step 6).
+3. 🟡 Node.js 26.x runtime via `engines: >=22` (accepted limitation; pin `22.x` if a problem appears).
+4. 🟡 Move `vector`, `btree_gist` and `pg_trgm` out of `public` (Supabase advisor WARN).
+5. ⬜ Live AI (guide §10) — only after the owner configures OpenAI and authorizes an organization.

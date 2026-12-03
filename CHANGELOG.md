@@ -2,7 +2,18 @@
 
 All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Dubai.
 
-## [Unreleased] — v0.5.0 hosted preview preparation, session security and AI model migration (PR #3; not deployed)
+## [Unreleased] — hosted preview deployment (documentation only)
+### Added
+- `docs/hosted-preview-evidence.md` and `docs/screenshots/hosted/`: verified evidence for the live v0.5.0 preview at https://clinicflow-ai-azure.vercel.app.
+  - Deployment: Vercel Hobby `fra1`, Supabase Free, `main` @ `f42948f`, deployment `dpl_BmUhEob1PdndtoJTZMgQr6mYJsqS`.
+  - Database: 10/10 hosted migrations, RLS forced on all 55 tables.
+  - Tests: remote smoke 12/12, live QA 21/21.
+  - Sandbox expiry and cleanup verified on the live database.
+  - Mock AI only, messaging disabled, synthetic data.
+### Changed
+- README, TASKS and the hosted-preview guide now record the live preview and its known limitations, including the Node.js 26.x runtime and extensions in `public`. No application code changed.
+
+## [Unreleased] — v0.5.0 hosted preview preparation, session security and AI model migration (PR #3; deployed 2026-12-03, see above)
 ### Added
 - `docs/hosted-preview-v0.5.0.md`: step-by-step owner guide for Supabase Free, Vercel Hobby (`*.vercel.app`), OpenAI with $5 prepaid credits (no auto-recharge), no hosted n8n (optional local n8n with the `minimal` profile), mock email. Covers:
   - the AI model configuration and official pricing references;
