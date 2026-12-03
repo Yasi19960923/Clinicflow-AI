@@ -15,6 +15,8 @@ import { AppError } from "@/lib/api/errors";
 import { formatPriceRange } from "@/lib/utils";
 import { searchKnowledge } from "@/features/knowledge-base/retrieval";
 import { getEmbeddingProvider } from "@/features/knowledge-base/openai-embeddings";
+import { liveAccessFor } from "@/features/ai-agent/live-access";
+import type { EmbeddingProvider } from "@/features/knowledge-base/embeddings";
 import { getAvailableSlots } from "@/features/appointments/service";
 import { formatSlotLocal } from "@/features/appointments/availability";
 import { normalizeEmail, normalizePhone } from "@/features/contacts/phone";
@@ -29,6 +31,8 @@ export type ToolContext = {
   locale: "en" | "ar";
   now: Date;
   playground: boolean;
+  /** The organization's embedding provider (same live-access decision as its index); resolved on demand if absent. */
+  embeddings?: EmbeddingProvider;
 };
 
 export type PendingAction =
@@ -67,7 +71,7 @@ export const TOOLS = [
     description: "Search the clinic's approved, published knowledge base. Returns quoted excerpts with document ids.",
     input: z.object({ query: z.string().min(2).max(300) }),
     mutating: false,
-    run: async (ctx, i) => (await searchKnowledge(ctx.tx, ctx.orgId, i.query, getEmbeddingProvider(), { limit: 4, correlationId: ctx.correlationId ?? null })).map((c) => ({ document_id: c.documentId, title: c.title, excerpt: c.content.slice(0, 700), score: Number(c.score.toFixed(3)) })),
+    run: async (ctx, i) => (await searchKnowledge(ctx.tx, ctx.orgId, i.query, ctx.embeddings ?? getEmbeddingProvider(await liveAccessFor(ctx.tx, ctx.orgId)), { limit: 4, correlationId: ctx.correlationId ?? null })).map((c) => ({ document_id: c.documentId, title: c.title, excerpt: c.content.slice(0, 700), score: Number(c.score.toFixed(3)) })),
   }),
   tool({
     name: "get_clinic_information",

@@ -7,7 +7,7 @@ import { orgBySlug } from "../support/fixtures";
 
 afterAll(closeDb);
 
-const MODEL = "gpt-5-mini";
+const MODEL = "gpt-5.4-mini";
 async function resetLedger() {
   await withService(async (tx) => {
     await tx`delete from ai_usage_events where provider = 'openai'`;
@@ -40,11 +40,11 @@ async function turn(provider: AgentProvider, orgId: string) {
   return withService((tx) => runAgentTurn(tx, { orgId, conversationId: null, contactId: null, channel: "WEBSITE", message: "What are your opening hours?", playground: true, provider }));
 }
 
-describe("deployment-wide daily spend cap (OPENAI_DAILY_SPEND_CAP_USD, default $2)", () => {
+describe("deployment-wide daily spend cap (OPENAI_DAILY_SPEND_CAP_USD, default $0.50)", () => {
   it("skips the live provider once today's committed live spend reaches the cap", async () => {
     const orgId = await orgBySlug("crescent-dental-studio");
     // Spend committed by ANOTHER tenant counts: the ledger is deployment-wide.
-    await withService((tx) => tx`insert into private.ai_spend_days (day, committed_micro_usd) values ((now() at time zone 'UTC')::date, 2000000)`);
+    await withService((tx) => tx`insert into private.ai_spend_days (day, committed_micro_usd) values ((now() at time zone 'UTC')::date, 500000)`);
     const live = fakeLive();
     const r = await turn(live, orgId);
     expect(r.outcome).toBe("BUDGET_EXCEEDED");
@@ -58,8 +58,8 @@ describe("deployment-wide daily spend cap (OPENAI_DAILY_SPEND_CAP_USD, default $
 
   it("refuses the call when the remaining budget is smaller than the request's worst case", async () => {
     const orgId = await orgBySlug("crescent-dental-studio");
-    // Worst case = 2,000 × 0.25 + 600 × 2 = 1,700 micro-USD; only 1,000 remains.
-    await withService((tx) => tx`insert into private.ai_spend_days (day, committed_micro_usd) values ((now() at time zone 'UTC')::date, 1999000)`);
+    // Worst case = 2,000 × 0.75 + 600 × 4.5 = 4,200 micro-USD; only 1,000 of the $0.50 default cap remains.
+    await withService((tx) => tx`insert into private.ai_spend_days (day, committed_micro_usd) values ((now() at time zone 'UTC')::date, 499000)`);
     await withService((tx) => tx`update ai_configurations set max_output_tokens = 600 where organization_id = ${orgId}`);
     const live = fakeLive();
     const r = await turn(live, orgId);
@@ -75,13 +75,25 @@ describe("deployment-wide daily spend cap (OPENAI_DAILY_SPEND_CAP_USD, default $
     expect(r.outcome).not.toBe("BUDGET_EXCEEDED");
     const [res] = await withService((tx) => tx<{ status: string; charged: number; reserved: number; org: string }[]>`
       select status, charged_micro_usd::float8 as charged, reserved_micro_usd::float8 as reserved, organization_id as org from private.ai_spend_reservations`);
-    expect(res).toMatchObject({ status: "SETTLED", charged: 450, org: orgId }); // 1,000 × 0.25 + 100 × 2
+    expect(res).toMatchObject({ status: "SETTLED", charged: 1_200, org: orgId }); // 1,000 × 0.75 + 100 × 4.5
     expect(res!.reserved).toBeGreaterThan(res!.charged);
     const [day] = await withService((tx) => tx<{ m: number }[]>`select committed_micro_usd::float8 as m from private.ai_spend_days`);
-    expect(day!.m).toBe(450); // the unused part of the reservation was released
+    expect(day!.m).toBe(1_200); // the unused part of the reservation was released
   });
 
-  it("fails closed for a model without a pricing assumption (no reservation, no call)", async () => {
+  it("fails closed for the deprecated gpt-5-mini (no reservation, no call, no fallback)", async () => {
+    const orgId = await orgBySlug("crescent-dental-studio");
+    const live = fakeLive("gpt-5-mini");
+    const r = await turn(live, orgId);
+    expect(live.calls).toBe(0);
+    expect(r.outcome).toBe("ERROR");
+    expect(r.decision.requires_human).toBe(true);
+    expect(r.provider).toBe("openai"); // the turn is handed over, not silently answered by another provider
+    const [n] = await withService((tx) => tx<{ n: number }[]>`select count(*)::int as n from private.ai_spend_reservations`);
+    expect(n!.n).toBe(0);
+  });
+
+  it("fails closed for a model without verified pricing (no reservation, no call)", async () => {
     const orgId = await orgBySlug("crescent-dental-studio");
     const live = fakeLive("unpriced-model-x");
     const r = await turn(live, orgId);

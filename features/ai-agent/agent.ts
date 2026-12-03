@@ -23,11 +23,18 @@ import type { AgentProvider, ChatTurn } from "@/features/ai-agent/providers/type
 import { bookAppointment, cancelAppointment, rescheduleAppointment } from "@/features/appointments/service";
 import { formatSlotLocal } from "@/features/appointments/availability";
 import { liveCallGuard, liveSpendCapReached } from "@/features/ai-agent/spend";
+import { liveAccessFor, type LiveAccess } from "@/features/ai-agent/live-access";
+import { getEmbeddingProvider } from "@/features/knowledge-base/openai-embeddings";
 import { createLead } from "@/features/leads/service";
 import { normalizeEmail, normalizePhone } from "@/features/contacts/phone";
 
-export function getAgentProvider(): AgentProvider {
-  const client = getOpenAI();
+/**
+ * The live OpenAI provider only for an organization with live access (features/ai-agent/live-access.ts); the
+ * deterministic mock otherwise. With live access, a deprecated or unpriced OPENAI_MODEL is refused by the spend ledger
+ * (the turn is handed over) — never silently replaced by another model or by the mock.
+ */
+export function getAgentProvider(access: LiveAccess): AgentProvider {
+  const client = access.live ? getOpenAI() : null;
   return client ? new OpenAIAgentProvider(client, env().OPENAI_MODEL) : new MockAgentProvider();
 }
 
@@ -89,7 +96,8 @@ async function openLeadId(tx: Tx, orgId: string, contactId: string, channel: str
 export async function runAgentTurn(tx: Tx, input: AgentTurnInput): Promise<AgentTurnResult> {
   const started = Date.now();
   const now = input.now ?? new Date();
-  const provider = input.provider ?? getAgentProvider();
+  const access = await liveAccessFor(tx, input.orgId);
+  const provider = input.provider ?? getAgentProvider(access);
   const toolCalls: Array<{ name: string; ok: boolean }> = [];
   const interactionId = randomUUID();
   let executed: AgentTurnResult["executed"] = null;
@@ -103,7 +111,7 @@ export async function runAgentTurn(tx: Tx, input: AgentTurnInput): Promise<Agent
   const [contact] = input.contactId ? await tx<{ preferred_language: string; full_name: string }[]>`select preferred_language, full_name from contacts where id = ${input.contactId} and organization_id = ${input.orgId}` : [];
   const lang: "en" | "ar" = /[؀-ۿ]/.test(input.message) ? detectLanguage(input.message) : contact?.preferred_language === "ar" && input.message.trim().length < 4 ? "ar" : detectLanguage(input.message);
 
-  const toolCtx: ToolContext = { tx, orgId: input.orgId, conversationId: input.conversationId, correlationId: input.correlationId ?? null, contactId: input.contactId, channel: input.channel, locale: lang, now, playground: Boolean(input.playground) };
+  const toolCtx: ToolContext = { tx, orgId: input.orgId, conversationId: input.conversationId, correlationId: input.correlationId ?? null, contactId: input.contactId, channel: input.channel, locale: lang, now, playground: Boolean(input.playground), embeddings: getEmbeddingProvider(access) };
   const runTool = async (name: string, args: unknown) => {
     const r = await executeTool(toolCtx, name, args);
     toolCalls.push({ name, ok: r.ok });

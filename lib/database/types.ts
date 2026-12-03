@@ -443,6 +443,9 @@ export interface KnowledgeChunksRow {
   search_tsv: string | null;
   is_active: boolean;
   created_at: string;
+  embedding_provider: string | null;
+  embedding_dimensions: number | null;
+  embedding_version: string | null;
 }
 
 export interface KnowledgeDocumentVersionsRow {

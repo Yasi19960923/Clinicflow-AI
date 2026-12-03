@@ -1,24 +1,38 @@
-# Final engineering audit — updated 2026-12-03 (v0.4.0, cloud readiness)
+# Final engineering audit — updated 2026-12-03 (v0.5.0, PR #3: hosted-preview preparation, session security, AI model migration)
 
 Independent-style review of the repository at the end of this development session. Passing tests do **not** prove the software is secure.
 
-## Verified checks (actual commands, actual results — 2026-12-03)
+## Verified checks (actual commands, actual results — 2026-12-03, v0.5.0 working tree)
 | Command | Result |
 |---|---|
 | `pnpm lint` | pass (0 problems) |
 | `pnpm typecheck` | pass |
-| `pnpm test` | 150/150 passed (11 files, incl. hosted-DB guards, identity selection, spend caps, n8n schedules) |
-| `pnpm test:db` | 3/3 SQL files passed |
-| `pnpm test:integration` | 25/25 passed (6 files, incl. stub GoTrue Admin API and the deployment-wide spend cap) |
+| `pnpm test` | 190/190 passed (13 files, incl. pricing registry, deprecated/unpriced models, live-access decision, hosted session secret) |
+| `pnpm test:db` | 5/5 SQL files passed (incl. the embedding-space constraint) |
+| `pnpm test:integration` | 49/49 passed (12 files, incl. embedding spaces, live-access gate, gpt-5.4-mini spend figures and concurrency) |
 | `pnpm db:reset && pnpm test:evals` | 63/63 passed (mock provider) |
+| `pnpm ai:spend-check --fake` / `pnpm kb:verify` (mock) | all six checks true / hit rate 0.78 (mock threshold 0.6) |
 | `pnpm build` | pass |
 | `pnpm test:smoke` (local production build, `SMOKE_DEMO=1`) | 12/12 passed |
-| `pnpm db:rehearse:hosted` | 9/9 migrations via Supabase CLI 3.2.0; SQL policy tests 4/4 on the pushed schema |
+| `pnpm db:rehearse:hosted` | 10/10 migrations via Supabase CLI 3.2.0; SQL policy tests 5/5 on the pushed schema |
 | `pnpm test:e2e` | 72/72 passed (desktop + mobile, EN + AR, axe, CSP, chart hover/touch/focus, Arabic notifications) |
 | `pnpm audit --prod` | no known vulnerabilities |
-| `gitleaks detect` (full history) | no leaks with `.gitleaks.toml` (exact-match allowlist of synthetic values) |
-| n8n validator / WF01 | 12/12 valid; WF01 8/8 end-to-end checks in a local n8n 2.49.9 with a per-run demo credential |
-| GitHub Actions | `main` @ f630445 ✅ 3/3 jobs; dev branch @ 2362f92 ✅ 3/3 jobs; latest run: see the pull request |
+| `gitleaks detect` | not installed in this container; runs in CI (see the PR checks) |
+| n8n validator / WF01 | unchanged since v0.4.0 (12/12 valid; WF01 8/8), not re-run |
+| GitHub Actions | v0.4.0: `main` @ 499a3ad green after merge; v0.5.0: see PR #3 checks on the final commit |
+
+## v0.5.0 review notes
+- **AI model migration.**
+  - `gpt-5.4-mini` and `text-embedding-3-small` are the defaults, priced from a registry that records verification dates and official sources.
+  - Deprecated (`gpt-5-mini`, shutdown 2026-12-11) and unpriced models fail closed before any request or reservation, without fallback.
+  - Live behaviour of `gpt-5.4-mini` with the app's request parameters (structured output, tools, `max_output_tokens` 600) is **not verified**. It needs the live spend check and live evals.
+- **Budget.**
+  - Reservations use uncached input rates, count reasoning tokens once and cover every permitted SDK attempt (retries: 0).
+  - The daily cap defaults to $0.50 and the eval budget to $1.
+  - Provider-side limits (prepaid credit, project hard limit) are documented as delayed backstops, not instantaneous cutoffs.
+- **Public demo safety.** Paid AI requires the organization in `LIVE_AI_ORGANIZATION_IDS`; demo sandboxes are always refused. The hosted session secret is enforced.
+- **Knowledge base.** Embedding provider, model, dimensions and version are stored per chunk and enforced by a constraint. Retrieval never crosses spaces, and stale documents are re-indexed by idempotent jobs.
+- **Defect found by the full regression run and fixed.** An intermittent raw deadlock surfaced on concurrent bookings; it now maps to `SLOT_UNAVAILABLE` (see `docs/testing.md`).
 
 ## Audit by area
 | Area | Assessment |
@@ -52,6 +66,7 @@ See `docs/testing.md` § "Defects found by tests and fixed" (8 items, including 
 3. Google Calendar OAuth connect flow not implemented; HubSpot/Zoho not implemented.
 4. n8n verified as a local process only; the Docker Compose stack was not run (no Docker daemon) and no hosted n8n was used.
 5. Supabase hosted deployment, Supabase Auth flows and Realtime not exercised (Admin API path stub-tested; hosted migrations rehearsed locally with the Supabase CLI).
+9. `gpt-5.4-mini` never called: the live spend check, the OpenAI-space `kb:verify` and the live evals are pending an owner-configured key. `gpt-6.1-terra` is only recorded as a future candidate.
 6. Rate limiting is DB-backed (adequate for demo scale only).
 7. Vercel cron on the Hobby plan runs at most daily; the scheduler needs n8n (or a paid plan) for sub-daily reminders.
 8. No manual screen-reader/keyboard audit; no performance/field Web Vitals measurement.
@@ -63,14 +78,14 @@ WhatsApp Cloud API (live), OpenAI Responses API and embeddings, Resend email, Go
 `OPENAI_API_KEY`; `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET` (+ Meta approvals and templates); `EMAIL_API_KEY`/`EMAIL_FROM_ADDRESS`; `SOCIAL_APP_ID`/`SOCIAL_APP_SECRET` (+ Meta permissions); Google OAuth client; Supabase project keys; production secrets (`APP_SESSION_SECRET`, `CRON_SECRET`, `INTERNAL_API_SECRET`, `INTEGRATION_ENCRYPTION_KEY`, `N8N_ENCRYPTION_KEY`).
 
 ## Deployment blockers
-No hosting accounts were used; deployment is documented only (`docs/deployment.md`). Real-patient use is blocked by regulatory/privacy assessment requirements.
+No hosting accounts were used; deployment is documented only (`docs/deployment.md`, `docs/hosted-preview-v0.5.0.md`). Owner actions pending: create Supabase/Vercel/OpenAI accounts, buy the $5 OpenAI credit, set the dashboard limits and secrets. Real-patient use is blocked by regulatory/privacy assessment requirements.
 
 ## Regulatory limitations
 No DHA/DoH/MOHAP/HIPAA/GDPR/UAE PDPL compliance is claimed; Federal Law No. 2 of 2019 data-localization and transfer requirements must be assessed for hosting, backups, logs and AI processing.
 
 ## Recommended next steps
 1. ✅ v0.4.0 merged to `main` (`499a3ad`, 2026-12-03; post-merge CI green).
-2. Deploy the v0.5.0 preview (Supabase Free + Vercel Hobby, synthetic data, mock AI) following `docs/hosted-preview-v0.5.0.md`; run `pnpm test:smoke` against it. Decide the live model before adding an OpenAI key (`gpt-5-mini` shuts down on 2026-12-11).
+2. Review and merge PR #3, then deploy the v0.5.0 preview (Supabase Free + Vercel Hobby, synthetic data, mock AI) following `docs/hosted-preview-v0.5.0.md` §4–§7; run `pnpm test:smoke` against it.
 3. Wire Supabase Realtime; run a hosted n8n against the preview with WF01–WF12.
-4. Live-test OpenAI with a budgeted key (`OPENAI_DAILY_SPEND_CAP_USD`, OpenAI project budget) and run capped live evals.
+4. Live-test `gpt-5.4-mini` with the budgeted key (guide §10): live spend check, knowledge rebuild + `kb:verify`, capped live evals ($1), then authorize one organization.
 5. WhatsApp sandbox/test number with approved templates in a non-patient setting.

@@ -1,9 +1,9 @@
 /**
  * Regression for the PR #2 review finding "Reserve spend atomically before admitting live calls":
  * concurrent live turns must not be able to exceed the deployment-wide daily cap together.
- * The cap is set to $0.01 for this file (env is read lazily and test files are isolated).
+ * The cap is set to $0.025 for this file (env is read lazily and test files are isolated).
  */
-process.env.OPENAI_DAILY_SPEND_CAP_USD = "0.01";
+process.env.OPENAI_DAILY_SPEND_CAP_USD = "0.025";
 
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeDb, withService } from "@/lib/db";
@@ -14,8 +14,8 @@ import { orgBySlug } from "../support/fixtures";
 
 afterAll(closeDb);
 
-const MODEL = "gpt-5-mini"; // priced model (lib/openai/client.ts): $0.25 / $2.00 per 1M input / output tokens
-const CAP_MICRO = 10_000; // $0.01
+const MODEL = "gpt-5.4-mini"; // priced model (lib/openai/client.ts): $0.75 / $4.50 per 1M input / output tokens (verified 2026-12-03)
+const CAP_MICRO = 25_000; // $0.025
 const INPUT_BOUND = 4_000; // tokens the fake provider declares as its request's input upper bound
 const REPORTED = { inputTokens: 2_000, outputTokens: 600 }; // what the fake "provider" reports per request
 
@@ -77,8 +77,8 @@ describe("concurrent live AI turns share one atomic deployment-wide budget", () 
         withService((tx) => runAgentTurn(tx, { orgId: orgs[i % 2]!, conversationId: null, contactId: null, channel: "WEBSITE", message: "What are your opening hours?", playground: true, provider: provider as AgentProvider })),
       ),
     );
-    // Reported cost per request: 2,000 × 0.25 + 600 × 2 = 1,700 micro-USD; the reserved upper bound is
-    // 4,000 × 0.25 + 600 × 2 = 2,200, so at most floor(10,000 / 2,200) = 4 requests may be admitted.
+    // Reported cost per request: 2,000 × 0.75 + 600 × 4.5 = 4,200 micro-USD; the reserved upper bound is
+    // 4,000 × 0.75 + 600 × 4.5 = 5,700, so at most floor(25,000 / 5,700) = 4 requests may be admitted.
     expect(provider.networkCalls).toBeLessThanOrEqual(4);
     expect(provider.networkCalls).toBeGreaterThan(0);
     expect(await chargedTodayMicro()).toBeLessThanOrEqual(CAP_MICRO);
@@ -112,15 +112,15 @@ describe("spend ledger: atomic reservations, reconciliation and failure handling
     const [a, b] = [await orgBySlug("nova-aesthetic-clinic"), await orgBySlug("crescent-dental-studio")];
     let sent = 0;
     const ok = async () => ({ value: ++sent, usage: null }); // no usage reported → stays charged at the bound
-    // RESPONSE: 4,000 × 0.25 + 600 × 2 = 2,200; EMBEDDING: 100,000 × 0.02 = 2,000.
-    await guardedLiveCall({ orgId: a }, { kind: "RESPONSE", model: MODEL, inputTokensUpperBound: 4_000, maxOutputTokens: 600 }, ok, { capMicroUsd: 5_000 });
-    await guardedLiveCall({ orgId: b }, { kind: "EMBEDDING", model: "text-embedding-3-small", inputTokensUpperBound: 100_000, maxOutputTokens: 0 }, ok, { capMicroUsd: 5_000 });
+    // RESPONSE: 4,000 × 0.75 + 600 × 4.5 = 5,700; EMBEDDING: 100,000 × 0.02 = 2,000. Cap 9,000: a second embedding would make 9,700.
+    await guardedLiveCall({ orgId: a }, { kind: "RESPONSE", model: MODEL, inputTokensUpperBound: 4_000, maxOutputTokens: 600 }, ok, { capMicroUsd: 9_000 });
+    await guardedLiveCall({ orgId: b }, { kind: "EMBEDDING", model: "text-embedding-3-small", inputTokensUpperBound: 100_000, maxOutputTokens: 0 }, ok, { capMicroUsd: 9_000 });
     await expect(
-      guardedLiveCall({ orgId: b }, { kind: "EMBEDDING", model: "text-embedding-3-small", inputTokensUpperBound: 100_000, maxOutputTokens: 0 }, ok, { capMicroUsd: 5_000 }),
+      guardedLiveCall({ orgId: b }, { kind: "EMBEDDING", model: "text-embedding-3-small", inputTokensUpperBound: 100_000, maxOutputTokens: 0 }, ok, { capMicroUsd: 9_000 }),
     ).rejects.toMatchObject({ code: "BUDGET_EXCEEDED" });
     expect(sent).toBe(2);
     const l = await ledger();
-    expect(l.committed).toBe(4_200);
+    expect(l.committed).toBe(7_700);
     expect(l.rows.map((r) => r.status)).toEqual(["UNCERTAIN", "UNCERTAIN"]);
   });
 
@@ -128,7 +128,7 @@ describe("spend ledger: atomic reservations, reconciliation and failure handling
     const { guardedLiveCall, reserveSpend, settleSpend } = await import("@/features/ai-agent/spend");
     const { pricingFor } = await import("@/lib/openai/client");
     const org = await orgBySlug("nova-aesthetic-clinic");
-    const req = { kind: "RESPONSE" as const, model: MODEL, inputTokensUpperBound: 4_000, maxOutputTokens: 600 }; // bound 2,200
+    const req = { kind: "RESPONSE" as const, model: MODEL, inputTokensUpperBound: 4_000, maxOutputTokens: 600 }; // bound 5,700
     const rejected = Object.assign(new Error("bad request"), { status: 400 });
     await expect(guardedLiveCall({ orgId: org }, req, async () => { throw rejected; }, { capMicroUsd: 100_000 })).rejects.toBe(rejected);
     const timeout = Object.assign(new Error("Request timed out."), { name: "APIConnectionTimeoutError" });
@@ -136,8 +136,8 @@ describe("spend ledger: atomic reservations, reconciliation and failure handling
     const serverError = Object.assign(new Error("upstream"), { status: 502 });
     await expect(guardedLiveCall({ orgId: org }, req, async () => { throw serverError; }, { capMicroUsd: 100_000 })).rejects.toBe(serverError);
     let l = await ledger();
-    expect(l.rows.map((r) => [r.status, r.charged])).toEqual([["RELEASED", 0], ["UNCERTAIN", 2_200], ["UNCERTAIN", 2_200]]);
-    expect(l.committed).toBe(4_400);
+    expect(l.rows.map((r) => [r.status, r.charged])).toEqual([["RELEASED", 0], ["UNCERTAIN", 5_700], ["UNCERTAIN", 5_700]]);
+    expect(l.committed).toBe(11_400);
 
     // Abandoned: reserved, never settled (process died). A later reservation expires it but it stays charged.
     const abandoned = await reserveSpend({ orgId: org, kind: "RESPONSE", model: MODEL, microUsd: 1_000, capMicroUsd: 100_000, ttlMs: 1 });
@@ -145,12 +145,12 @@ describe("spend ledger: atomic reservations, reconciliation and failure handling
     await reserveSpend({ orgId: org, kind: "RESPONSE", model: MODEL, microUsd: 1, capMicroUsd: 100_000 });
     l = await ledger();
     expect(l.rows.find((r) => r.id === abandoned)).toMatchObject({ status: "EXPIRED", charged: 1_000 });
-    expect(l.committed).toBe(5_401);
+    expect(l.committed).toBe(12_401);
     // A late provider report still reconciles an expired reservation to its actual usage.
-    await settleSpend(abandoned, pricingFor(MODEL)!, { inputTokens: 400, outputTokens: 100 }); // 100 + 200 = 300
+    await settleSpend(abandoned, pricingFor(MODEL)!, { inputTokens: 400, outputTokens: 100 }); // 300 + 450 = 750
     l = await ledger();
-    expect(l.rows.find((r) => r.id === abandoned)).toMatchObject({ status: "SETTLED", charged: 300 });
-    expect(l.committed).toBe(4_701);
+    expect(l.rows.find((r) => r.id === abandoned)).toMatchObject({ status: "SETTLED", charged: 750 });
+    expect(l.committed).toBe(12_151);
   });
 
   it("reserves every tool-calling round separately and stops the turn when a later round does not fit", async () => {
@@ -158,9 +158,9 @@ describe("spend ledger: atomic reservations, reconciliation and failure handling
     await withService((tx) => tx`update ai_configurations set daily_request_budget = 100000, max_output_tokens = 600 where organization_id = ${org}`);
     const mock = new MockAgentProvider();
     let sent = 0;
-    // Each round reserves 2,200 (4,000 × 0.25 + 600 × 2). With 5,000 of the $0.01 cap already committed, two rounds
-    // fit (9,400) and the third is refused before it is sent.
-    await withService((tx) => tx`insert into private.ai_spend_days (day, committed_micro_usd) values ((now() at time zone 'UTC')::date, 5000)`);
+    // Each round reserves 5,700 (4,000 × 0.75 + 600 × 4.5). With 10,000 of the $0.025 cap already committed, two
+    // rounds fit (21,400) and the third (27,100) is refused before it is sent.
+    await withService((tx) => tx`insert into private.ai_spend_days (day, committed_micro_usd) values ((now() at time zone 'UTC')::date, 10000)`);
     const multiRound = {
       name: "openai" as const,
       model: MODEL,
@@ -177,6 +177,6 @@ describe("spend ledger: atomic reservations, reconciliation and failure handling
     const r = await withService((tx) => runAgentTurn(tx, { orgId: org, conversationId: null, contactId: null, channel: "WEBSITE", message: "What are your opening hours?", playground: true, provider: multiRound }));
     expect(sent).toBe(2);
     expect(r.outcome).toBe("BUDGET_EXCEEDED");
-    expect(await chargedTodayMicro()).toBe(9_400);
+    expect(await chargedTodayMicro()).toBe(21_400);
   });
 });

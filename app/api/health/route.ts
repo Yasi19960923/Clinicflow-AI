@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getAuthContext } from "@/lib/auth/context";
 import { can } from "@/lib/permissions";
 import { env, isDemoMode, liveMessagingAllowed } from "@/lib/env";
+import { modelStatus } from "@/lib/openai/client";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +24,8 @@ export async function GET() {
       const e = env();
       body.diagnostics = {
         dbLatencyMs: Date.now() - started, appMode: e.APP_MODE, demoMode: isDemoMode(), liveMessaging: liveMessagingAllowed(),
-        aiProvider: e.OPENAI_API_KEY ? "openai" : "mock", whatsapp: e.WHATSAPP_ACCESS_TOKEN ? "credentials-present" : "simulator", n8n: e.N8N_BASE_URL ? "configured" : "not-configured",
+        aiProvider: e.OPENAI_API_KEY ? (e.LIVE_AI_ORGANIZATION_IDS.length ? "openai-authorized-orgs-only" : "mock (no organization authorized)") : "mock",
+        aiModel: e.OPENAI_MODEL, aiModelStatus: modelStatus(e.OPENAI_MODEL), whatsapp: e.WHATSAPP_ACCESS_TOKEN ? "credentials-present" : "simulator", n8n: e.N8N_BASE_URL ? "configured" : "not-configured",
       };
     }
   } catch {

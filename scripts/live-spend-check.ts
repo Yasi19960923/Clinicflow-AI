@@ -2,10 +2,11 @@
  * Live check of the atomic AI spend controls against the real OpenAI API (operator tool, docs/hosted-preview-v0.5.0.md §8).
  *
  *   pnpm ai:spend-check --fake                                  # no network, no cost: exercises the same code path
- *   LIVE_SPEND_CHECK_CONFIRM=yes OPENAI_API_KEY=… pnpm ai:spend-check   # a few tiny paid requests (well under $0.01)
+ *   LIVE_SPEND_CHECK_CONFIRM=yes OPENAI_API_KEY=… pnpm ai:spend-check   # 3 tiny paid requests (well under $0.01)
  *
  * Fires SPEND_CHECK_PARALLEL (default 8) identical, tiny Responses API requests AT THE SAME TIME through
- * `guardedLiveCall`, under a temporary cap of SPEND_CHECK_CAP_USD (default $0.002) above today's committed spend.
+ * `guardedLiveCall`, under a temporary cap of SPEND_CHECK_CAP_USD (default $0.005 — with gpt-5.4-mini each request reserves about
+ * $0.0014, so 3 of 8 fit) above today's committed spend.
  * Only as many requests as fit under the cap may be sent; the rest must be refused before reaching OpenAI. Then it
  * compares the ledger with the usage OpenAI reported and prints the figures to compare with the OpenAI usage
  * dashboard. Runs against a LOCAL database only (the ledger of the operator machine), never against the preview.
@@ -15,8 +16,8 @@ import { closeDb, withLedger } from "@/lib/db";
 import { classifyDatabaseUrl } from "@/lib/db/target";
 import { env } from "@/lib/env";
 import { AppError } from "@/lib/api/errors";
-import { getOpenAI, pricingFor } from "@/lib/openai/client";
-import { guardedLiveCall, inputTokenUpperBound, maxRequestCostMicroUsd, type LiveRequest, type ReportedUsage } from "@/features/ai-agent/spend";
+import { getOpenAI, modelStatus, pricingFor } from "@/lib/openai/client";
+import { guardedLiveCall, inputTokenUpperBound, maxRequestCostMicroUsd, responseUsage, type LiveRequest, type ReportedUsage } from "@/features/ai-agent/spend";
 
 export type SpendCheckCall = (body: Record<string, unknown>) => Promise<ReportedUsage | null>;
 export type SpendCheckOptions = { model: string; parallel: number; capMicro: number; maxOutputTokens: number; call: SpendCheckCall };
@@ -34,7 +35,7 @@ export async function runSpendCheck(o: SpendCheckOptions) {
   const body = { model: o.model, input: "Reply with the single word OK.", max_output_tokens: o.maxOutputTokens, store: false };
   const req: LiveRequest = { kind: "RESPONSE", model: o.model, inputTokensUpperBound: inputTokenUpperBound(body), maxOutputTokens: o.maxOutputTokens };
   const bound = maxRequestCostMicroUsd(req);
-  if (!bound.ok) throw new Error(`Cannot bound a request to ${o.model} (${bound.reason}); add a verified price to PRICING_ASSUMPTIONS first.`);
+  if (!bound.ok) throw new Error(`Cannot bound a request to ${o.model} (${bound.reason}); add verified pricing to MODEL_PRICING first.`);
 
   const base = await committedToday();
   const cap = base + o.capMicro;
@@ -86,10 +87,10 @@ async function main() {
   };
   if (classifyDatabaseUrl(e.DATABASE_URL, process.env.DATABASE_TARGET) !== "local") fail("run this against a LOCAL database (pnpm db:reset first), never against the hosted preview.");
   const parallel = Number(process.env.SPEND_CHECK_PARALLEL ?? 8);
-  const capUsd = Number(process.env.SPEND_CHECK_CAP_USD ?? 0.002);
+  const capUsd = Number(process.env.SPEND_CHECK_CAP_USD ?? 0.005);
   if (!Number.isInteger(parallel) || parallel < 2 || parallel > 20) fail("SPEND_CHECK_PARALLEL must be an integer from 2 to 20.");
   if (!Number.isFinite(capUsd) || capUsd <= 0 || capUsd > 0.05) fail("SPEND_CHECK_CAP_USD must be > 0 and <= 0.05.");
-  if (!pricingFor(e.OPENAI_MODEL)) fail(`no pricing assumption for OPENAI_MODEL=${e.OPENAI_MODEL}; live calls to it are refused.`);
+  if (!pricingFor(e.OPENAI_MODEL)) fail(`no verified pricing for OPENAI_MODEL=${e.OPENAI_MODEL} (${modelStatus(e.OPENAI_MODEL)}); live calls to it are refused.`);
 
   let call: SpendCheckCall;
   if (fake) {
@@ -102,7 +103,7 @@ async function main() {
     const client = getOpenAI() ?? fail("OPENAI_API_KEY is not set.");
     call = async (body) => {
       const r = await client.responses.create(body as never);
-      return r.usage ? { inputTokens: r.usage.input_tokens, outputTokens: r.usage.output_tokens } : null;
+      return responseUsage(r.usage);
     };
   }
 

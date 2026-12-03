@@ -10,9 +10,23 @@ export const EMBEDDING_DIMENSIONS = 1536;
 
 export type EmbedContext = { orgId: string | null; correlationId?: string | null };
 
+/**
+ * The "space" a vector lives in. Vectors are only comparable within one space: a mock (hashed lexical) vector and an
+ * OpenAI vector share a dimension count but mean nothing to each other. Every chunk records its space and retrieval
+ * only compares a query with chunks of the same space (features/knowledge-base/retrieval.ts).
+ * Bump `version` whenever how vectors are produced changes (normalization, dimensions parameter, preprocessing).
+ */
+export type EmbeddingSpace = { provider: "openai" | "mock"; model: string; dimensions: number; version: string };
+
+export const MOCK_EMBEDDING_SPACE: EmbeddingSpace = { provider: "mock", model: "mock-hash-embedding-1536", dimensions: EMBEDDING_DIMENSIONS, version: "mock-hash-v1" };
+export const OPENAI_EMBEDDING_VERSION = "openai-v1";
+
+export const spaceKey = (s: EmbeddingSpace) => `${s.provider}:${s.model}:${s.dimensions}:${s.version}`;
+
 export interface EmbeddingProvider {
   readonly name: "openai" | "mock";
   readonly model: string;
+  readonly space: EmbeddingSpace;
   /** `ctx` attributes a paid request to the deployment-wide spend ledger (features/ai-agent/spend.ts). */
   embed(texts: string[], ctx: EmbedContext): Promise<{ vectors: number[][]; inputTokens: number }>;
 }
@@ -58,7 +72,8 @@ export function mockEmbed(text: string): number[] {
 
 export class MockEmbeddingProvider implements EmbeddingProvider {
   readonly name = "mock" as const;
-  readonly model = "mock-hash-embedding-1536";
+  readonly model = MOCK_EMBEDDING_SPACE.model;
+  readonly space = MOCK_EMBEDDING_SPACE;
   async embed(texts: string[], _ctx?: EmbedContext) {
     return { vectors: texts.map(mockEmbed), inputTokens: texts.reduce((s, t) => s + Math.ceil(t.length / 4), 0) };
   }

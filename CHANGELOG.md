@@ -2,14 +2,44 @@
 
 All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Dubai.
 
-## [Unreleased] — v0.5.0 hosted preview preparation (not deployed)
+## [Unreleased] — v0.5.0 hosted preview preparation, session security and AI model migration (PR #3; not deployed)
 ### Added
-- `docs/hosted-preview-v0.5.0.md`: step-by-step setup for Supabase Free, Vercel Hobby (`*.vercel.app`), OpenAI with a $5 budget, no hosted n8n (optional local n8n with the `minimal` profile), mock email. It records pricing and platform limits as checked on official pages through search on 2026-12-03, including the **`gpt-5-mini` shutdown on 2026-12-11** (a model decision is required before live AI).
-- `pnpm ai:spend-check` (`scripts/live-spend-check.ts`): fires parallel tiny requests under a temporary cap and checks the spend ledger against the usage OpenAI reports. It runs against a local database only, has a `--fake` mode, and live mode needs `LIVE_SPEND_CHECK_CONFIRM=yes`. Integration-tested with a fake provider; **not yet run against OpenAI**.
+- `docs/hosted-preview-v0.5.0.md`: step-by-step owner guide for Supabase Free, Vercel Hobby (`*.vercel.app`), OpenAI with $5 prepaid credits (no auto-recharge), no hosted n8n (optional local n8n with the `minimal` profile), mock email. Covers:
+  - the AI model configuration and official pricing references;
+  - budget safety requirements;
+  - Supabase setup, connection pooling and auth redirects;
+  - safe hosted migrations and the Vercel variables;
+  - remote smoke tests, demo-session verification and rollback.
+- **Verified pricing registry** `MODEL_PRICING` (`lib/openai/client.ts`). Each entry records the verification date (2026-12-03) and its official OpenAI sources:
+  - `gpt-5.4-mini`: $0.75 / $0.075 cached / $4.50 per 1M input / cached input / output tokens;
+  - `text-embedding-3-small`: $0.02 per 1M.
+- `DEPRECATED_MODELS` (`gpt-5-mini` and `gpt-5-mini-2025-08-07`, shutdown 2026-12-11).
+- `gpt-6.1-terra` is recorded as a future evaluation candidate. It is not enabled and not priced.
+- **Live-access gate** (`features/ai-agent/live-access.ts`): live AI requires an API key **and** the organization in `LIVE_AI_ORGANIZATION_IDS`, and is never granted to a demo sandbox. Anonymous visitors always get the mock. The assistant, knowledge search, indexing and the scheduler all use the same decision.
+- **Embedding spaces:** migration `20261204000100_knowledge_embedding_space.sql` records provider, model, dimensions and version on every knowledge chunk, with a check constraint and backfill.
+  - Retrieval only compares vectors within the querying provider's space, so mock vectors are never treated as OpenAI vectors.
+  - On a provider switch, the scheduler re-indexes stale documents through idempotent jobs (`features/knowledge-base/rebuild.ts`).
+  - Each document's chunks are swapped in one transaction.
+- `pnpm kb:verify`: a retrieval-quality check on the synthetic knowledge base. It runs 9 EN/AR questions and checks top-3 hit rate, vector-only results for OpenAI, no stale documents and no leaked drafts.
+- `pnpm ai:spend-check` (`scripts/live-spend-check.ts`): fires parallel tiny requests under a temporary cap and checks the spend ledger against the usage OpenAI reports.
+  - Default cap $0.005; with `gpt-5.4-mini`, 3 of 8 requests fit.
+  - Local database only; `--fake` mode; live mode needs `LIVE_SPEND_CHECK_CONFIRM=yes`.
+  - Integration-tested with a fake provider; **not yet run against OpenAI**.
+- The AI agent page shows a warning badge when the configured live model is refused. `/api/health` and `/api/integrations/health` report the model and its pricing status.
+### Changed
+- Default `OPENAI_MODEL`: `gpt-5-mini` → `gpt-5.4-mini`. A deprecated or unpriced model is refused before any request and reservation; the conversation is handed over, with no silent fallback.
+- Spend reservations:
+  - price input at the uncached rate;
+  - count reasoning tokens once, inside `output_tokens`;
+  - reserve every permitted SDK attempt (`OPENAI_SDK_MAX_RETRIES`, currently 0);
+  - reserve each tool round and each embedding request separately.
+- Default deployment-wide daily cap `OPENAI_DAILY_SPEND_CAP_USD`: 2 → **0.5**. Default live eval budget `EVAL_MAX_USD`: 0.25 → **1**. The eval cost shape includes attempts per request.
+- Documentation no longer claims that prepaid credits or OpenAI's hard limit are an instantaneous cutoff. They are backstops behind the app's own reservation ledger.
 ### Fixed
 - In demo mode, a missing `APP_SESSION_SECRET` fell back to the published dev-only secret even on a hosted database, which would have allowed forged sessions on a preview. The fallback is now local-only; a hosted database needs a secret of at least 32 characters.
+- Concurrent bookings for one slot could intermittently surface a raw PostgreSQL deadlock (40P01) instead of `SLOT_UNAVAILABLE`. Both outcomes of a conflicting write now map to `SLOT_UNAVAILABLE` (booking and reschedule). The concurrency test now runs three rounds.
 ### Tests
-- unit 175 → 178; integration 37 → 40.
+- unit 175 → 190; integration 37 → 49; SQL policy tests 4 → 5; evals 63/63 (mock); E2E 72/72; smoke 12/12 against a local production build; hosted-migration rehearsal 10/10.
 
 ## [0.4.0] — 2026-12-03 — cloud readiness (merged to `main` as `499a3ad`; not deployed)
 ### Added

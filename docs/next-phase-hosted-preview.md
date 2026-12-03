@@ -1,6 +1,6 @@
 # Next phase — hosted production preview (plan, not yet executed)
 
-> **v0.5.0 (2026-12-03):** the owner chose Supabase Free, Vercel Hobby, OpenAI with a $5 budget, no hosted n8n and mock email. The exact steps are in [`hosted-preview-v0.5.0.md`](hosted-preview-v0.5.0.md), which supersedes §3, §5 and §7 here for that configuration. **`gpt-5-mini` shuts down on 2026-12-11** (OpenAI deprecations page), so the live model must be decided first (that guide, §8.1).
+> **v0.5.0 (2026-12-03):** the owner chose Supabase Free, Vercel Hobby, OpenAI with a $5 budget, no hosted n8n and mock email. The exact steps are in [`hosted-preview-v0.5.0.md`](hosted-preview-v0.5.0.md), which supersedes §3, §5 and §7 here for that configuration. Since PR #3 the live model is **`gpt-5.4-mini`** (`gpt-5-mini` is deprecated, shutdown 2026-12-11), live AI is limited to organizations in `LIVE_AI_ORGANIZATION_IDS`, and the default daily cap is $0.50 (that guide, §1–§2).
 >
 > **Status:** planning document prepared after the v0.3.0 review (2026-12-03). **Nothing in this document has been provisioned.** Update for v0.4.0 (PR #2): the pre-deployment code tasks in §4 are implemented and tested locally; the step-by-step runbook is now [`deployment.md`](deployment.md), which takes precedence where the two differ. No account was created, no paid plan was purchased and no credential was requested. Every step that creates infrastructure, costs money or requires a credential is marked **🔒 AUTHORIZATION GATE** and must be approved by the project owner first.
 
@@ -90,7 +90,8 @@ openssl rand -base64 32   # INTEGRATION_ENCRYPTION_KEY (exactly 32 bytes) and N8
 | `N8N_BASE_URL` | `https://n8n.<your-domain>` | no | shown as configured in Automations |
 | `N8N_WEBHOOK_SECRET` | random | **yes** | HMAC for `/api/webhooks/n8n` |
 | `OPENAI_API_KEY` | project key (🔒 G4) | **yes** | leave empty until the live-AI step |
-| `OPENAI_MODEL` | `gpt-5-mini` (verify availability) | no | |
+| `OPENAI_MODEL` | `gpt-5.4-mini` (default; must be in `MODEL_PRICING`) | no | deprecated or unpriced models are refused |
+| `LIVE_AI_ORGANIZATION_IDS` | empty until live AI is authorized | no | comma-separated organization ids allowed to use live AI; demo sandboxes are always refused |
 | `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | no | 1536 dims — matches `vector(1536)` |
 | `OPENAI_MAX_OUTPUT_TOKENS` | `600` | no | |
 | `OPENAI_ORG_DAILY_BUDGET` | leave unset | no | declared in `lib/env.ts` but **not read by the app** (found in v0.4.0). The per-organization daily request budget is set in AI agent settings (`ai_configurations.daily_request_budget`); the deployment-wide cap is `OPENAI_DAILY_SPEND_CAP_USD` |
@@ -100,7 +101,7 @@ openssl rand -base64 32   # INTEGRATION_ENCRYPTION_KEY (exactly 32 bytes) and N8
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://<ref>.supabase.co` | no | **required** on a Supabase database (v0.4.0): Supabase Auth replaces the built-in password provider |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` | no (public) | sign-in / sign-up / recovery |
 | `SUPABASE_SECRET_KEY` | `sb_secret_…` | **yes** | server-only; Admin API for demo sandboxes and seeding — never exposed to the browser |
-| `OPENAI_DAILY_SPEND_CAP_USD` | `2` | no | deployment-wide estimated live spend per UTC day; `0` blocks live calls |
+| `OPENAI_DAILY_SPEND_CAP_USD` | `0.5` | no | deployment-wide estimated live spend per UTC day; `0` blocks live calls |
 | WhatsApp, email, social, Google, CRM keys | **unset** | — | simulators/mocks stay active |
 | `SEED_USER_PASSWORD` | **not set on Vercel** | — | only used on the operator's machine when seeding |
 
@@ -179,11 +180,11 @@ Figures come from third-party pricing summaries researched on 2026-12-03 (source
 | Supabase | Free — $0 (pauses when idle, no backups) | Pro — ~$25 (includes ~$10 compute credit for one Micro instance; daily backups, 7-day retention) |
 | Vercel | Hobby — $0 (non-commercial only) | Pro — ~$20 per seat |
 | n8n | Self-hosted on a small VPS — ~$5–15 | Self-hosted VPS ~$5–15 (or n8n Cloud Pro ~$60 with relaxed schedules) |
-| OpenAI (gpt-5-mini ≈ $0.25 / 1M input, $2 / 1M output; embeddings ≈ $0.02 / 1M) | ~$1–5 | hard cap $10–20 |
+| OpenAI (gpt-5.4-mini $0.75 / 1M input, $4.50 / 1M output; text-embedding-3-small $0.02 / 1M) | $5 prepaid (no auto-recharge) | hard cap $10–20 |
 | Domain | $0 (`*.vercel.app`) | optional ~$1–2 amortized |
 | **Total** | **≈ $6–20** | **≈ $55–80** (≈ $110–125 with n8n Cloud) |
 
-**Live AI evaluation cost estimate:** 63 eval cases × up to 3 model rounds × ~3,000 input + ~400 output tokens ≈ 0.6M input + 0.08M output tokens → **≈ $0.30 per full eval run**; re-embedding the synthetic knowledge base (≈ 50k tokens) ≈ $0.001.
+**Live AI evaluation cost estimate (gpt-5.4-mini):** 63 eval cases × up to 3 model rounds × ~3,500 input + ~400 output tokens ≈ 0.66M input + 0.08M output tokens → **≈ $0.85 per full eval run** (pessimistic estimate, not measured; cases stopped by the deterministic safety check cost nothing). That is close to the default $1 eval budget: each case reserves its worst case (≈ $0.10) before it runs, and a budget stop is reported as not a pass. Re-embedding the synthetic knowledge base (≈ 50k tokens) ≈ $0.001.
 
 ## 9. Production-preview smoke tests
 

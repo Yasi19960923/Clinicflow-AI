@@ -5,6 +5,9 @@ import { isRetryable } from "@/lib/queue/backoff";
 import { ProviderError } from "@/integrations/types";
 import { claimJobs, completeJob, failJob, type JobRow } from "@/features/automations/jobs";
 import { enqueueJob } from "@/features/automations/outbox";
+import { liveAccessFor } from "@/features/ai-agent/live-access";
+import { getEmbeddingProvider } from "@/features/knowledge-base/openai-embeddings";
+import { enqueueStaleReindex } from "@/features/knowledge-base/rebuild";
 import { recordExecution } from "@/features/automations/executions";
 import { getHandler, HandlerError, type Step } from "@/features/automations/handlers";
 
@@ -72,6 +75,8 @@ export async function runScheduler(opts: { orgId?: string; now?: Date } = {}): P
       ] as const) {
         if (await enqueueJob(tx, { orgId: o.id, jobType, workflowKey: wf, payload: {}, dedupKey: key })) scheduled++;
       }
+      // Re-index documents whose chunks are not in the organization's current embedding space (provider switched).
+      scheduled += await enqueueStaleReindex(tx, o.id, getEmbeddingProvider(await liveAccessFor(tx, o.id)).space);
     }
   });
   const summary = await runDueJobs({ orgId: opts.orgId, limit: 100 });

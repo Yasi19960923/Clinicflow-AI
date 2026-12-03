@@ -1,7 +1,7 @@
 {
   "aiAgent": {
     "title": "AI agent — Flow Assistant", "description": "Administrative assistant only. Medical, urgent and injection safety is enforced by deterministic rules before the model.",
-    "providerLive": "Provider: OpenAI ({model}) — implemented, not live-tested here", "providerMock": "Provider: mock (deterministic, demo mode)", "aiEnabled": "AI enabled", "aiDisabled": "AI disabled",
+    "providerLive": "Provider: OpenAI ({model}) — implemented, not live-tested here", "providerMock": "Provider: mock (deterministic, demo mode)", "providerRefused": "Live AI unavailable: {model} has no verified pricing or is deprecated — replies are handed over to staff", "aiEnabled": "AI enabled", "aiDisabled": "AI disabled",
     "safetyPrompt": "Safety prompt {version}", "kbBadge": "Knowledge base: {docs} published docs · {chunks} chunks", "intentsEnabled": "{n} intents enabled", "metrics": "AI metrics (last 30 days)",
     "kpiRequests": "AI requests", "kpiRequestsHint": "Excl. playground, 30d", "kpiReplied": "Replied", "kpiHandovers": "Handovers", "kpiRefusals": "Refusals", "kpiRefusalsHint": "Policy-blocked", "kpiTokens": "Tokens",
     "kpiCost": "Est. cost", "kpiCostLive": "Estimated from stored pricing assumptions", "kpiCostMock": "Mock: $0", "kpiLatency": "Avg latency", "ms": "{n} ms", "kpiFailures": "Tool / retrieval failures",

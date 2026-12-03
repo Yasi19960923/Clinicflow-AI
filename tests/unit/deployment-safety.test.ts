@@ -58,12 +58,28 @@ describe("session signing secret", () => {
 });
 
 describe("AI spend cap", () => {
-  it("defaults to $2/day and accepts 0 (blocks every live call)", () => {
+  it("defaults to $0.50/day and accepts 0 (blocks every live call)", () => {
     withEnv({ APP_MODE: "demo", OPENAI_DAILY_SPEND_CAP_USD: undefined });
-    expect(env().OPENAI_DAILY_SPEND_CAP_USD).toBe(2);
+    expect(env().OPENAI_DAILY_SPEND_CAP_USD).toBe(0.5);
     withEnv({ APP_MODE: "demo", OPENAI_DAILY_SPEND_CAP_USD: "0" });
     expect(env().OPENAI_DAILY_SPEND_CAP_USD).toBe(0);
     withEnv({ APP_MODE: "demo", OPENAI_DAILY_SPEND_CAP_USD: "-1" });
     expect(() => env()).toThrow();
+  });
+});
+
+describe("live AI model and access defaults", () => {
+  it("defaults to gpt-5.4-mini + text-embedding-3-small; the deprecated gpt-5-mini is not a default", () => {
+    withEnv({ APP_MODE: "demo", OPENAI_MODEL: undefined, OPENAI_EMBEDDING_MODEL: undefined });
+    expect(env().OPENAI_MODEL).toBe("gpt-5.4-mini");
+    expect(env().OPENAI_EMBEDDING_MODEL).toBe("text-embedding-3-small");
+  });
+  it("authorizes no organization for live AI unless listed", () => {
+    withEnv({ APP_MODE: "demo", LIVE_AI_ORGANIZATION_IDS: undefined });
+    expect(env().LIVE_AI_ORGANIZATION_IDS).toEqual([]);
+    withEnv({ APP_MODE: "demo", LIVE_AI_ORGANIZATION_IDS: " 10000000-0000-0000-0000-0000000000AA , ,10000000-0000-0000-0000-0000000000bb" });
+    expect(env().LIVE_AI_ORGANIZATION_IDS).toEqual(["10000000-0000-0000-0000-0000000000aa", "10000000-0000-0000-0000-0000000000bb"]);
+    withEnv({ APP_MODE: "demo", LIVE_AI_ORGANIZATION_IDS: "nova-aesthetic-clinic" });
+    expect(() => env()).toThrow(/LIVE_AI_ORGANIZATION_IDS/);
   });
 });

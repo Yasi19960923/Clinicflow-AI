@@ -5,6 +5,8 @@ import { requirePage } from "@/lib/auth/context";
 import { withUser } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { env } from "@/lib/env";
+import { liveAccessFor } from "@/features/ai-agent/live-access";
+import { modelStatus } from "@/lib/openai/client";
 import { pct, safeDivide } from "@/lib/utils";
 import { getAiStats, rangeFromPreset } from "@/features/analytics/queries";
 import { BASE_PROMPT_VERSION } from "@/features/ai-agent/prompt";
@@ -27,7 +29,9 @@ export default async function AiAgentPage() {
   const nf = new Intl.NumberFormat(locale === "ar" ? "ar-AE" : "en-AE");
   const range = rangeFromPreset("30d");
   const e = env();
-  const live = Boolean(e.OPENAI_API_KEY);
+  const access = await withUser(ctx.userId, (tx) => liveAccessFor(tx, ctx.orgId));
+  const live = access.live;
+  const refused = live && modelStatus(e.OPENAI_MODEL) !== "PRICED"; // fail closed: shown, never silently replaced
   const d = await withUser(ctx.userId, async (tx) => {
     const [cfg] = await tx<Array<{ ai_enabled: boolean; custom_instructions: string; default_language: "en" | "ar"; daily_request_budget: number; max_output_tokens: number; handover_on_repeated_unknown: number; enabled_intents: string[] }>>`select * from ai_configurations where organization_id = ${ctx.orgId}`;
     const monitor = can(ctx.role, "ai:monitor");
@@ -44,7 +48,7 @@ export default async function AiAgentPage() {
     <div className="mx-auto max-w-7xl">
       <PageHeader title={t("title")} description={t("description")} />
       <div className="mb-4 flex flex-wrap gap-2 text-xs">
-        <Badge tone={live ? "success" : "info"}><Bot className="size-3" />{live ? t("providerLive", { model: e.OPENAI_MODEL }) : t("providerMock")}</Badge>
+        <Badge tone={refused ? "warning" : live ? "success" : "info"}><Bot className="size-3" />{refused ? t("providerRefused", { model: e.OPENAI_MODEL }) : live ? t("providerLive", { model: e.OPENAI_MODEL }) : t("providerMock")}</Badge>
         <Badge tone={d.cfg?.ai_enabled ? "success" : "danger"}>{d.cfg?.ai_enabled ? t("aiEnabled") : t("aiDisabled")}</Badge>
         <Badge>{t("safetyPrompt", { version: BASE_PROMPT_VERSION })}</Badge>
         <Badge tone="primary">{t("kbBadge", { docs: d.kb?.published ?? 0, chunks: d.kb?.chunks ?? 0 })}</Badge>

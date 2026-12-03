@@ -22,14 +22,18 @@ async function setup() {
 describe("transactional booking engine", () => {
   it("lets exactly one of several concurrent bookings for the same slot succeed", async () => {
     const s = await setup();
-    const { slots } = await withService((tx) => getAvailableSlots(tx, s.orgId, { serviceId: s.service_id, branchId: s.branch_id, providerId: s.provider_id, days: 14, staffBooking: true }));
-    const slot = slots[10]!;
-    const results = await Promise.allSettled(s.contacts.slice(0, 5).map((c) => withUser(s.userId, (tx) =>
-      bookAppointment(tx, s.orgId, { contactId: c.id, serviceId: s.service_id, branchId: s.branch_id, providerId: slot.providerId, startsAt: slot.startsAt, status: "CONFIRMED" }, { userId: s.userId, source: "USER" }))));
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    for (const r of results.filter((x) => x.status === "rejected")) {
-      expect((r as PromiseRejectedResult).reason).toBeInstanceOf(AppError);
-      expect(((r as PromiseRejectedResult).reason as AppError).code).toBe("SLOT_UNAVAILABLE");
+    // Several rounds: concurrent writers to an exclusion constraint can also end in a PostgreSQL deadlock instead of an
+    // exclusion violation, which must surface as the same SLOT_UNAVAILABLE (it was an intermittent raw 40P01 before).
+    for (let round = 0; round < 3; round++) {
+      const { slots } = await withService((tx) => getAvailableSlots(tx, s.orgId, { serviceId: s.service_id, branchId: s.branch_id, providerId: s.provider_id, days: 14, staffBooking: true }));
+      const slot = slots[10]!; // re-read each round: the previous round's booking removes its slot and any overlapping ones
+      const results = await Promise.allSettled(s.contacts.slice(0, 6).map((c) => withUser(s.userId, (tx) =>
+        bookAppointment(tx, s.orgId, { contactId: c.id, serviceId: s.service_id, branchId: s.branch_id, providerId: slot.providerId, startsAt: slot.startsAt, status: "CONFIRMED" }, { userId: s.userId, source: "USER" }))));
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      for (const r of results.filter((x) => x.status === "rejected")) {
+        expect((r as PromiseRejectedResult).reason).toBeInstanceOf(AppError);
+        expect(((r as PromiseRejectedResult).reason as AppError).code).toBe("SLOT_UNAVAILABLE");
+      }
     }
   });
 

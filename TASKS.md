@@ -9,7 +9,7 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ Landing page with SEO (metadata, OG, JSON-LD, sitemap, robots)
 
 ## Data, auth, tenancy
-- ✅ 9 migrations, RLS on every table, composite tenant FKs, generated types
+- ✅ 10 migrations, RLS on every table, composite tenant FKs, generated types
 - ✅ Local auth (register/verify/login/reset/logout, revocable sessions) + dev mailbox
 - 🟡 Supabase Auth path: sign-in/up, `/auth/callback`, recovery, proxy session refresh, profile bootstrap (implemented, not live-tested)
 - ✅ Identity layer: users created/deleted only via local shim or Supabase Auth Admin API (stub-GoTrue integration tests); hosted DB tooling guards; `db:push:hosted` / `db:rehearse:hosted` (rehearsal verified locally with Supabase CLI 3.2.0)
@@ -25,7 +25,7 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 
 ## Scheduling
 - ✅ Availability engine (hours, breaks, holidays, time off, buffers, notice, horizon)
-- ✅ Book / reschedule / cancel / status transitions; exclusion constraint; concurrency tests
+- ✅ Book / reschedule / cancel / status transitions; exclusion constraint; concurrency tests (a PostgreSQL deadlock between concurrent writers now maps to `SLOT_UNAVAILABLE`, v0.5.0)
 - ✅ Calendar day/week/month/agenda
 
 ## Conversations & AI
@@ -35,7 +35,10 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ Flow Assistant: safety policy, tools, pending-action confirmation, mock provider; 63/63 evals
 - 🟡 OpenAI Responses API provider + embeddings (not live-tested)
 - ✅ Deployment-wide live spend cap (`OPENAI_DAILY_SPEND_CAP_USD`) enforced by atomic worst-case reservations shared by responses, tool rounds, embeddings, jobs and evals; concurrency-tested with parallel turns and reservations (fake live provider; **not live-tested against OpenAI**)
-- ✅ Live evals reserve a conservative per-case upper bound before every case (first included); fail-closed paths verified offline
+- ✅ Live evals reserve a conservative per-case upper bound before every case (first included); fail-closed paths verified offline; default eval budget $1
+- ✅ v0.5.0 model migration: default `gpt-5.4-mini` + `text-embedding-3-small` with a verified pricing registry (dates + official sources); deprecated `gpt-5-mini` and unpriced models fail closed; uncached input pricing, reasoning tokens counted once, retries reserved per attempt; daily cap default $0.50 (regression- and concurrency-tested offline; **gpt-5.4-mini not live-tested**)
+- ✅ Live AI only for organizations in `LIVE_AI_ORGANIZATION_IDS`, never for demo sandboxes; mock fully functional without a key
+- ✅ Knowledge embedding spaces (provider, model, dimensions, version): no cross-space retrieval, automatic re-index on provider switch, `pnpm kb:verify` retrieval check (mock verified; OpenAI run pending a key)
 - ✅ Knowledge base workflow, versions, indexing, retrieval preview
 - ⬜ Supabase Realtime in UI (polling used)
 
@@ -65,13 +68,14 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ Default branch → `main` (changed by the owner)
 
 ## Resume point
-v0.4.0 is merged to `main` (merge commit `499a3ad`, PR #2; post-merge CI green). v0.5.0 preparation is on the dev branch:
-- the hosted-preview setup guide [`docs/hosted-preview-v0.5.0.md`](docs/hosted-preview-v0.5.0.md) (Supabase Free, Vercel Hobby, OpenAI $5, no hosted n8n, mock email);
+v0.4.0 is merged to `main` (merge commit `499a3ad`, PR #2; post-merge CI green). v0.5.0 is in PR #3 ("Hosted preview preparation, session security and AI model migration"), not merged:
+- the hosted-preview setup guide [`docs/hosted-preview-v0.5.0.md`](docs/hosted-preview-v0.5.0.md) (Supabase Free, Vercel Hobby, OpenAI $5 without auto-recharge, no hosted n8n, mock email);
 - the hosted session-secret guard;
-- `pnpm ai:spend-check`.
+- the `gpt-5.4-mini` migration, budget protection, live-access gate and embedding spaces;
+- `pnpm ai:spend-check` and `pnpm kb:verify`.
 
 **Nothing is provisioned or deployed.** Next steps for the owner:
-1. Follow the guide §2–§5 to deploy with mock AI.
-2. Decide the live model (`gpt-5-mini` shuts down on 2026-12-11; guide §8.1).
-3. Then follow §8: verify prices, run the live spend check and a small live eval, enable live AI.
+1. Review and merge PR #3.
+2. Follow the guide §4–§7 to deploy with the mock AI and verify it.
+3. Then follow §10: configure the OpenAI project, run the live spend check, rebuild and verify the knowledge index, run the capped live evals, and authorize one organization.
 4. Record the results in `docs/testing.md`.

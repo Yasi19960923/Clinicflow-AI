@@ -107,6 +107,16 @@ async function scheduleReminders(tx: Tx, orgId: string, appointmentId: string, v
 }
 
 /**
+ * The only statement inside the booking/reschedule savepoint is the write checked by the exclusion constraint. When
+ * concurrent transactions write overlapping rows, PostgreSQL either reports the exclusion violation or, if each waits
+ * on the other's uncommitted row, aborts one of them with a deadlock. Both mean "another booking holds this time".
+ */
+function isSlotConflict(err: unknown): boolean {
+  const code = pgErrorCode(err);
+  return code === PG.EXCLUSION_VIOLATION || code === PG.DEADLOCK_DETECTED;
+}
+
+/**
  * Transactional booking. Availability is re-validated server-side and the
  * database exclusion constraint guarantees that concurrent requests for an
  * overlapping slot cannot both succeed.
@@ -140,7 +150,7 @@ export async function bookAppointment(tx: Tx, orgId: string, input: BookInput, a
     await tx`release savepoint book_attempt`;
   } catch (err) {
     await tx`rollback to savepoint book_attempt`;
-    if (pgErrorCode(err) === PG.EXCLUSION_VIOLATION) throw new AppError("SLOT_UNAVAILABLE", "That time was just booked by someone else. Please choose another slot.");
+    if (isSlotConflict(err)) throw new AppError("SLOT_UNAVAILABLE", "That time was just booked by someone else. Please choose another slot.");
     throw err;
   }
   await tx`insert into appointment_status_history (organization_id, appointment_id, from_status, to_status, changed_by, change_source)
@@ -188,7 +198,7 @@ export async function rescheduleAppointment(tx: Tx, orgId: string, appointmentId
     await tx`release savepoint reschedule_attempt`;
   } catch (err) {
     await tx`rollback to savepoint reschedule_attempt`;
-    if (pgErrorCode(err) === PG.EXCLUSION_VIOLATION) throw new AppError("SLOT_UNAVAILABLE", "The new time was just taken. Your original appointment is unchanged.");
+    if (isSlotConflict(err)) throw new AppError("SLOT_UNAVAILABLE", "The new time was just taken. Your original appointment is unchanged.");
     throw err;
   }
   await tx`insert into appointment_status_history (organization_id, appointment_id, from_status, to_status, changed_by, change_source, note)
