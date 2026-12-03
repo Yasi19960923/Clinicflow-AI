@@ -7,7 +7,7 @@
  * replaced by the case's actual charged cost from the spend ledger. If pricing is missing or a bound cannot be
  * computed, the run stops before sending anything more.
  */
-export const DEFAULT_EVAL_MAX_USD = 0.25;
+export const DEFAULT_EVAL_MAX_USD = 1;
 export const HARD_EVAL_MAX_USD = 5;
 
 export type LiveEvalSettings = { maxUsd: number; maxCases: number | null };
@@ -43,6 +43,8 @@ export type EvalCaseShape = {
   maxEmbeddingRequests: number;
   /** Upper bound on input tokens of one query embedding. */
   embeddingInputTokens: number;
+  /** HTTP attempts per paid request (automatic SDK retries + 1); every attempt may be billed. */
+  attemptsPerRequest: number;
 };
 
 function priced(p: Pricing | null | undefined): p is Pricing {
@@ -52,7 +54,8 @@ function priced(p: Pricing | null | undefined): p is Pricing {
 const cost = (p: Pricing, input: number, output: number) => Math.ceil((input * p.inputPerMTokMicroUsd + output * p.outputPerMTokMicroUsd) / 1_000_000);
 
 /**
- * Conservative worst-case cost of one eval case in micro-USD, or an error when it cannot be determined.
+ * Conservative worst-case cost of one eval case in micro-USD, or an error when it cannot be determined. Input is
+ * priced at the uncached rate; max output tokens include reasoning tokens; every permitted SDK attempt is counted.
  * Round r (0-based) re-sends everything before it: its input is bounded by the first request, plus every earlier
  * round's output carried forward (counted twice: once as the items themselves, once as slack for item framing and
  * re-sent encrypted reasoning), plus the tool results returned so far (at most one per earlier round).
@@ -61,7 +64,7 @@ export function evalCaseUpperBound(shape: EvalCaseShape, response: Pricing | nul
   if (!priced(response)) return { ok: false, error: "No pricing assumption for the response model." };
   if (shape.maxEmbeddingRequests > 0 && !priced(embedding)) return { ok: false, error: "No pricing assumption for the embedding model." };
   const nonNegInt = (n: number) => Number.isSafeInteger(n) && n >= 0;
-  if (!Object.values(shape).every(nonNegInt) || shape.firstRequestInputTokens === 0 || shape.maxRounds === 0) return { ok: false, error: "Invalid eval cost shape." };
+  if (!Object.values(shape).every(nonNegInt) || shape.firstRequestInputTokens === 0 || shape.maxRounds === 0 || shape.attemptsPerRequest < 1) return { ok: false, error: "Invalid eval cost shape." };
   let total = 0;
   for (let r = 0; r < shape.maxRounds; r++) {
     const toolResults = Math.min(r, shape.maxToolCalls);
@@ -69,7 +72,7 @@ export function evalCaseUpperBound(shape: EvalCaseShape, response: Pricing | nul
     total += cost(response, input, shape.maxOutputTokens);
   }
   if (shape.maxEmbeddingRequests > 0) total += shape.maxEmbeddingRequests * cost(embedding!, shape.embeddingInputTokens, 0);
-  return { ok: true, microUsd: Math.max(1, total) };
+  return { ok: true, microUsd: shape.attemptsPerRequest * Math.max(1, total) };
 }
 
 /** Sequential budget: reserve a case's upper bound before running it, then settle to its actual cost. */

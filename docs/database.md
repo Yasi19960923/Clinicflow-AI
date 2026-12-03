@@ -13,8 +13,10 @@ PostgreSQL 16 with `pgcrypto`, `btree_gist`, `vector` (pgvector) and `pg_trgm`. 
 | `…000600_rls` | Security-definer helpers `app.is_member`, `app.has_role`, `app.member_role`, `app.shares_org_with` (fixed `search_path`, no dynamic SQL, EXECUTE granted only to API roles), deny-by-default RLS + `FORCE ROW LEVEL SECURITY` on every table, role-specific policies, column-level protection of `encrypted_secrets`, grants |
 | `…000700_defaults_and_realtime` | Human-readable references (`L-000123`, `A-000123`), `supabase_realtime` publication |
 | `…000800_conversation_pending_actions` | Server-held AI pending actions + unknown-intent streak |
+| `20261203000100_ai_spend_ledger` | `private.ai_spend_days` / `private.ai_spend_reservations`: deployment-wide atomic AI spend ledger (service role only) |
+| `20261204000100_knowledge_embedding_space` | `knowledge_chunks.embedding_provider` / `embedding_dimensions` / `embedding_version` (with `embedding_model`: the chunk's embedding space), backfill, check constraint (known provider, dimensions = `vector_dims(embedding)`), space index |
 
-**Strategy:** never edit an applied migration; add a new one. Locally, `pnpm db:migrate` tracks applied versions in `cf_meta.schema_migrations`; on Supabase use `supabase db push`. Changing the embedding model/dimension requires a new migration altering `knowledge_chunks.embedding` and a re-index (publish documents again or run `knowledge_index` jobs).
+**Strategy:** never edit an applied migration; add a new one. Locally, `pnpm db:migrate` tracks applied versions in `cf_meta.schema_migrations`; on Supabase use `supabase db push`. Switching between providers or models of the same dimension (1536) needs no migration: each chunk records its embedding space, retrieval only compares vectors in the querying provider's space, and the scheduler re-indexes stale documents (`features/knowledge-base/rebuild.ts`). Changing the dimension still requires a new migration altering `knowledge_chunks.embedding`.
 
 ## Entity relationships (core)
 ```mermaid

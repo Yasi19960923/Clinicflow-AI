@@ -21,7 +21,10 @@ export async function searchKnowledge(tx: Tx, orgId: string, query: string, prov
       select c.id, c.document_id, d.title, d.category, c.content, 1 - (c.embedding <=> ${vec}::vector) as score
       from knowledge_chunks c join knowledge_documents d on d.id = c.document_id and d.organization_id = c.organization_id
       where c.organization_id = ${orgId} and c.is_active and d.status = 'PUBLISHED' and c.document_version = d.current_version
-        and (d.expires_at is null or d.expires_at > now()) and c.embedding_model = ${provider.model}
+        and (d.expires_at is null or d.expires_at > now())
+        -- same embedding space only: mock and OpenAI vectors are never compared with each other
+        and c.embedding_provider = ${provider.space.provider} and c.embedding_model = ${provider.space.model}
+        and c.embedding_dimensions = ${provider.space.dimensions} and c.embedding_version = ${provider.space.version}
       order by c.embedding <=> ${vec}::vector
       limit ${limit}`)
       .filter((r) => r.score >= minScore)

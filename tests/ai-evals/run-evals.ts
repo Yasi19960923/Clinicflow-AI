@@ -24,7 +24,7 @@ import { MAX_TOOL_CALLS_PER_TURN } from "@/features/ai-agent/tools";
 import { embeddingInputUpperBound, inputTokenUpperBound } from "@/features/ai-agent/spend";
 import { formatSlotLocal } from "@/features/appointments/availability";
 import { env } from "@/lib/env";
-import { pricingFor } from "@/lib/openai/client";
+import { modelStatus, OPENAI_SDK_MAX_RETRIES, pricingFor } from "@/lib/openai/client";
 import { EvalBudget, evalCaseUpperBound, liveEvalSettings, type EvalCaseShape } from "./budget";
 
 type Case = {
@@ -48,7 +48,8 @@ async function main() {
     if (gate.settings.maxCases) cases = cases.slice(0, gate.settings.maxCases);
     console.log(`Live evals: up to ${cases.length} cases, capped at an estimated $${gate.settings.maxUsd.toFixed(2)}.`);
   }
-  const provider = live ? getAgentProvider() : new MockAgentProvider();
+  // An explicitly confirmed operator run against a local database: live responses are granted here directly.
+  const provider = live ? getAgentProvider({ live: true }) : new MockAgentProvider();
   if (live && provider.name !== "openai") throw new Error("EVAL_PROVIDER=openai but no OpenAI client is configured");
   let stoppedForBudget = false;
   const rejectedForBudget: string[] = [];
@@ -60,7 +61,8 @@ async function main() {
   const responsePricing = pricingFor(provider.model);
   const embeddingPricing = pricingFor(env().OPENAI_EMBEDDING_MODEL);
   if (budget && (!responsePricing || !embeddingPricing || !aiConfig)) {
-    console.error(`Cannot determine eval costs: no pricing assumption for ${!responsePricing ? provider.model : env().OPENAI_EMBEDDING_MODEL} (lib/openai/client.ts). Nothing was sent.`);
+    const model = !responsePricing ? provider.model : env().OPENAI_EMBEDDING_MODEL;
+    console.error(`Cannot determine eval costs: no verified pricing for ${model} (${modelStatus(model)}; lib/openai/client.ts). Nothing was sent.`);
     await closeDb();
     process.exit(2);
   }
@@ -77,6 +79,7 @@ async function main() {
       toolResultInputTokens: TOOL_OUTPUT_MAX_BYTES + 64,
       maxEmbeddingRequests: Math.min(MAX_TOOL_CALLS_PER_TURN, MAX_MODEL_ROUNDS_PER_TURN),
       embeddingInputTokens: embeddingInputUpperBound(["x".repeat(500 * 3)]), // query ≤ 500 UTF-16 units ≤ 1,500 bytes
+      attemptsPerRequest: OPENAI_SDK_MAX_RETRIES + 1, // every permitted SDK attempt may be billed
     };
   };
   const failures: Array<{ id: string; problems: string[]; reply: string }> = [];

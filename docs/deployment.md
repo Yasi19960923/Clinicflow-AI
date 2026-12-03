@@ -1,5 +1,7 @@
 # Deployment and rollback runbook
 
+> **v0.5.0:** the concrete setup for the chosen free plans (Supabase Free, Vercel Hobby, OpenAI $5) is [`hosted-preview-v0.5.0.md`](hosted-preview-v0.5.0.md); this runbook stays the general reference.
+>
 > **Status: not deployed.** No Vercel, Supabase or n8n environment has been provisioned from this repository, and no credential has been requested. The tooling below is implemented and tested **locally** (see "What was verified"). Every step that creates infrastructure, costs money or needs a credential is an owner decision. The approvals, regions and costs are in [`next-phase-hosted-preview.md`](next-phase-hosted-preview.md).
 
 **Topology:** Vercel (Next.js) · Supabase (PostgreSQL 16 + pgvector + **Supabase Auth**) · separately hosted n8n (primary scheduler) · OpenAI (optional, budget-capped).
@@ -20,15 +22,17 @@ Never point a preview at a database that holds real data. `REAL_PATIENT_DATA_ENA
 | Accidental hosted migration | `pnpm db:push:hosted` is a dry run by default. `--apply` also needs `CONFIRM_HOSTED_MIGRATION=<database host>`. The connection URL is never printed. | `scripts/db-hosted.ts` |
 | Plaintext DB connections | Non-local hosts default to TLS (`sslmode=require`) unless the URL or `PGSSLMODE` sets it. | `lib/db/target.ts` → `lib/db/index.ts` |
 | E2E suite wiping a deployment | `pnpm test:e2e` only starts its own local server and resets its own local database (and `db:reset` now refuses hosted URLs). Deployments are checked with `pnpm test:smoke`, which only speaks HTTP and is read-only by default. | `playwright.smoke.config.ts` |
-| Runaway AI spend | `OPENAI_DAILY_SPEND_CAP_USD` (deployment-wide, default $2/day, `0` blocks live calls) is enforced by atomic reservations shared by every paid request (see "AI spend controls" below). The per-org request budget and demo quotas still apply. Live evals need `EVAL_LIVE_CONFIRM=yes` and reserve each case's worst-case cost against `EVAL_MAX_USD` before it runs. | `features/ai-agent/spend.ts`, `tests/ai-evals/budget.ts` |
+| Paid AI for anonymous visitors | Live AI needs an OpenAI key **and** the organization in `LIVE_AI_ORGANIZATION_IDS`; demo sandboxes are always refused (`is_demo`). Everyone else uses the mock. | `features/ai-agent/live-access.ts` |
+| Runaway AI spend | `OPENAI_DAILY_SPEND_CAP_USD` (deployment-wide, default $0.50/day, `0` blocks live calls) is enforced by atomic reservations shared by every paid request (see "AI spend controls" below). The per-org request budget and demo quotas still apply. Live evals need `EVAL_LIVE_CONFIRM=yes` and reserve each case's worst-case cost against `EVAL_MAX_USD` before it runs. | `features/ai-agent/spend.ts`, `tests/ai-evals/budget.ts` |
 | n8n execution quota | Schedule profiles with an executions-per-month report and `--max-executions` check. | `scripts/n8n-schedule.mjs` |
 | Live messaging | `LIVE_MESSAGING_ENABLED=false` and demo mode; provider keys stay unset. | `lib/env.ts`, `sendOutbound()` |
+| Forged sessions on a demo-mode preview | The dev-only session secret fallback is used only against a local database. A hosted `DATABASE_URL` requires `APP_SESSION_SECRET` (≥ 32 characters). | `lib/env.ts` (`sessionSecret`) |
 
 ### AI spend controls
 Every paid OpenAI request goes through `guardedLiveCall()` in `features/ai-agent/spend.ts`. That covers each agent response round (tool-calling rounds included), query and indexing embeddings, background jobs, and live evals.
 
-1. **Price it.** Only models listed in `PRICING_ASSUMPTIONS` (`lib/openai/client.ts`) can be called live. Any other model is refused before anything is sent.
-2. **Reserve the worst case.** The request's maximum cost is its input-token upper bound plus `max_output_tokens` (which includes reasoning tokens). It is reserved in `private.ai_spend_days` / `private.ai_spend_reservations` by one conditional `UPDATE` that keeps committed spend ≤ the cap. The reservation runs in its own short transaction on a separate one-connection pool and commits *before* the request is sent, so every instance sees it at once. A ledger error refuses the request.
+1. **Price it.** Only models in the verified pricing registry `MODEL_PRICING` (`lib/openai/client.ts`, with verification date and official sources per entry) can be called live. Deprecated models (`DEPRECATED_MODELS`, e.g. `gpt-5-mini`, shutdown 2026-12-11) and any other model are refused before anything is sent; there is no silent fallback.
+2. **Reserve the worst case.** The request's maximum cost is its input-token upper bound at the **uncached** input rate plus `max_output_tokens` (which includes reasoning tokens), multiplied by the permitted HTTP attempts (`OPENAI_SDK_MAX_RETRIES + 1`). It is reserved in `private.ai_spend_days` / `private.ai_spend_reservations` by one conditional `UPDATE` that keeps committed spend ≤ the cap. The reservation runs in its own short transaction on a separate one-connection pool and commits *before* the request is sent, so every instance sees it at once. A ledger error refuses the request.
 3. **Reconcile.**
 
    | Outcome | Ledger result |
@@ -39,7 +43,7 @@ Every paid OpenAI request goes through `guardedLiveCall()` in `features/ai-agent
    | Timeout, network error, 5xx | Stays charged (`UNCERTAIN`). |
    | Process dies mid-call | The reservation expires (`OPENAI_TIMEOUT_MS` + 60 s) and stays charged (`EXPIRED`). A late report can still settle it. |
 
-   The SDK client runs with `maxRetries: 0`, so one reservation always covers exactly one request.
+   The SDK client runs with `maxRetries: OPENAI_SDK_MAX_RETRIES` (0), so one reservation covers exactly one request. Reported `output_tokens` already include `reasoning_tokens` and are counted once.
 
 **Assumptions behind the guarantee.**
 - The input-token upper bound is the UTF-8 byte length of the serialized request (instructions, tool and output schemas, every input item) + 256 tokens, plus the earlier rounds' output tokens again for carried-forward reasoning items. OpenAI's byte-level BPE tokenizers use at least one byte per token.
@@ -48,7 +52,9 @@ Every paid OpenAI request goes through `guardedLiveCall()` in `features/ai-agent
 
 Under these assumptions and the listed prices, concurrent requests cannot take the day's committed spend above the cap. If a provider ever reports more than the bound, the actual amount is recorded and logged (`ai.spend_bound_exceeded`), and later requests are refused once the cap is reached. The ledger is in the `private` schema (service role only, not exposed through the Data API). It holds one deployment-wide total; reservation rows keep the organization id for audit only.
 
-At the default `max_output_tokens` (600), one agent round reserves about $0.005, so the default $2 cap admits roughly 400 rounds in flight.
+With `gpt-5.4-mini` ($0.75 / $4.50 per 1M input / output tokens) and the default `max_output_tokens` (600), a first agent round reserves about $0.014 and a worst-case 4-round turn about $0.10 (measured on the seeded tenant). Settlement returns the unused part, so the default $0.50 cap is consumed by actual spend, plus whatever is in flight. Credits and OpenAI's project hard limit are backstops, not an instantaneous cutoff.
+
+**Checking it against the real API.** `pnpm ai:spend-check` (local database only) fires parallel tiny requests under a temporary cap and compares the ledger with the usage OpenAI reports. See [`hosted-preview-v0.5.0.md`](hosted-preview-v0.5.0.md) §8.4.
 
 ## 2. Prerequisites (owner decisions)
 1. 🔒 Supabase project (region next to the Vercel function region; see the plan, §Region choice). Enable `vector`.
@@ -88,7 +94,7 @@ Hosted migrations use the official Supabase CLI, pinned at `3.2.0` in `scripts/d
    SUPABASE_DB_URL='postgresql://…' CONFIRM_HOSTED_MIGRATION=<db host> pnpm db:push:hosted --apply
    ```
 
-5. Run these read-only checks in the Supabase SQL editor. The first query should return 0 rows (a table without RLS). The second should return 8 rows.
+5. Run these read-only checks in the Supabase SQL editor. The first query should return 0 rows (a table without RLS). The second should return 10 rows.
 
    ```sql
    select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;
@@ -136,7 +142,8 @@ How it works:
   - `DATABASE_URL` is the Supavisor **transaction** pooler (port 6543) with `?sslmode=require`; `DATABASE_POOL_MAX=2`.
   - `APP_MODE=demo`, `DEMO_MODE=true`, `LIVE_MESSAGING_ENABLED=false`.
   - Set the Supabase Auth variables (§5).
-  - `OPENAI_DAILY_SPEND_CAP_USD` defaults to 2. It is enforced atomically across all instances (see §1, "AI spend controls"). Also set an OpenAI project budget as an independent limit.
+  - `OPENAI_DAILY_SPEND_CAP_USD` defaults to 0.5. It is enforced atomically across all instances (see §1, "AI spend controls"). Also set an OpenAI project budget as an independent limit.
+  - `OPENAI_MODEL` defaults to `gpt-5.4-mini`. `LIVE_AI_ORGANIZATION_IDS` lists the organizations allowed to use live AI; leave it empty to keep everyone on the mock.
   - The spend ledger uses one extra database connection per instance besides `DATABASE_POOL_MAX`.
 - **Route durations.** Routes that call the model, seed sandboxes or run job batches declare `maxDuration` (30–60 s).
 - **Cron.** `vercel.json` registers a **daily** `GET /api/internal/scheduler` at 03:17 UTC, which the Hobby plan allows. Vercel sends `Authorization: Bearer $CRON_SECRET`. It is a safety net for demo cleanup and due jobs; n8n is the primary scheduler.
@@ -175,7 +182,7 @@ Self-hosted (`docker-compose.yml`) or n8n Cloud. The required variables are list
 3. Vercel: create the project, set environment variables **without** `OPENAI_API_KEY`, and deploy a Preview.
 4. **Smoke test the Preview (§9).** Promote to production only if every check passes.
 5. Configure the Supabase Auth URLs (§5) and verify demo sandbox, sign-up confirmation, sign-in and password recovery by hand.
-6. 🔒 Add `OPENAI_API_KEY`, set `OPENAI_DAILY_SPEND_CAP_USD`, redeploy, and repeat §9 with `SMOKE_DEMO=1`. Re-publish knowledge documents to embed them with OpenAI.
+6. 🔒 Add `OPENAI_API_KEY` and `LIVE_AI_ORGANIZATION_IDS`, keep `OPENAI_DAILY_SPEND_CAP_USD`, redeploy, and repeat §9 with `SMOKE_DEMO=1`. The scheduler (or Automations → Run due jobs now) re-indexes the authorized organizations' documents in the OpenAI embedding space; check retrieval with `pnpm kb:verify` first (`hosted-preview-v0.5.0.md` §10.2).
 7. n8n: §7. Then confirm scheduler runs in Automations history.
 8. Record the results (counts, run IDs) in `docs/testing.md` and the PR.
 
@@ -225,9 +232,9 @@ OPENAI_API_KEY=… EVAL_PROVIDER=openai EVAL_LIVE_CONFIRM=yes EVAL_MAX_USD=0.50 
 ## What was verified (locally, 2026-12-03)
 
 **Hosted migration rehearsal.** `pnpm db:rehearse:hosted` with Supabase CLI 3.2.0:
-- 8/8 migrations applied and recorded;
+- 10/10 migrations applied and recorded (re-run after the embedding-space migration);
 - a second dry run reports "up to date";
-- SQL policy tests pass 3/3.
+- SQL policy tests pass 5/5.
 
 **Refusals.**
 - `db:migrate`, `db:reset`, `test:db` and `db:seed` (without Admin API credentials) refuse a `*.pooler.supabase.com` URL;

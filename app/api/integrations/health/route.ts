@@ -1,6 +1,7 @@
 import { authed, ok } from "@/lib/api/handler";
 import { withUser } from "@/lib/db";
 import { env, isDemoMode, liveMessagingAllowed } from "@/lib/env";
+import { modelStatus } from "@/lib/openai/client";
 
 /**
  * Integration status for the active organization. Distinguishes saved
@@ -15,7 +16,8 @@ export const GET = authed({ permission: "integrations:view" }, async (_req, ctx)
     demoMode: isDemoMode(),
     liveMessagingAllowed: liveMessagingAllowed(),
     platform: {
-      ai: e.OPENAI_API_KEY ? "openai-configured" : "mock",
+      ai: e.OPENAI_API_KEY ? (e.LIVE_AI_ORGANIZATION_IDS.length ? "openai-authorized-orgs-only" : "mock") : "mock",
+      aiModel: e.OPENAI_MODEL, aiModelStatus: modelStatus(e.OPENAI_MODEL),
       whatsapp: e.WHATSAPP_ACCESS_TOKEN && e.WHATSAPP_APP_SECRET ? "credentials-present" : "simulator",
       email: e.EMAIL_PROVIDER === "resend" && e.EMAIL_API_KEY ? "resend-configured" : "mock",
       n8n: e.N8N_BASE_URL ? "configured" : "not-configured",

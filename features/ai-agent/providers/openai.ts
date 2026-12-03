@@ -3,7 +3,7 @@ import type OpenAI from "openai";
 import type { ResponseCreateParamsNonStreaming, ResponseInputItem } from "openai/resources/responses/responses";
 import { agentDecisionJsonSchema, agentDecisionSchema } from "@/features/ai-agent/schemas";
 import { MAX_TOOL_CALLS_PER_TURN, toolJsonSchemas } from "@/features/ai-agent/tools";
-import { inputTokenUpperBound } from "@/features/ai-agent/spend";
+import { inputTokenUpperBound, responseUsage } from "@/features/ai-agent/spend";
 import type { AgentProvider, ProviderInput, ProviderOutput } from "@/features/ai-agent/providers/types";
 
 /** At most this many paid model requests per customer turn (each is reserved separately in the spend ledger). */
@@ -58,12 +58,13 @@ export class OpenAIAgentProvider implements AgentProvider {
         { kind: "RESPONSE", model: this.model, inputTokensUpperBound: inputTokenUpperBound(body, priorOutputBound), maxOutputTokens: input.maxOutputTokens },
         async () => {
           const r = await this.client.responses.create(body);
-          return { value: r, usage: r.usage ? { inputTokens: r.usage.input_tokens, outputTokens: r.usage.output_tokens } : null };
+          return { value: r, usage: responseUsage(r.usage) };
         },
       );
-      inputTokens += res.usage?.input_tokens ?? 0;
-      outputTokens += res.usage?.output_tokens ?? 0;
-      priorOutputBound += res.usage?.output_tokens ?? input.maxOutputTokens;
+      const used = responseUsage(res.usage); // output includes reasoning tokens; counted once
+      inputTokens += used?.inputTokens ?? 0;
+      outputTokens += used?.outputTokens ?? 0;
+      priorOutputBound += used?.outputTokens ?? input.maxOutputTokens;
       const calls = res.output.filter((o) => o.type === "function_call");
       if (calls.length === 0) {
         const parsed = agentDecisionSchema.safeParse(JSON.parse(res.output_text || "{}"));

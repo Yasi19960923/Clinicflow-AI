@@ -206,7 +206,7 @@ const handlers: Record<string, Handler> = {
 
   async knowledge_index(job, steps) {
     const r = await indexDocument(job.organization_id, String(job.payload.documentId ?? job.payload.aggregateId));
-    steps.push({ step: "generate_embeddings", status: "ok", detail: `${r.chunks} chunks (${r.model})` }, { step: "archive_outdated_chunks", status: "ok" });
+    steps.push({ step: "generate_embeddings", status: "ok", detail: `${r.chunks} chunks (${r.space})` }, { step: "archive_outdated_chunks", status: "ok" });
     return { output: r };
   },
 

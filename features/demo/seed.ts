@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import type postgres from "postgres";
 import { chunkDocument } from "@/features/knowledge-base/chunking";
-import { mockEmbed, toPgVector } from "@/features/knowledge-base/embeddings";
+import { MOCK_EMBEDDING_SPACE, mockEmbed, toPgVector } from "@/features/knowledge-base/embeddings";
 import { computeScore, type ScoringRule } from "@/features/leads/scoring";
 import { createRng, type Rng } from "@/lib/utils";
 import { LocalShimIdentityAdmin, STAFF_EMAIL_DOMAIN, type IdentityAdmin } from "@/lib/auth/identity";
@@ -450,7 +450,7 @@ export async function seedOrganization(tx: Tx, opts: SeedOptions): Promise<{ org
     kbVersions.push({ organization_id: orgId, document_id: id, version: 1, title: doc.title, body: doc.body, status: doc.status, edited_by: staffIds.manager ?? staffIds.owner });
     if (published) {
       chunkDocument(`${doc.title}\n\n${doc.body}`).forEach((content, idx) => {
-        kbChunks.push({ organization_id: orgId, document_id: id, document_version: 1, chunk_index: idx, content, language: doc.language, embedding: toPgVector(mockEmbed(content)), embedding_model: "mock-hash-embedding-1536" });
+        kbChunks.push({ organization_id: orgId, document_id: id, document_version: 1, chunk_index: idx, content, language: doc.language, embedding: toPgVector(mockEmbed(content)), embedding_model: MOCK_EMBEDDING_SPACE.model, embedding_provider: MOCK_EMBEDDING_SPACE.provider, embedding_dimensions: MOCK_EMBEDDING_SPACE.dimensions, embedding_version: MOCK_EMBEDDING_SPACE.version });
       });
     }
   }

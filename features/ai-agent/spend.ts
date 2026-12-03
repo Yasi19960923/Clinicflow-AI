@@ -3,7 +3,7 @@ import { asSystem, withLedger, type Tx } from "@/lib/db";
 import { AppError } from "@/lib/api/errors";
 import { env } from "@/lib/env";
 import { log, errorCode } from "@/lib/observability/logger";
-import { costMicroUsd, pricingFor, type ModelPricing } from "@/lib/openai/client";
+import { costMicroUsd, modelStatus, OPENAI_SDK_MAX_RETRIES, pricingFor, type ModelPricing } from "@/lib/openai/client";
 
 /**
  * Deployment-wide daily spend cap for LIVE OpenAI calls (OPENAI_DAILY_SPEND_CAP_USD; all organizations together;
@@ -11,8 +11,9 @@ import { costMicroUsd, pricingFor, type ModelPricing } from "@/lib/openai/client
  *
  * Every paid request — each agent response round (including tool-calling rounds), every query or indexing
  * embedding, background jobs and live evals — goes through `guardedLiveCall`:
- *  1. Price it: a model without an explicit pricing assumption is refused (fail closed).
- *  2. Reserve its worst-case cost (input-token upper bound + max output tokens) in a short, independently committed
+ *  1. Price it: a model without verified pricing (MODEL_PRICING) or a deprecated model is refused (fail closed).
+ *  2. Reserve its worst-case cost — input-token upper bound at the UNCACHED input rate + max output tokens (which
+ *     include reasoning tokens), times every permitted SDK attempt — in a short, independently committed
  *     transaction. The conditional UPDATE keeps committed spend <= cap, so concurrent requests on any number of
  *     instances cannot be admitted beyond the cap together. A ledger error refuses the request (fail closed).
  *  3. Send the request. Only then:
@@ -23,7 +24,7 @@ import { costMicroUsd, pricingFor, type ModelPricing } from "@/lib/openai/client
  *     - the process dies mid-call → the reservation expires and stays charged (EXPIRED).
  *
  * Guarantee: spend recorded for the day never exceeds the cap as long as each request's billed usage stays within
- * its declared upper bound under the pricing assumptions in lib/openai/client.ts. If a provider ever reports more
+ * its declared upper bound under the verified pricing in lib/openai/client.ts. If a provider ever reports more
  * than the bound, the actual amount is recorded (and logged), and further requests are refused once the cap is hit.
  * A cap of 0 blocks every live call. The mock providers never cost money and never touch the ledger.
  */
@@ -63,15 +64,31 @@ export function embeddingInputUpperBound(texts: string[]): number {
   return texts.reduce((n, t) => n + Buffer.byteLength(t, "utf8") + 8, 0);
 }
 
-/** Worst-case cost of a request, or an error when it cannot be priced or bounded (fail closed). */
-export function maxRequestCostMicroUsd(req: LiveRequest): { ok: true; microUsd: number; pricing: ModelPricing } | { ok: false; reason: string } {
+/**
+ * Worst-case cost of a call, or an error when it cannot be priced or bounded (fail closed). `attempts` is the number
+ * of HTTP attempts the SDK may make for one call (automatic retries + 1); each attempt may be billed.
+ */
+export function maxRequestCostMicroUsd(req: LiveRequest, attempts = OPENAI_SDK_MAX_RETRIES + 1): { ok: true; microUsd: number; pricing: ModelPricing } | { ok: false; reason: "MODEL_DEPRECATED" | "NO_PRICING" | "INVALID_BOUND" } {
+  const status = modelStatus(req.model);
+  if (status === "DEPRECATED") return { ok: false, reason: "MODEL_DEPRECATED" };
   const pricing = pricingFor(req.model);
   if (!pricing) return { ok: false, reason: "NO_PRICING" };
+  if (!Number.isSafeInteger(attempts) || attempts < 1) return { ok: false, reason: "INVALID_BOUND" };
   const intOk = (n: number) => Number.isSafeInteger(n) && n >= 0;
   if (!intOk(req.inputTokensUpperBound) || req.inputTokensUpperBound === 0 || !intOk(req.maxOutputTokens)) return { ok: false, reason: "INVALID_BOUND" };
   if (req.kind === "EMBEDDING" && req.maxOutputTokens !== 0) return { ok: false, reason: "INVALID_BOUND" };
-  const microUsd = Math.max(1, costMicroUsd(pricing, req.inputTokensUpperBound, req.maxOutputTokens));
+  const microUsd = attempts * Math.max(1, costMicroUsd(pricing, req.inputTokensUpperBound, req.maxOutputTokens));
   return { ok: true, microUsd, pricing };
+}
+
+/**
+ * Usage OpenAI reported for one Responses API call. `output_tokens` already includes reasoning tokens
+ * (`output_tokens_details.reasoning_tokens` is a subset), and `input_tokens` includes cached tokens — so neither detail
+ * is added again. Returns null for a missing or malformed report (the reservation then stays charged).
+ */
+export function responseUsage(u: { input_tokens?: unknown; output_tokens?: unknown } | null | undefined): ReportedUsage | null {
+  const ok = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
+  return u && ok(u.input_tokens) && ok(u.output_tokens) ? { inputTokens: u.input_tokens, outputTokens: u.output_tokens } : null;
 }
 
 /** Whether a failed request was definitively rejected by the provider before any billable work (HTTP 4xx except 408). */
@@ -140,8 +157,10 @@ export async function failSpend(id: string, err: unknown) {
 export async function guardedLiveCall<T>(ctx: SpendContext, req: LiveRequest, call: () => Promise<{ value: T; usage: ReportedUsage | null }>, opts: { capMicroUsd?: number } = {}): Promise<T> {
   const bound = maxRequestCostMicroUsd(req);
   if (!bound.ok) {
-    log.warn("ai.spend_unpriced", { model: req.model, reason: bound.reason });
-    throw new AppError("UNAVAILABLE", "Live AI is unavailable: the request cost cannot be bounded under the configured pricing.");
+    log.error("ai.spend_unpriced", { model: req.model, reason: bound.reason });
+    throw new AppError("UNAVAILABLE", bound.reason === "MODEL_DEPRECATED"
+      ? `Live AI is unavailable: ${req.model} is deprecated. Configure a supported model with verified pricing.`
+      : "Live AI is unavailable: the request cost cannot be bounded under the verified pricing.");
   }
   const id = await reserveSpend({ ...ctx, kind: req.kind, model: req.model, microUsd: bound.microUsd, capMicroUsd: opts.capMicroUsd });
   let out: { value: T; usage: ReportedUsage | null };

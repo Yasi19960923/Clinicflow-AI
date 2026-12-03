@@ -1,19 +1,19 @@
 # Testing
 
-All automated tests use synthetic data and mock providers — no paid API calls. Results below are from the v0.4.0 run on **2026-12-03** (PR #2, cloud readiness), re-run after the PR #2 review fixes in the build container (Node 22.23.5, PostgreSQL 16 + pgvector, Chromium via Playwright 1.63; n8n 2.49.9 on Node 24.23.0). Raw output was kept outside the repository; the counts below are copied from it.
+All automated tests use synthetic data and mock providers — no paid API calls. Results below are from the v0.5.0 run on **2026-12-03** (PR #3: hosted-preview preparation, session security, `gpt-5.4-mini` migration). The rows for build without env, hosted-tooling refusals, n8n, dependency audit and secret scan are carried over from the v0.4.0 run (PR #2) and were not repeated. The runs were in the build container (Node 22.23.5, PostgreSQL 16 + pgvector, Chromium via Playwright 1.63; n8n 2.49.9 on Node 24.23.0). Raw output was kept outside the repository; the counts below are copied from it.
 
 | Suite | Command | Scope | Result |
 |---|---|---|---|
 | Lint | `pnpm lint` | ESLint (next/core-web-vitals, typescript), `no-explicit-any` as error | ✅ 0 problems |
 | Types | `pnpm typecheck` | `tsc --noEmit`, strict + `noUncheckedIndexedAccess` | ✅ 0 errors |
-| Unit + security | `pnpm test` | 12 files: **atomic spend-ledger bounds and fail-closed pricing, live-eval per-case upper bound and budget, deployment safety switches, database target classifier, hosted-tooling policy, identity backend selection, synthetic-identity check, redirect sanitizer, TLS default, deployment-wide AI spend cap, live-eval gate and budget, n8n schedule profiles/calculator**, scoring, availability/timezones, messaging policy, AI safety + intents + schema + booking-claim guard, utilities, webhook signatures/challenge/parser, AES-GCM, timing-safe compare, SSRF, machine auth replay window, log redaction, **CSP builder (nonce, strict-dynamic, no unsafe-inline, nonce/origin validation)**, **i18n catalogs (identical EN/AR key sets, placeholders and rich-text tags, no untranslated Arabic values)** | ✅ **175/175** |
-| SQL policy | `pnpm test:db` | RLS on every public table; cross-tenant read/update/insert/link denial; forged org IDs; secret column privilege; role limits; exclusion constraint; append-only audit; uniqueness | ✅ **4/4 files** (incl. the AI spend ledger being service-role only) |
-| Integration (DB) | `pnpm test:integration` | Concurrent booking, idempotency, atomic reschedule, WhatsApp → AI → YES → booking journey, webhook dedup, handover lock, urgent guidance, opt-out, prompt injection, cross-tenant knowledge, queue claims/backoff/dead-letter/leases, RLS through the data layer, tenant-scoped retrieval, local auth, retention purge, **Supabase Auth Admin API identity path against a stub GoTrue server (sandbox users created/deleted only via the API, deletion after commit, real accounts kept, compensation on failure, wrong key rejected)**, **deployment-wide spend ledger: 10 parallel live turns under a cap that fits 4, 40 parallel reservations, shared response/embedding budget, multi-round refusal, release/uncertain/expired reconciliation, unpriced model fails closed**, **hosted Supabase behind a local alias refused by db tooling and the local-shim identity backend**, **demo isolation, expiry, AI quota** | ✅ **37/37** (9 files) |
+| Unit + security | `pnpm test` | 13 files: **v0.5.0: verified pricing registry (gpt-5.4-mini and text-embedding-3-small rates, verification dates and sources), deprecated `gpt-5-mini` and unpriced models rejected, uncached-input and per-attempt reservations, reasoning tokens counted once, $0.50 default cap, $1 eval default, live-access decision (key + allowlist, demo sandboxes refused) and allowlist parsing**, atomic spend-ledger bounds and fail-closed pricing, live-eval per-case upper bound and budget, deployment safety switches (incl. the session secret required on a hosted database), database target classifier, hosted-tooling policy, identity backend selection, synthetic-identity check, redirect sanitizer, TLS default, deployment-wide AI spend cap, live-eval gate and budget, n8n schedule profiles/calculator**, scoring, availability/timezones, messaging policy, AI safety + intents + schema + booking-claim guard, utilities, webhook signatures/challenge/parser, AES-GCM, timing-safe compare, SSRF, machine auth replay window, log redaction, **CSP builder (nonce, strict-dynamic, no unsafe-inline, nonce/origin validation)**, **i18n catalogs (identical EN/AR key sets, placeholders and rich-text tags, no untranslated Arabic values)** | ✅ **190/190** |
+| SQL policy | `pnpm test:db` | RLS on every public table; cross-tenant read/update/insert/link denial; forged org IDs; secret column privilege; role limits; exclusion constraint; append-only audit; uniqueness | ✅ **5/5 files** (incl. the AI spend ledger being service-role only and the knowledge embedding-space constraint) |
+| Integration (DB) | `pnpm test:integration` | Concurrent booking, idempotency, atomic reschedule, WhatsApp → AI → YES → booking journey, webhook dedup, handover lock, urgent guidance, opt-out, prompt injection, cross-tenant knowledge, queue claims/backoff/dead-letter/leases, RLS through the data layer, tenant-scoped retrieval, local auth, retention purge, **Supabase Auth Admin API identity path against a stub GoTrue server (sandbox users created/deleted only via the API, deletion after commit, real accounts kept, compensation on failure, wrong key rejected)**, **deployment-wide spend ledger: 10 parallel live turns under a cap that fits 4, 40 parallel reservations, shared response/embedding budget, multi-round refusal, release/uncertain/expired reconciliation, unpriced model fails closed**, **hosted Supabase behind a local alias refused by db tooling and the local-shim identity backend**, **demo isolation, expiry, AI quota**, **operator live spend check with a fake provider (parallel requests under a tiny cap, ledger vs reported usage, over-bound report caught, unpriced model refused)**, **v0.5.0: spend figures recomputed for gpt-5.4-mini; deprecated gpt-5-mini fails closed with no reservation and no fallback; embedding spaces (no cross-space match, stale detection, idempotent re-index jobs, constraint); live AI only for the allowlisted non-demo organization, demo sandboxes answered by the mock with no reservation, everything on the mock without a key; concurrent booking over three rounds** | ✅ **52/52** (12 files) |
 | AI evals | `pnpm db:reset && pnpm test:evals` | 63 cases (EN/AR) + global invariants | ✅ **63/63** (mock provider) |
 | Build | `pnpm build` | Next.js production build (all pages dynamic; `proxy.ts` registered) | ✅ |
-| E2E | `pnpm test:e2e` | See below | ✅ **72/72 (2.2 min)** |
+| E2E | `pnpm test:e2e` | See below | ✅ **72/72 (2.1 min)** |
 | Smoke (deployment) | `SMOKE_BASE_URL=http://localhost:3200 SMOKE_DEMO=1 pnpm test:smoke` | Non-destructive HTTP-only checks for a deployed preview, run against a local production build | ✅ **12/12** |
-| Hosted migration rehearsal | `pnpm db:rehearse:hosted` | Supabase CLI 3.2.0 `db push` into a disposable local DB (shim stands in for Supabase's auth schema), recorded versions 9/9, idempotent second dry run, then the SQL policy tests | ✅ **9/9 migrations, 4/4 SQL files** |
+| Hosted migration rehearsal | `pnpm db:rehearse:hosted` | Supabase CLI 3.2.0 `db push` into a disposable local DB (shim stands in for Supabase's auth schema), recorded versions 10/10, idempotent second dry run, then the SQL policy tests | ✅ **10/10 migrations, 5/5 SQL files** |
 | Hosted-tooling refusals | `DATABASE_URL=<*.pooler.supabase.com> pnpm tsx scripts/db.ts <cmd>` etc. | migrate/reset/test/seed refused for Supabase; reset refused for another remote host; `db:push:hosted` refuses localhost and `--apply` without confirmation; live evals refused without `EVAL_LIVE_CONFIRM` | ✅ all refused (exit 2) |
 | Build without env | `env -i PATH=… pnpm build` (no `.env.local`) | Vercel-like build with no variables/secrets | ✅ |
 | n8n structure | `N8N_NODES_BASE=… node scripts/validate-n8n-workflows.mjs` | Node types/versions exist in n8n-nodes-base, connections valid (regenerated `standard` profile) | ✅ **12/12** |
@@ -33,6 +33,24 @@ All automated tests use synthetic data and mock providers — no paid API calls.
 
 Additional manual probes (scripts kept outside the repo): 24 routes × {EN, AR} × {desktop 1366 px, mobile 412 px} with no overflow/console errors, and the axe scan repeated in **dark mode** (0 serious/critical).
 
+### v0.5.0 additional checks
+| Check | Command | Result |
+|---|---|---|
+| Spend check, fake provider | `pnpm ai:spend-check --fake` | ✅ `gpt-5.4-mini`, cap 5,000 micro-USD, bound 1,422 per request: 3 sent, 5 refused, all eight checks true |
+| Spend check with the deprecated model | `OPENAI_MODEL=gpt-5-mini pnpm ai:spend-check --fake` | ✅ refused before anything is sent (exit 2) |
+| Knowledge retrieval, mock | `pnpm kb:verify` | ✅ hit rate 0.78 ≥ 0.6 (mock threshold), 0 stale documents, no draft leaked. The OpenAI run (threshold 0.8, vector-only) is pending a key |
+| Reservation figures | measured on the seeded Nova tenant | first round $0.0140; worst-case 4-round turn $0.0994 (eval per-case bound) |
+
+**Not run:** any request to OpenAI (no key in this environment), any Supabase, Vercel or n8n deployment, Supabase Auth email flows.
+
+### v0.5.0 defects found while testing
+- `tests/integration/booking.test.ts` failed once in a full run: a raw PostgreSQL `deadlock detected` (40P01) instead of `SLOT_UNAVAILABLE` when five bookings for one slot ran concurrently. This is a real race. Concurrent writers to the exclusion constraint can wait on each other's uncommitted row, and PostgreSQL then aborts one with a deadlock instead of an exclusion violation. Fixed in `features/appointments/service.ts`: both outcomes inside the booking/reschedule savepoint map to `SLOT_UNAVAILABLE`. The test now runs three rounds of six concurrent bookings. The race is timing-dependent, so the strengthened test does not reproduce it on every run.
+
+- PR #3 review (Codex) findings were confirmed by new integration tests, which failed before the fixes and pass after them:
+  - the live-access lookup bypassed RLS;
+  - a mock → OpenAI → mock → OpenAI switch could never rebuild the index again (reused dedup key);
+  - the spend check could pass vacuously when every admitted call failed or reported no usage.
+
 ### v0.4.0 defects and gaps found while testing
 - Docs listed `OPENAI_ORG_DAILY_BUDGET` as an enforced per-org cap; nothing reads it (per-org budgets live in `ai_configurations`). Documented as unused; the new deployment-wide cap is `OPENAI_DAILY_SPEND_CAP_USD`.
 - Expired demo sandboxes stayed reachable until the cleanup job ran, and demo visitors could create permanent organizations through onboarding — both closed (the latter is asserted by the smoke suite).
@@ -49,10 +67,20 @@ Codex flagged two P2 issues; both reproduced first, then fixed:
   - A hosted project behind a local-looking alias (tunnel, hosts-file name, CNAME) was not caught by URL checks. `db:reset` exited 0 against a database carrying GoTrue's `auth.schema_migrations`, and the local-shim backend wrote `auth.users` there.
   - Demo sandbox playground turns did not count against the demo AI quota, and a sandbox reset refilled it.
 
+### v0.5.0 preparation (2026-12-03, after the v0.4.0 merge)
+- **Session secret on a hosted database.** In demo mode, a missing `APP_SESSION_SECRET` fell back to the published dev-only secret even when `DATABASE_URL` pointed at Supabase, so sessions on a hosted preview could have been forged. `tests/unit/deployment-safety.test.ts` failed on the unfixed code (2 of 3 new tests) and passes after: the fallback is now used only against a local database, and a hosted database needs a secret of at least 32 characters.
+- **`pnpm ai:spend-check`** (operator tool for checking the spend controls against the real API). Verified offline:
+  - `--fake` against the local database: 8 parallel requests, 3 sent and 5 refused under a $0.002 cap, all 6 checks passed;
+  - it refuses a Supabase URL, an unpriced model, and live mode without `LIVE_SPEND_CHECK_CONFIRM=yes` (exit 2).
+  - **The live run against OpenAI has not been performed** (no key in this environment).
+- Full local re-run after these changes: lint 0 problems, typecheck 0 errors, unit 178/178, integration 40/40, SQL 4/4, build ✅, E2E 72/72 (2.1 min).
+- **Demo sandbox footprint:** about 0.86 MB of database growth per sandbox (10 sandboxes created and cleaned up locally), used for the Supabase Free sizing in `docs/hosted-preview-v0.5.0.md`.
+
 ### Continuous integration (GitHub Actions)
 Workflow `.github/workflows/ci.yml` — jobs *Lint, typecheck, unit tests*; *DB policy, integration, AI evals, build, E2E* (since v0.4.0 also the hosted-migration rehearsal and the smoke suite against the CI production build); *Dependency audit & secret scan*. Triggers: push to `main`, `claude/**`, `feat/**`; `pull_request`; `workflow_dispatch`.
 - Actions are pinned by commit SHA. Every SHA was verified with `git ls-remote` against the upstream tag (the original v4-era pins all matched) and then upgraded to Node 24 releases at least two weeks old: checkout v7.0.1, setup-node v7.1.0, upload-artifact v7.0.2, pnpm/action-setup v6.1.1, gitleaks-action v3.0.0. `actionlint` 1.7.7: no issues.
-- Recorded runs: `main` @ `f630445` — all 3 jobs ✅ (run 46935111525); dev branch @ `2362f92` — all 3 jobs ✅ (run 46946660645). Latest results are on the pull request.
+- Recorded runs: `main` @ `f630445` — all 3 jobs ✅ (run 46935111525); dev branch @ `2362f92` — all 3 jobs ✅ (run 46946660645).
+- **v0.4.0 release:** PR #2 head `55be63d` — all 3 jobs ✅; merged to `main` as merge commit `499a3ad`. Post-merge: `main` @ `499a3ad` — all 3 jobs ✅ (run 47096064634); dev branch @ `499a3ad` — all 3 jobs ✅ (run 47096105662).
 - Earlier "0 workflows" observation: GitHub registered the workflow after `main` was pushed; subsequent pushes triggered runs (sometimes with a delay; superseded runs are cancelled by the concurrency group).
 - A manual (`workflow_dispatch`) run scans the **full history** with gitleaks and initially reported 10 findings — all synthetic (automation workflow keys such as `wf04_appointment_reminder`, a documented placeholder and two test-only values). They are allowlisted by exact match in `.gitleaks.toml`.
 

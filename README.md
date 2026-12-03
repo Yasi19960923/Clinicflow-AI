@@ -128,7 +128,23 @@ See [`n8n/README.md`](n8n/README.md). `docker compose up -d` starts a pinned n8n
 Demo mode uses the simulator (`/demo`), which builds Meta-shaped webhook payloads and runs them through the same parser and pipeline as `/api/webhooks/whatsapp`. To go live you need a verified Meta business, a WhatsApp Business Account, approved templates, `WHATSAPP_*` credentials, the webhook URL subscribed in Meta, the phone number ID saved in Settings → Integrations, and `LIVE_MESSAGING_ENABLED=true` with `APP_MODE=production`. See [`docs/integrations.md`](docs/integrations.md).
 
 ### OpenAI
-Without `OPENAI_API_KEY`, Flow Assistant uses a deterministic mock provider that calls the same tools. With a key, it uses the Responses API (structured JSON output, function tools, `store: false`, bounded tool loop). Verify `OPENAI_MODEL` availability before deploying. Estimated costs use stored pricing assumptions. Live spend is capped deployment-wide by `OPENAI_DAILY_SPEND_CAP_USD` (default $2/day). Every paid request, tool rounds and embeddings included, atomically reserves its worst-case cost before it is sent, so concurrent requests cannot exceed the cap under the documented pricing assumptions (see `docs/deployment.md`). Live eval runs need `EVAL_LIVE_CONFIRM=yes` and reserve each case's upper bound against `EVAL_MAX_USD`.
+Flow Assistant runs on a deterministic **mock provider** by default. The mock calls the same tools and needs no key.
+
+Live AI uses the Responses API (structured JSON output, function tools, `store: false`, bounded tool loop) with `gpt-5.4-mini` and `text-embedding-3-small`. It is used only when all three hold:
+- `OPENAI_API_KEY` is set;
+- the organization is listed in `LIVE_AI_ORGANIZATION_IDS`;
+- the organization is not a public demo sandbox.
+
+Anonymous demo visitors always get the mock.
+
+Spend controls:
+- **Fail closed.** Models must be in the verified pricing registry (`MODEL_PRICING` in `lib/openai/client.ts`, with verification dates and official sources). Deprecated models such as `gpt-5-mini` (shutdown 2026-12-11) and unpriced models are refused before any request; there is no silent fallback.
+- **Atomic reservation.** Every paid request (tool rounds, embeddings and retries included) reserves its worst-case cost, at the uncached input rate with reasoning tokens inside the output limit, before it is sent. The reservation is made against the deployment-wide daily cap `OPENAI_DAILY_SPEND_CAP_USD` (default $0.50), so concurrent requests cannot exceed the cap under the recorded prices.
+- **Live evals** need `EVAL_LIVE_CONFIRM=yes` and are capped by `EVAL_MAX_USD` (default $1).
+
+Knowledge chunks record their embedding space (provider, model, dimensions, version), so mock and OpenAI vectors are never compared. Switching provider re-indexes documents, and `pnpm kb:verify` checks retrieval quality.
+
+None of this has been run against OpenAI yet. See [`docs/hosted-preview-v0.5.0.md`](docs/hosted-preview-v0.5.0.md) §1–§2 and §10.
 
 ## Testing
 | Command | What it covers |
@@ -141,11 +157,12 @@ Without `OPENAI_API_KEY`, Flow Assistant uses a deterministic mock provider that
 | `pnpm build && pnpm test:e2e` | Playwright against a production build: desktop + mobile journeys, **Arabic/RTL checks and an axe-core WCAG 2.1 A/AA scan of 22 routes in EN and AR**, nonce-CSP tests |
 | `SMOKE_BASE_URL=… pnpm test:smoke` | Non-destructive smoke tests for a deployed preview (HTTP only, read-only unless `SMOKE_DEMO=1`) |
 | `pnpm db:rehearse:hosted` | Supabase CLI migration push into a disposable local DB + SQL policy tests |
+| `pnpm ai:spend-check --fake` / `pnpm kb:verify` | Spend-ledger check against reported usage (live mode needs a key and confirmation) / knowledge retrieval-quality check |
 
 Latest recorded results: [`docs/testing.md`](docs/testing.md) and [`docs/final-audit.md`](docs/final-audit.md).
 
 ## Deployment
-Vercel (app) + Supabase (Postgres/Auth) + separately hosted n8n. Runbook with guarded migrations, smoke tests and rollback: [`docs/deployment.md`](docs/deployment.md); plan, costs and authorization gates: [`docs/next-phase-hosted-preview.md`](docs/next-phase-hosted-preview.md). **No deployment has been performed or verified from this repository.**
+Vercel (app) + Supabase (Postgres/Auth) + separately hosted n8n. Runbook with guarded migrations, smoke tests and rollback: [`docs/deployment.md`](docs/deployment.md); plan, costs and authorization gates: [`docs/next-phase-hosted-preview.md`](docs/next-phase-hosted-preview.md); v0.5.0 step-by-step setup for Supabase Free, Vercel Hobby and a $5 OpenAI budget: [`docs/hosted-preview-v0.5.0.md`](docs/hosted-preview-v0.5.0.md). **No deployment has been performed or verified from this repository.**
 
 ## Security approach
 Defense in depth: server-side permission checks **and** RLS; validated memberships instead of client org IDs; verified and de-duplicated webhooks; HMAC + timestamp machine auth; deterministic AI safety; encrypted integration secrets; per-request **nonce-based CSP** (no inline scripts) and security headers; DB-backed rate limits; redacted logs; append-only audit log. Details: [`SECURITY.md`](SECURITY.md), [`docs/threat-model.md`](docs/threat-model.md).
