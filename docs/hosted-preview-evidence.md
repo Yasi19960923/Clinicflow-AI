@@ -16,6 +16,8 @@
 | AI | **mock provider**. `OPENAI_API_KEY` and `LIVE_AI_ORGANIZATION_IDS` are **not set**. |
 | CI for the deployed commit | GitHub Actions run `47106828491` on `main`: all 3 jobs succeeded |
 
+**Redeployment after the evidence merge (PR #4):** `main` @ `efb8206a766a65306f2a2f51cadbfbd83daf067f` was deployed automatically as `dpl_E4hKqg3Wm7kQuBdaW4yaaTQzXBuZ` (production, `fra1`, READY). Post-merge CI run `47147967532` succeeded, `/api/health` returned 200, and the remote smoke suite passed **12/12** (24.3 s) against it. The application code is unchanged from `f42948f`, so the live QA results below apply.
+
 Earlier deployments in the same project (kept for rollback history):
 - `dpl_ETitwBuAFGdnN99xCAE91DrihzoZ` — the first build, in the default region `iad1`.
 - `dpl_BjXa25VWUVtTqduvECzmPdtdXLjH` — `fra1`, demo creation failed. Supabase rejected the stored server key with `UNAUTHORIZED_INVALID_API_KEY`. The owner generated a new secret key and replaced it in Vercel; no code change was needed.
