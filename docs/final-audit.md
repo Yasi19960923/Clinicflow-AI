@@ -12,7 +12,7 @@ Independent-style review of the repository at the end of this development sessio
 | `pnpm test:integration` | 18/18 passed (4 files) |
 | `pnpm db:reset && pnpm test:evals` | 63/63 passed (mock provider) |
 | `pnpm build` | pass |
-| `pnpm test:e2e` | 71/71 passed (desktop + mobile, EN + AR, axe, CSP, chart hover/touch/focus) |
+| `pnpm test:e2e` | 72/72 passed (desktop + mobile, EN + AR, axe, CSP, chart hover/touch/focus, Arabic notifications) |
 | `pnpm audit --prod` | no known vulnerabilities |
 | `gitleaks detect` (full history) | no leaks with `.gitleaks.toml` (exact-match allowlist of synthetic values) |
 | n8n validator / WF01 | 12/12 valid; WF01 8/8 end-to-end checks in a local n8n 2.49.9 with a per-run demo credential |

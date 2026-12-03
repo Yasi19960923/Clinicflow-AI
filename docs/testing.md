@@ -11,7 +11,7 @@ All automated tests use synthetic data and mock providers — no paid API calls.
 | Integration (DB) | `pnpm test:integration` | Concurrent booking, idempotency, atomic reschedule, WhatsApp → AI → YES → booking journey, webhook dedup, handover lock, urgent guidance, opt-out, prompt injection, cross-tenant knowledge, queue claims/backoff/dead-letter/leases, RLS through the data layer, tenant-scoped retrieval, local auth, retention purge | ✅ **18/18** |
 | AI evals | `pnpm db:reset && pnpm test:evals` | 63 cases (EN/AR) + global invariants | ✅ **63/63** (mock provider) |
 | Build | `pnpm build` | Next.js production build (all pages dynamic; `proxy.ts` registered) | ✅ |
-| E2E | `pnpm test:e2e` | See below | ✅ **71/71** (1.9 min) |
+| E2E | `pnpm test:e2e` | See below | ✅ **72/72** (1.9 min) |
 | n8n structure | `N8N_NODES_BASE=… node scripts/validate-n8n-workflows.mjs` | Node types/versions exist in n8n-nodes-base, connections valid | ✅ **12/12** |
 | n8n WF01 end to end | `node scripts/n8n-local-verify.mjs` | Header-auth webhook in a real local n8n → signed internal API → ClinicFlow pipeline | ✅ **8/8 checks** (see `n8n/README.md`) |
 | Dependency audit | `pnpm audit --prod` | Production dependencies | ✅ no known vulnerabilities |
@@ -21,6 +21,7 @@ All automated tests use synthetic data and mock providers — no paid API calls.
 - **setup** — one authenticated session shared by the specs (keeps the suite under the production login rate limits instead of weakening them).
 - **Desktop journeys** — landing/SEO; unauthenticated API/webhook/internal rejection; security headers incl. nonce CSP; demo → simulated WhatsApp booking → inbox → appointment; clinical handover → human reply; scenarios E–H; lead create + pipeline move; book/reschedule/cancel; retrieval + playground; dead-letter retry; Arabic switch; viewer 403; widget → WEBSITE lead; register → verify → onboarding.
 - **Arabic / RTL + accessibility (44 tests)** — 22 routes (2 public + 20 dashboard pages/tabs) × EN and AR: `lang`/`dir`, an `h1` (Arabic script in AR), no horizontal overflow, no console errors (so no CSP violations), and an **axe-core WCAG 2.1 A/AA scan with zero serious/critical violations**.
+- **Arabic notifications** — the bell menu keeps each notification's original title and body under the translated category heading.
 - **CSP** — every `<script>` carries the per-request nonce and nonces differ per request; a parser-inserted inline script injected into the served HTML (stored-XSS simulation) is blocked and reported.
 - **Charts (EN + AR)** — Recharts tooltips appear on hover (dashboard trend + status, analytics trend); the visual chart stays `aria-hidden` and nothing inside it is focusable (60-step Tab walk); the keyboard-accessible table toggle still works.
 - **Mobile (Pixel 7)** — EN drawer + inbox without overflow; AR: drawer anchored to the right edge, 9 routes with Arabic headings and no overflow; chart tooltip responds to touch in EN and AR.
@@ -47,6 +48,7 @@ Workflow `.github/workflows/ci.yml` — jobs *Lint, typecheck, unit tests*; *DB 
 10. (Round 2, axe) Focusable chart SVGs inside `aria-hidden` wrappers; `aria-label`s on the bell/account/wordmark that didn't contain the visible text.
 11. (Round 2, overflow probe) Grid items expanded past the viewport on phones; `sr-only` table header cells escaped their scroll container and widened the page.
 13. (PR #1 review, Codex P2) Making the visual chart `inert` (to satisfy axe `aria-hidden-focus`) also blocked pointer events, so hover/touch tooltips stopped working → removed `inert`; focus stays out via Recharts `accessibilityLayer={false}`. Regression tests failed before the fix (6/6 hover/touch) and pass after.
+14. (PR #1 review, Codex P2) The Arabic notifications menu replaced the body with the original title, hiding details such as metrics and retry guidance → heading, title and body are all shown; regression test added.
 12. (Round 2, CSP test) The test for blocked inline scripts first used DevTools injection, which `'strict-dynamic'` trusts — replaced with a realistic parser-inserted injection.
 
 ## Limitations of the test evidence
