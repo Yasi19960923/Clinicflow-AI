@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { classifyDatabaseUrl } from "@/lib/db/target";
 
 /**
  * Server-side environment validation. The application must boot in demo mode
@@ -109,10 +110,20 @@ export function resetEnvCache() {
   cached = undefined;
 }
 
+/**
+ * Session signing key. The public dev-only fallback is used only against a LOCAL database: a deployment whose
+ * DATABASE_URL points at Supabase or any other remote host (e.g. a demo-mode hosted preview) must set a real
+ * APP_SESSION_SECRET of at least 32 characters, otherwise anyone could forge sessions with the published fallback.
+ */
 export function sessionSecret(): string {
   const e = env();
-  if (e.APP_SESSION_SECRET) return e.APP_SESSION_SECRET;
+  const hosted = classifyDatabaseUrl(e.DATABASE_URL, process.env.DATABASE_TARGET) !== "local";
+  if (e.APP_SESSION_SECRET) {
+    if (hosted && e.APP_SESSION_SECRET.length < 32) throw new Error("APP_SESSION_SECRET must be at least 32 characters on a hosted database");
+    return e.APP_SESSION_SECRET;
+  }
   if (e.APP_MODE === "production") throw new Error("APP_SESSION_SECRET is required in production");
+  if (hosted) throw new Error("APP_SESSION_SECRET is required when DATABASE_URL is not a local database");
   return DEV_ONLY_SECRET;
 }
 

@@ -145,7 +145,7 @@ Without `OPENAI_API_KEY`, Flow Assistant uses a deterministic mock provider that
 Latest recorded results: [`docs/testing.md`](docs/testing.md) and [`docs/final-audit.md`](docs/final-audit.md).
 
 ## Deployment
-Vercel (app) + Supabase (Postgres/Auth) + separately hosted n8n. Runbook with guarded migrations, smoke tests and rollback: [`docs/deployment.md`](docs/deployment.md); plan, costs and authorization gates: [`docs/next-phase-hosted-preview.md`](docs/next-phase-hosted-preview.md). **No deployment has been performed or verified from this repository.**
+Vercel (app) + Supabase (Postgres/Auth) + separately hosted n8n. Runbook with guarded migrations, smoke tests and rollback: [`docs/deployment.md`](docs/deployment.md); plan, costs and authorization gates: [`docs/next-phase-hosted-preview.md`](docs/next-phase-hosted-preview.md); v0.5.0 step-by-step setup for Supabase Free, Vercel Hobby and a $5 OpenAI budget: [`docs/hosted-preview-v0.5.0.md`](docs/hosted-preview-v0.5.0.md). **No deployment has been performed or verified from this repository.**
 
 ## Security approach
 Defense in depth: server-side permission checks **and** RLS; validated memberships instead of client org IDs; verified and de-duplicated webhooks; HMAC + timestamp machine auth; deterministic AI safety; encrypted integration secrets; per-request **nonce-based CSP** (no inline scripts) and security headers; DB-backed rate limits; redacted logs; append-only audit log. Details: [`SECURITY.md`](SECURITY.md), [`docs/threat-model.md`](docs/threat-model.md).

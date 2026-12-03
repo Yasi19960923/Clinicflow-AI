@@ -1,6 +1,6 @@
 /** Deployment safety switches that a hosted preview relies on (docs/deployment.md §2). */
 import { afterEach, describe, expect, it } from "vitest";
-import { env, liveMessagingAllowed, resetEnvCache } from "@/lib/env";
+import { env, liveMessagingAllowed, resetEnvCache, sessionSecret } from "@/lib/env";
 
 const saved = { ...process.env };
 function withEnv(vars: Record<string, string | undefined>) {
@@ -32,6 +32,28 @@ describe("real patient data", () => {
   it("refuses to start when REAL_PATIENT_DATA_ENABLED is true", () => {
     withEnv({ APP_MODE: "demo", REAL_PATIENT_DATA_ENABLED: "true" });
     expect(() => env()).toThrow(/REAL_PATIENT_DATA_ENABLED/);
+  });
+});
+
+describe("session signing secret", () => {
+  const pooler = "postgresql://postgres.abcdefghijklmnopqrst:pw@aws-0-eu-central-1.pooler.supabase.com:6543/postgres";
+  it("uses the dev-only fallback only against a local database", () => {
+    withEnv({ APP_MODE: "demo", APP_SESSION_SECRET: undefined, DATABASE_TARGET: undefined, DATABASE_URL: "postgres://postgres:postgres@localhost:5432/clinicflow" });
+    expect(sessionSecret()).toMatch(/^dev-only/);
+  });
+  it("is required on a hosted (Supabase or other remote) database, even in demo mode", () => {
+    withEnv({ APP_MODE: "demo", APP_SESSION_SECRET: undefined, DATABASE_TARGET: undefined, DATABASE_URL: pooler });
+    expect(() => sessionSecret()).toThrow(/APP_SESSION_SECRET/);
+    withEnv({ APP_MODE: "demo", APP_SESSION_SECRET: undefined, DATABASE_URL: "postgres://u:p@db.example.net:5432/app" });
+    expect(() => sessionSecret()).toThrow(/APP_SESSION_SECRET/);
+    withEnv({ APP_MODE: "demo", APP_SESSION_SECRET: undefined, DATABASE_URL: "postgres://postgres:postgres@localhost:5432/clinicflow", DATABASE_TARGET: "supabase" });
+    expect(() => sessionSecret()).toThrow(/APP_SESSION_SECRET/);
+  });
+  it("must be at least 32 characters on a hosted database", () => {
+    withEnv({ APP_MODE: "demo", APP_SESSION_SECRET: "short-secret", DATABASE_TARGET: undefined, DATABASE_URL: pooler });
+    expect(() => sessionSecret()).toThrow(/32 characters/);
+    withEnv({ APP_MODE: "demo", APP_SESSION_SECRET: "x".repeat(32), DATABASE_URL: pooler });
+    expect(sessionSecret()).toBe("x".repeat(32));
   });
 });
 

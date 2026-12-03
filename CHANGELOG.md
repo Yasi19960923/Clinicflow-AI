@@ -2,7 +2,16 @@
 
 All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Dubai.
 
-## [0.4.0] — 2026-12-03 — cloud readiness (not deployed)
+## [Unreleased] — v0.5.0 hosted preview preparation (not deployed)
+### Added
+- `docs/hosted-preview-v0.5.0.md`: step-by-step setup for Supabase Free, Vercel Hobby (`*.vercel.app`), OpenAI with a $5 budget, no hosted n8n (optional local n8n with the `minimal` profile), mock email. It records pricing and platform limits as checked on official pages through search on 2026-12-03, including the **`gpt-5-mini` shutdown on 2026-12-11** (a model decision is required before live AI).
+- `pnpm ai:spend-check` (`scripts/live-spend-check.ts`): fires parallel tiny requests under a temporary cap and checks the spend ledger against the usage OpenAI reports. It runs against a local database only, has a `--fake` mode, and live mode needs `LIVE_SPEND_CHECK_CONFIRM=yes`. Integration-tested with a fake provider; **not yet run against OpenAI**.
+### Fixed
+- In demo mode, a missing `APP_SESSION_SECRET` fell back to the published dev-only secret even on a hosted database, which would have allowed forged sessions on a preview. The fallback is now local-only; a hosted database needs a secret of at least 32 characters.
+### Tests
+- unit 175 → 178; integration 37 → 40.
+
+## [0.4.0] — 2026-12-03 — cloud readiness (merged to `main` as `499a3ad`; not deployed)
 ### Added
 - **Hosted migration safety:** `lib/db/target.ts` classifies `DATABASE_URL` (local / Supabase / other remote, `DATABASE_TARGET` override). `db:migrate`, `db:reset` and `test:db` refuse hosted Supabase (they would apply the auth shim, drop the auth schema or create databases) and need `ALLOW_REMOTE_DB_TOOLING=1` for other remote hosts.
 - `pnpm db:push:hosted`: pinned Supabase CLI 3.2.0, dry run by default, `--apply` needs `CONFIRM_HOSTED_MIGRATION=<host>`, URL never printed. `pnpm db:rehearse:hosted` pushes the migrations into a disposable local database and runs the SQL policy tests there.

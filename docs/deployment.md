@@ -1,5 +1,7 @@
 # Deployment and rollback runbook
 
+> **v0.5.0:** the concrete setup for the chosen free plans (Supabase Free, Vercel Hobby, OpenAI $5) is [`hosted-preview-v0.5.0.md`](hosted-preview-v0.5.0.md); this runbook stays the general reference.
+>
 > **Status: not deployed.** No Vercel, Supabase or n8n environment has been provisioned from this repository, and no credential has been requested. The tooling below is implemented and tested **locally** (see "What was verified"). Every step that creates infrastructure, costs money or needs a credential is an owner decision. The approvals, regions and costs are in [`next-phase-hosted-preview.md`](next-phase-hosted-preview.md).
 
 **Topology:** Vercel (Next.js) · Supabase (PostgreSQL 16 + pgvector + **Supabase Auth**) · separately hosted n8n (primary scheduler) · OpenAI (optional, budget-capped).
@@ -23,6 +25,7 @@ Never point a preview at a database that holds real data. `REAL_PATIENT_DATA_ENA
 | Runaway AI spend | `OPENAI_DAILY_SPEND_CAP_USD` (deployment-wide, default $2/day, `0` blocks live calls) is enforced by atomic reservations shared by every paid request (see "AI spend controls" below). The per-org request budget and demo quotas still apply. Live evals need `EVAL_LIVE_CONFIRM=yes` and reserve each case's worst-case cost against `EVAL_MAX_USD` before it runs. | `features/ai-agent/spend.ts`, `tests/ai-evals/budget.ts` |
 | n8n execution quota | Schedule profiles with an executions-per-month report and `--max-executions` check. | `scripts/n8n-schedule.mjs` |
 | Live messaging | `LIVE_MESSAGING_ENABLED=false` and demo mode; provider keys stay unset. | `lib/env.ts`, `sendOutbound()` |
+| Forged sessions on a demo-mode preview | The dev-only session secret fallback is used only against a local database. A hosted `DATABASE_URL` requires `APP_SESSION_SECRET` (≥ 32 characters). | `lib/env.ts` (`sessionSecret`) |
 
 ### AI spend controls
 Every paid OpenAI request goes through `guardedLiveCall()` in `features/ai-agent/spend.ts`. That covers each agent response round (tool-calling rounds included), query and indexing embeddings, background jobs, and live evals.
@@ -49,6 +52,8 @@ Every paid OpenAI request goes through `guardedLiveCall()` in `features/ai-agent
 Under these assumptions and the listed prices, concurrent requests cannot take the day's committed spend above the cap. If a provider ever reports more than the bound, the actual amount is recorded and logged (`ai.spend_bound_exceeded`), and later requests are refused once the cap is reached. The ledger is in the `private` schema (service role only, not exposed through the Data API). It holds one deployment-wide total; reservation rows keep the organization id for audit only.
 
 At the default `max_output_tokens` (600), one agent round reserves about $0.005, so the default $2 cap admits roughly 400 rounds in flight.
+
+**Checking it against the real API.** `pnpm ai:spend-check` (local database only) fires parallel tiny requests under a temporary cap and compares the ledger with the usage OpenAI reports. See [`hosted-preview-v0.5.0.md`](hosted-preview-v0.5.0.md) §8.4.
 
 ## 2. Prerequisites (owner decisions)
 1. 🔒 Supabase project (region next to the Vercel function region; see the plan, §Region choice). Enable `vector`.
@@ -88,7 +93,7 @@ Hosted migrations use the official Supabase CLI, pinned at `3.2.0` in `scripts/d
    SUPABASE_DB_URL='postgresql://…' CONFIRM_HOSTED_MIGRATION=<db host> pnpm db:push:hosted --apply
    ```
 
-5. Run these read-only checks in the Supabase SQL editor. The first query should return 0 rows (a table without RLS). The second should return 8 rows.
+5. Run these read-only checks in the Supabase SQL editor. The first query should return 0 rows (a table without RLS). The second should return 9 rows.
 
    ```sql
    select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;
@@ -225,9 +230,9 @@ OPENAI_API_KEY=… EVAL_PROVIDER=openai EVAL_LIVE_CONFIRM=yes EVAL_MAX_USD=0.50 
 ## What was verified (locally, 2026-12-03)
 
 **Hosted migration rehearsal.** `pnpm db:rehearse:hosted` with Supabase CLI 3.2.0:
-- 8/8 migrations applied and recorded;
+- 9/9 migrations applied and recorded (re-run after the spend-ledger migration);
 - a second dry run reports "up to date";
-- SQL policy tests pass 3/3.
+- SQL policy tests pass 4/4.
 
 **Refusals.**
 - `db:migrate`, `db:reset`, `test:db` and `db:seed` (without Admin API credentials) refuse a `*.pooler.supabase.com` URL;

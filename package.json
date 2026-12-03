@@ -26,6 +26,7 @@
     "db:rehearse:hosted": "tsx scripts/db-hosted.ts rehearse",
     "db:types": "tsx scripts/gen-types.ts",
     "worker:run": "node --conditions=react-server --import tsx scripts/run-worker.ts",
+    "ai:spend-check": "node --conditions=react-server --import tsx scripts/live-spend-check.ts",
     "screenshots": "node scripts/screenshots.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test"
   },

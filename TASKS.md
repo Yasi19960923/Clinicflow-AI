@@ -9,7 +9,7 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ Landing page with SEO (metadata, OG, JSON-LD, sitemap, robots)
 
 ## Data, auth, tenancy
-- ✅ 8 migrations, RLS on every table, composite tenant FKs, generated types
+- ✅ 9 migrations, RLS on every table, composite tenant FKs, generated types
 - ✅ Local auth (register/verify/login/reset/logout, revocable sessions) + dev mailbox
 - 🟡 Supabase Auth path: sign-in/up, `/auth/callback`, recovery, proxy session refresh, profile bootstrap (implemented, not live-tested)
 - ✅ Identity layer: users created/deleted only via local shim or Supabase Auth Admin API (stub-GoTrue integration tests); hosted DB tooling guards; `db:push:hosted` / `db:rehearse:hosted` (rehearsal verified locally with Supabase CLI 3.2.0)
@@ -58,9 +58,20 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ Unit/security 100, SQL 3 files, integration 18, evals 63, E2E 63 (incl. axe EN/AR, RTL, CSP) — all passing
 - ✅ Nonce-based CSP (proxy.ts); WCAG 2.1 A/AA automated scan with 0 serious/critical
 - ✅ CI workflow, templates, docs, screenshots, final audit
-- ✅ CI executed on GitHub (main and dev branch green; action SHAs verified) · ⬜ deployment (runbook + tooling ready, nothing provisioned)
+- ✅ CI executed on GitHub (main and dev branch green; action SHAs verified); v0.4.0 merged to `main` (`499a3ad`), post-merge CI green · ⬜ deployment (v0.5.0 setup guide + tooling ready, nothing provisioned)
+- ✅ Session secret required on a hosted database (no dev fallback outside local)
+- 🟡 `pnpm ai:spend-check` live spend-control check (fake-provider tested; live run pending an OpenAI key)
 - ✅ Non-destructive smoke suite (`pnpm test:smoke`), verified against a local production build; Vercel config (`vercel.json`, `maxDuration`, TLS default); build verified without env vars
 - ✅ Default branch → `main` (changed by the owner)
 
 ## Resume point
-v0.4.0 cloud readiness (PR #2): hosted-migration guards (now also server-fingerprinted against tunnels/aliases), Supabase Auth Admin API identity layer, Supabase Auth flows, smoke tests, Vercel config, atomic AI spend ledger and n8n schedule profiles — all tested locally; **nothing provisioned or deployed**. Both Codex P2 review findings fixed. Next: after owner approval of the gates in [`docs/next-phase-hosted-preview.md`](docs/next-phase-hosted-preview.md), follow [`docs/deployment.md`](docs/deployment.md) §8 and record live results (Supabase Auth flows, OpenAI evals, hosted n8n).
+v0.4.0 is merged to `main` (merge commit `499a3ad`, PR #2; post-merge CI green). v0.5.0 preparation is on the dev branch:
+- the hosted-preview setup guide [`docs/hosted-preview-v0.5.0.md`](docs/hosted-preview-v0.5.0.md) (Supabase Free, Vercel Hobby, OpenAI $5, no hosted n8n, mock email);
+- the hosted session-secret guard;
+- `pnpm ai:spend-check`.
+
+**Nothing is provisioned or deployed.** Next steps for the owner:
+1. Follow the guide §2–§5 to deploy with mock AI.
+2. Decide the live model (`gpt-5-mini` shuts down on 2026-12-11; guide §8.1).
+3. Then follow §8: verify prices, run the live spend check and a small live eval, enable live AI.
+4. Record the results in `docs/testing.md`.

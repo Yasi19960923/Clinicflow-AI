@@ -13,7 +13,7 @@ Independent-style review of the repository at the end of this development sessio
 | `pnpm db:reset && pnpm test:evals` | 63/63 passed (mock provider) |
 | `pnpm build` | pass |
 | `pnpm test:smoke` (local production build, `SMOKE_DEMO=1`) | 12/12 passed |
-| `pnpm db:rehearse:hosted` | 8/8 migrations via Supabase CLI 3.2.0; SQL policy tests 3/3 on the pushed schema |
+| `pnpm db:rehearse:hosted` | 9/9 migrations via Supabase CLI 3.2.0; SQL policy tests 4/4 on the pushed schema |
 | `pnpm test:e2e` | 72/72 passed (desktop + mobile, EN + AR, axe, CSP, chart hover/touch/focus, Arabic notifications) |
 | `pnpm audit --prod` | no known vulnerabilities |
 | `gitleaks detect` (full history) | no leaks with `.gitleaks.toml` (exact-match allowlist of synthetic values) |
@@ -69,8 +69,8 @@ No hosting accounts were used; deployment is documented only (`docs/deployment.m
 No DHA/DoH/MOHAP/HIPAA/GDPR/UAE PDPL compliance is claimed; Federal Law No. 2 of 2019 data-localization and transfer requirements must be assessed for hosting, backups, logs and AI processing.
 
 ## Recommended next steps
-1. Review and merge the v0.4.0 pull request.
-2. After approving the gates in `docs/next-phase-hosted-preview.md`, deploy a preview (Vercel + Supabase) with synthetic data following `docs/deployment.md`; run `pnpm test:smoke` against it.
+1. ✅ v0.4.0 merged to `main` (`499a3ad`, 2026-12-03; post-merge CI green).
+2. Deploy the v0.5.0 preview (Supabase Free + Vercel Hobby, synthetic data, mock AI) following `docs/hosted-preview-v0.5.0.md`; run `pnpm test:smoke` against it. Decide the live model before adding an OpenAI key (`gpt-5-mini` shuts down on 2026-12-11).
 3. Wire Supabase Realtime; run a hosted n8n against the preview with WF01–WF12.
 4. Live-test OpenAI with a budgeted key (`OPENAI_DAILY_SPEND_CAP_USD`, OpenAI project budget) and run capped live evals.
 5. WhatsApp sandbox/test number with approved templates in a non-patient setting.

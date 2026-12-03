@@ -1,5 +1,7 @@
 # Next phase — hosted production preview (plan, not yet executed)
 
+> **v0.5.0 (2026-12-03):** the owner chose Supabase Free, Vercel Hobby, OpenAI with a $5 budget, no hosted n8n and mock email. The exact steps are in [`hosted-preview-v0.5.0.md`](hosted-preview-v0.5.0.md), which supersedes §3, §5 and §7 here for that configuration. **`gpt-5-mini` shuts down on 2026-12-11** (OpenAI deprecations page), so the live model must be decided first (that guide, §8.1).
+>
 > **Status:** planning document prepared after the v0.3.0 review (2026-12-03). **Nothing in this document has been provisioned.** Update for v0.4.0 (PR #2): the pre-deployment code tasks in §4 are implemented and tested locally; the step-by-step runbook is now [`deployment.md`](deployment.md), which takes precedence where the two differ. No account was created, no paid plan was purchased and no credential was requested. Every step that creates infrastructure, costs money or requires a credential is marked **🔒 AUTHORIZATION GATE** and must be approved by the project owner first.
 
 ## 1. Goals and hard guardrails
@@ -81,7 +83,7 @@ openssl rand -base64 32   # INTEGRATION_ENCRYPTION_KEY (exactly 32 bytes) and N8
 | `GITHUB_REPOSITORY_URL` | `https://github.com/Yasi19960923/Clinicflow-AI` | no | optional |
 | `DATABASE_URL` | Supavisor **transaction** pooler URI (port **6543**), `sslmode=require` | **yes** | from Supabase → Connect |
 | `DATABASE_POOL_MAX` | `2` | no | see §4.6 |
-| `APP_SESSION_SECRET` | 48-byte random | **yes** | ≥ 32 chars |
+| `APP_SESSION_SECRET` | 48-byte random | **yes** | ≥ 32 chars; required on a hosted database since v0.5.0 (no dev fallback) |
 | `CRON_SECRET` | random | **yes** | shared with n8n |
 | `INTERNAL_API_SECRET` | random | **yes** | shared with n8n (`CLINICFLOW_INTERNAL_API_SECRET`) |
 | `INTEGRATION_ENCRYPTION_KEY` | base64 32 bytes | **yes** | AES-256-GCM for stored integration secrets |
@@ -125,7 +127,7 @@ Superseded by the v0.4.0 wrappers (details and backups: [`deployment.md`](deploy
 pnpm db:rehearse:hosted                                   # local rehearsal with the pinned CLI + SQL policy tests
 ```
 ```bash
-SUPABASE_DB_URL='postgresql://…' pnpm db:push:hosted       # dry run: lists the 8 migrations
+SUPABASE_DB_URL='postgresql://…' pnpm db:push:hosted       # dry run: lists the 9 migrations
 ```
 ```bash
 SUPABASE_DB_URL='postgresql://…' CONFIRM_HOSTED_MIGRATION=<db host> pnpm db:push:hosted --apply
