@@ -47,3 +47,6 @@ export const POST = publicHandler(async (req) => {
   const r = await processInboundMessage({ orgId: conn.organization_id, channel: "EMAIL", identity: { email: e.from, name: e.fromName ?? e.from.split("@")[0] }, text: body, externalId: e.messageId });
   return ok({ conversationId: r.conversationId, duplicate: r.duplicate });
 });
+
+/** Upper bound for serverless platforms (Vercel): model calls, sandbox seeding or job batches. */
+export const maxDuration = 30;

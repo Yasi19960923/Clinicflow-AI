@@ -14,7 +14,7 @@ export const POST = publicHandler(async (req) => {
   if (supabaseAuthConfigured()) {
     const { createSupabaseServerClient } = await import("@/lib/auth/supabase");
     const supabase = await createSupabaseServerClient();
-    const { error } = await supabase.auth.signUp({ email: body.email, password: body.password, options: { data: { full_name: body.fullName }, emailRedirectTo: `${env().NEXT_PUBLIC_APP_URL}/login` } });
+    const { error } = await supabase.auth.signUp({ email: body.email, password: body.password, options: { data: { full_name: body.fullName }, emailRedirectTo: `${env().NEXT_PUBLIC_APP_URL}/auth/callback?next=/onboarding` } });
     if (error) throw new AppError("VALIDATION_FAILED", "Registration failed. Check your details and try again.");
     return ok({ message: "Check your email to verify your account." });
   }

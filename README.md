@@ -116,19 +116,19 @@ Demo access:
 - **Local seeded users** (local development only): `owner@nova-demo.example`, `admin@…`, `manager@…`, `reception@…`, `agent@…`, `clinician@…`, `marketer@…`, `viewer@nova-demo.example`, and `owner@crescent-demo.example` (second tenant). Password = `SEED_USER_PASSWORD` (see `.env.example`). Never use seeded credentials in a shared deployment.
 
 ### Database & Supabase
-Migrations live in `supabase/migrations` and are Supabase-compatible (they rely on `auth.uid()` and the `authenticated` / `service_role` roles). Locally, `supabase/bootstrap/local-shim.sql` recreates that minimal subset on plain PostgreSQL. For a hosted Supabase project, apply migrations with the Supabase CLI (`supabase db push`) — **never** apply the shim — and see [`docs/deployment.md`](docs/deployment.md). The app connects with `DATABASE_URL` and runs every user request as `authenticated` with the user's JWT claims, exactly like PostgREST, so RLS is always enforced.
+Migrations live in `supabase/migrations` and are Supabase-compatible (they rely on `auth.uid()` and the `authenticated` / `service_role` roles). Locally, `supabase/bootstrap/local-shim.sql` recreates that minimal subset on plain PostgreSQL. For a hosted Supabase project, apply migrations with `pnpm db:push:hosted` (pinned Supabase CLI; dry run by default) after rehearsing locally with `pnpm db:rehearse:hosted`. The local tooling (`db:migrate`, `db:reset`, `test:db`) refuses hosted Supabase URLs, and the app never writes Supabase's `auth` schema: users are managed through the Supabase Auth Admin API (`lib/auth/identity.ts`). See [`docs/deployment.md`](docs/deployment.md). The app connects with `DATABASE_URL` and runs every user request as `authenticated` with the user's JWT claims, exactly like PostgREST, so RLS is always enforced.
 
 ### Demo data
 `pnpm db:reset` loads two fictional tenants: **Nova Aesthetic Clinic** (3 branches, 8 staff users, 8 providers, 10 services, 80 contacts, 100 leads, 40 conversations, ~157 messages, 60 appointments, 12 workflows with mixed executions, EN/AR knowledge base, pending handovers and follow-ups) and **Crescent Dental Studio** (small second tenant for isolation tests). Generation is deterministic (seeded PRNG) and relative to "now".
 
 ### n8n
-See [`n8n/README.md`](n8n/README.md). `docker compose up -d` starts a pinned n8n locally; import the 12 workflows from `n8n/workflows`. `node scripts/n8n-local-verify.mjs` verifies Workflow 01 end to end (header-auth webhook → signed internal API → pipeline) with a per-run demo credential. Without n8n, the built-in executor runs every workflow (`pnpm worker:run --loop`, the scheduler endpoint, or **Run due jobs now** in the Automation Center).
+See [`n8n/README.md`](n8n/README.md). `docker compose up -d` starts a pinned n8n locally; import the 12 workflows from `n8n/workflows`. Schedules are configurable per n8n plan (`--profile=standard|preview|minimal`, with an executions-per-month report). `node scripts/n8n-local-verify.mjs` verifies Workflow 01 end to end (header-auth webhook → signed internal API → pipeline) with a per-run demo credential. Without n8n, the built-in executor runs every workflow (`pnpm worker:run --loop`, the scheduler endpoint, or **Run due jobs now** in the Automation Center).
 
 ### WhatsApp
 Demo mode uses the simulator (`/demo`), which builds Meta-shaped webhook payloads and runs them through the same parser and pipeline as `/api/webhooks/whatsapp`. To go live you need a verified Meta business, a WhatsApp Business Account, approved templates, `WHATSAPP_*` credentials, the webhook URL subscribed in Meta, the phone number ID saved in Settings → Integrations, and `LIVE_MESSAGING_ENABLED=true` with `APP_MODE=production`. See [`docs/integrations.md`](docs/integrations.md).
 
 ### OpenAI
-Without `OPENAI_API_KEY`, Flow Assistant uses a deterministic mock provider that calls the same tools. With a key, it uses the Responses API (structured JSON output, function tools, `store: false`, bounded tool loop). Verify `OPENAI_MODEL` availability before deploying. Estimated costs use stored pricing assumptions.
+Without `OPENAI_API_KEY`, Flow Assistant uses a deterministic mock provider that calls the same tools. With a key, it uses the Responses API (structured JSON output, function tools, `store: false`, bounded tool loop). Verify `OPENAI_MODEL` availability before deploying. Estimated costs use stored pricing assumptions. Live spend is capped deployment-wide by `OPENAI_DAILY_SPEND_CAP_USD` (default $2/day). Every paid request, tool rounds and embeddings included, atomically reserves its worst-case cost before it is sent, so concurrent requests cannot exceed the cap under the documented pricing assumptions (see `docs/deployment.md`). Live eval runs need `EVAL_LIVE_CONFIRM=yes` and reserve each case's upper bound against `EVAL_MAX_USD`.
 
 ## Testing
 | Command | What it covers |
@@ -139,11 +139,13 @@ Without `OPENAI_API_KEY`, Flow Assistant uses a deterministic mock provider that
 | `pnpm test:integration` | DB-backed: concurrent booking, idempotency, atomic reschedule, WhatsApp→AI→booking journey, webhook dedup, handover lock, opt-out, queue claims/backoff/dead-letter/leases, tenant-scoped retrieval |
 | `pnpm test:evals` | 63 deterministic AI evaluation cases (EN/AR FAQs, prices, booking, handover, medical, urgent, injection, cross-tenant, …) |
 | `pnpm build && pnpm test:e2e` | Playwright against a production build: desktop + mobile journeys, **Arabic/RTL checks and an axe-core WCAG 2.1 A/AA scan of 22 routes in EN and AR**, nonce-CSP tests |
+| `SMOKE_BASE_URL=… pnpm test:smoke` | Non-destructive smoke tests for a deployed preview (HTTP only, read-only unless `SMOKE_DEMO=1`) |
+| `pnpm db:rehearse:hosted` | Supabase CLI migration push into a disposable local DB + SQL policy tests |
 
 Latest recorded results: [`docs/testing.md`](docs/testing.md) and [`docs/final-audit.md`](docs/final-audit.md).
 
 ## Deployment
-Vercel (app) + Supabase (Postgres/Auth) + separately hosted n8n. Step-by-step checklist: [`docs/deployment.md`](docs/deployment.md). **No deployment has been performed or verified from this repository.**
+Vercel (app) + Supabase (Postgres/Auth) + separately hosted n8n. Runbook with guarded migrations, smoke tests and rollback: [`docs/deployment.md`](docs/deployment.md); plan, costs and authorization gates: [`docs/next-phase-hosted-preview.md`](docs/next-phase-hosted-preview.md). **No deployment has been performed or verified from this repository.**
 
 ## Security approach
 Defense in depth: server-side permission checks **and** RLS; validated memberships instead of client org IDs; verified and de-duplicated webhooks; HMAC + timestamp machine auth; deterministic AI safety; encrypted integration secrets; per-request **nonce-based CSP** (no inline scripts) and security headers; DB-backed rate limits; redacted logs; append-only audit log. Details: [`SECURITY.md`](SECURITY.md), [`docs/threat-model.md`](docs/threat-model.md).
@@ -152,7 +154,8 @@ Defense in depth: server-side permission checks **and** RLS; validated membershi
 Synthetic data only; live messaging and real patient data are disabled by default; no DHA/DoH/MOHAP/HIPAA/GDPR compliance is claimed. Retention is configurable and enforced in the database by a daily purge job; backups, log drains and provider-side retention are outside it. See [`docs/privacy-and-compliance.md`](docs/privacy-and-compliance.md).
 
 ## Known issues & limitations
-- External integrations (WhatsApp, OpenAI, email, Google Calendar, Instagram/Facebook, external CRM, Supabase Auth) are **implemented but not live-tested**; only mock/simulated paths are verified.
+- External integrations (WhatsApp, OpenAI, email, Google Calendar, Instagram/Facebook, external CRM, Supabase Auth) are **implemented but not live-tested**; only mock/simulated paths are verified. The Supabase Auth Admin API path is tested against a stub GoTrue server, and hosted migrations were rehearsed with the Supabase CLI against a local database only.
+- On a hosted Supabase database, Supabase Auth is required (the built-in password provider is disabled there).
 - Realtime uses polling (4–30 s) locally; Supabase Realtime is prepared (publication) but not wired in the UI.
 - CSP: scripts are nonce-only; `style-src` still allows `'unsafe-inline'` for inline style attributes (Radix/Recharts).
 - The mock AI provider uses keyword intent detection; eval results do not represent live-model quality.

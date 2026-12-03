@@ -4,7 +4,7 @@ ClinicFlow AI is a **portfolio MVP**. It demonstrates production-grade patterns,
 
 ## Blockers for real patient data
 - Independent regulatory, privacy, security and clinical assessment (see `privacy-and-compliance.md`); UAE data-residency-compliant hosting for DB, backups and logs.
-- Live-test every external integration (WhatsApp, OpenAI, email, calendar, social, CRM, Supabase Auth) — none are live-verified.
+- Live-test every external integration (WhatsApp, OpenAI, email, calendar, social, CRM, Supabase Auth) — none are live-verified. Before connecting a key, set the OpenAI project budget and `OPENAI_DAILY_SPEND_CAP_USD`; run `pnpm test:smoke` against every deployment.
 - Penetration test and threat-model review by a third party.
 
 ## Engineering gaps

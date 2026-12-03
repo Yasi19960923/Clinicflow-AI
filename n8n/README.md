@@ -31,11 +31,25 @@ Environment (see `docker-compose.yml`): `CLINICFLOW_BASE_URL`, `CLINICFLOW_INTER
 
 Signed request format (see `lib/security/machine-auth.ts`): `x-clinicflow-timestamp: <unix seconds>` and `x-clinicflow-signature: sha256=<hex HMAC-SHA256(secret, "<timestamp>.<raw body>")>`, accepted within ±5 minutes.
 
+## Schedule profiles (v0.4.0)
+Every trigger is one n8n execution, so schedules drive n8n Cloud cost. `scripts/n8n-schedule.mjs` defines three profiles; the committed JSON uses `standard`. Triggers below show the `standard` cadence.
+
+| Profile | Intended for | Scheduler workflows 04/06/09/10 | Event executors (only if switched to the n8n executor) |
+|---|---|---|---|
+| `standard` | self-hosted n8n (unlimited) | every 5 min / hourly / daily / every 10 min → **14,167**/month | every minute → 312,480/month |
+| `preview` | n8n Cloud Pro (~10k) | 15 min / hourly / daily / 30 min → **5,239**/month | every 15 min → 20,832/month |
+| `minimal` | n8n Cloud Starter (~2.5k) | 30 min / 4 h / daily / hourly → **2,449**/month | every 30 min → 10,416/month |
+
+```bash
+node scripts/generate-n8n-workflows.mjs --profile=preview --report --max-executions=10000
+```
+Writes to the gitignored `n8n/dist/preview/` and fails if the scheduler workflows exceed the quota. Per-workflow overrides: `N8N_SCHEDULE_OVERRIDES='{"wf04_appointment_reminder":"*/10 * * * *"}'` (validated: known keys, daily-repeating 5-field crons). Figures assume a 31-day month.
+
 ## Per-workflow reference
 | # | Workflow | Trigger | Credentials / env | Example input | Example output | Retry | Failure behaviour |
 |---|---|---|---|---|---|---|---|
 | 01 | Incoming WhatsApp Message | Header-auth webhook with a normalized, already-verified event | Header Auth credential, INTERNAL secret | `examples/normalized-message-event.json` | `{received, conversationId, aiOutcome}` | HTTP node 3 tries | Invalid event → error execution; ClinicFlow dedups by `externalId` |
-| 02 | Website Lead Capture | Every minute, claims `website_lead_capture` | INTERNAL secret | `examples/claim-response.json` | `{data:{outcome}}` | 3 tries + job backoff | Failed jobs retried by ClinicFlow backoff, dead-letter after max attempts |
+| 02 | Website Lead Capture | Polls (every minute in `standard`), claims `website_lead_capture` | INTERNAL secret | `examples/claim-response.json` | `{data:{outcome}}` | 3 tries + job backoff | Failed jobs retried by ClinicFlow backoff, dead-letter after max attempts |
 | 03 | Booking Confirmation | claims `appointment_confirmation`, `calendar_sync` | INTERNAL secret | claim response | outcome | same | same |
 | 04 | Appointment Reminder | every 5 min → scheduler | CRON secret | – | scheduler summary | 3 tries | IF dead-letters → escalate branch |
 | 05 | Rescheduling | claims `appointment_rescheduled`, `appointment_cancelled` | INTERNAL | claim response | outcome | same | same |

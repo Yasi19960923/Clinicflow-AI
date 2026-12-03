@@ -20,7 +20,8 @@ export async function indexDocument(orgId: string, documentId: string): Promise<
     return { chunks: 0, model: provider.model };
   }
   const chunks = chunkDocument(`${doc.title}\n\n${doc.body}`);
-  const { vectors, inputTokens } = chunks.length ? await provider.embed(chunks) : { vectors: [], inputTokens: 0 };
+  // A live embedding is admitted by the shared spend ledger; a refusal (cap reached, unpriced model) throws and the job retries later.
+  const { vectors, inputTokens } = chunks.length ? await provider.embed(chunks, { orgId }) : { vectors: [], inputTokens: 0 };
   await withService(async (tx) => {
     await tx`delete from knowledge_chunks where document_id = ${doc.id} and document_version = ${doc.current_version}`;
     for (let i = 0; i < chunks.length; i++) {

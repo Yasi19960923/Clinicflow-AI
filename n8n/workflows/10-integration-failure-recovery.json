@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## WF10 Failure recovery\nRetries FAILED jobs whose exponential-backoff time has passed (idempotency keys prevent duplicate effects); jobs that exhaust max attempts move to DEAD_LETTER and raise a notification. The IF branch lets you wire an external alert.",
+        "content": "## WF10 Failure recovery\nRetries FAILED jobs whose exponential-backoff time has passed (idempotency keys prevent duplicate effects); jobs that exhaust max attempts move to DEAD_LETTER and raise a notification. The IF branch lets you wire an external alert.\n\nSchedule: `*/10 * * * *` (standard profile — Self-hosted n8n — unlimited executions). Regenerate with --profile to change it.",
         "height": 200,
         "width": 520
       },
@@ -196,6 +196,7 @@
   "meta": {
     "templateCredsSetupCompleted": true,
     "clinicflowWorkflowKey": "wf10_integration_failure_recovery",
+    "clinicflowScheduleProfile": "standard",
     "testedN8nVersion": "2.49.9"
   },
   "tags": []

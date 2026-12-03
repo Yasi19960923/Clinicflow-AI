@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## WF02 Website lead capture\nClaims `website_lead_capture` jobs (emitted on lead.created), lets ClinicFlow normalize/dedupe, create the follow-up task and notify reception. Optional: add an email/Slack node to notify reception externally.\nSet the workflow executor to **n8n** in ClinicFlow → Automations before activating, otherwise the built-in executor handles these jobs.",
+        "content": "## WF02 Website lead capture\nClaims `website_lead_capture` jobs (emitted on lead.created), lets ClinicFlow normalize/dedupe, create the follow-up task and notify reception. Optional: add an email/Slack node to notify reception externally.\nSet the workflow executor to **n8n** in ClinicFlow → Automations before activating, otherwise the built-in executor handles these jobs.\n\nSchedule: `* * * * *` (standard profile — Self-hosted n8n — unlimited executions). Regenerate with --profile to change it.",
         "height": 200,
         "width": 520
       },
@@ -27,8 +27,8 @@
           ]
         }
       },
-      "id": "a7197a86-8a54-401c-a6b4-598a3e64dab6",
-      "name": "Every minute",
+      "id": "ee5783d4-9b4f-4441-afc4-b34440e1f5a1",
+      "name": "Poll for jobs",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -182,7 +182,7 @@
     }
   ],
   "connections": {
-    "Every minute": {
+    "Poll for jobs": {
       "main": [
         [
           {
@@ -272,6 +272,7 @@
   "meta": {
     "templateCredsSetupCompleted": true,
     "clinicflowWorkflowKey": "wf02_website_lead_capture",
+    "clinicflowScheduleProfile": "standard",
     "testedN8nVersion": "2.49.9"
   },
   "tags": []

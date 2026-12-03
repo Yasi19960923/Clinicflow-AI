@@ -10,6 +10,6 @@ const schema = z.object({ query: z.string().trim().min(2).max(300) });
 export const POST = authed({ rateLimit: { limit: 60, windowSeconds: 60 } }, async (req, ctx) => {
   const b = await readJson(req, schema);
   const provider = getEmbeddingProvider();
-  const results = await withUser(ctx.userId, (tx) => searchKnowledge(tx, ctx.orgId, b.query, provider, { limit: 5 }));
+  const results = await withUser(ctx.userId, (tx) => searchKnowledge(tx, ctx.orgId, b.query, provider, { limit: 5, correlationId: ctx.correlationId }));
   return ok({ provider: provider.name, model: provider.model, results });
 });

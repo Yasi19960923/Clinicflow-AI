@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## WF05 Rescheduling\nObsolete reminders are cancelled and new ones created transactionally at reschedule time; this workflow sends the updated confirmation and updates the external calendar.",
+        "content": "## WF05 Rescheduling\nObsolete reminders are cancelled and new ones created transactionally at reschedule time; this workflow sends the updated confirmation and updates the external calendar.\n\nSchedule: `* * * * *` (standard profile — Self-hosted n8n — unlimited executions). Regenerate with --profile to change it.",
         "height": 200,
         "width": 520
       },
@@ -27,8 +27,8 @@
           ]
         }
       },
-      "id": "aeab61b7-04ec-4f41-af81-5cb65a295ebe",
-      "name": "Every minute",
+      "id": "0feeeb03-3026-4d71-af16-ab22f7639fff",
+      "name": "Poll for jobs",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -171,7 +171,7 @@
     }
   ],
   "connections": {
-    "Every minute": {
+    "Poll for jobs": {
       "main": [
         [
           {
@@ -250,6 +250,7 @@
   "meta": {
     "templateCredsSetupCompleted": true,
     "clinicflowWorkflowKey": "wf05_appointment_rescheduling",
+    "clinicflowScheduleProfile": "standard",
     "testedN8nVersion": "2.49.9"
   },
   "tags": []

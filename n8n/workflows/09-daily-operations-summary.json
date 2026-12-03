@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## WF09 Daily operations summary\n07:00 Asia/Dubai (03:00 UTC). ClinicFlow aggregates organization-scoped metrics and notifies managers in-app.",
+        "content": "## WF09 Daily operations summary\n07:00 Asia/Dubai (03:00 UTC). ClinicFlow aggregates organization-scoped metrics and notifies managers in-app.\n\nSchedule: `0 3 * * *` (standard profile — Self-hosted n8n — unlimited executions). Regenerate with --profile to change it.",
         "height": 200,
         "width": 520
       },
@@ -196,6 +196,7 @@
   "meta": {
     "templateCredsSetupCompleted": true,
     "clinicflowWorkflowKey": "wf09_daily_operations_summary",
+    "clinicflowScheduleProfile": "standard",
     "testedN8nVersion": "2.49.9"
   },
   "tags": []

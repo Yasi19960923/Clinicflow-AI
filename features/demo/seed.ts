@@ -9,6 +9,7 @@ import { chunkDocument } from "@/features/knowledge-base/chunking";
 import { mockEmbed, toPgVector } from "@/features/knowledge-base/embeddings";
 import { computeScore, type ScoringRule } from "@/features/leads/scoring";
 import { createRng, type Rng } from "@/lib/utils";
+import { LocalShimIdentityAdmin, STAFF_EMAIL_DOMAIN, type IdentityAdmin } from "@/lib/auth/identity";
 import {
   CRESCENT_BRANCHES, CRESCENT_KNOWLEDGE, CRESCENT_PROVIDERS, CRESCENT_SERVICES, DIALOGUES, FIRST_NAMES, LAST_NAMES,
   NOVA_BRANCHES, NOVA_KNOWLEDGE, NOVA_PROVIDERS, NOVA_SERVICES, STAFF_SEED, STANDARD_HOURS, TEMPLATE_SEEDS,
@@ -61,6 +62,10 @@ export type SeedOptions = {
   demoExpiresAt?: Date;
   seed: number;
   now?: Date;
+  /** How synthetic staff users are created (local shim or Supabase Auth Admin API). Defaults to the local shim. */
+  identity?: IdentityAdmin;
+  /** Receives ids of auth users created here, so callers can compensate if their transaction fails. */
+  createdUsers?: string[];
 };
 
 export async function seedOrganization(tx: Tx, opts: SeedOptions): Promise<{ orgId: string; summary: Record<string, number> }> {
@@ -81,21 +86,19 @@ export async function seedOrganization(tx: Tx, opts: SeedOptions): Promise<{ org
 
   // ---- Staff users & memberships ------------------------------------------------
   const staffIds: Record<string, string> = { owner: opts.ownerUserId };
-  const newUsers: Row[] = [];
   const profiles: Row[] = [];
+  const identity = opts.identity ?? new LocalShimIdentityAdmin();
   for (const s of STAFF_SEED) {
     if (s.key === "owner") continue;
     const existing = opts.staffUsers?.[s.key];
     if (existing) { staffIds[s.key] = existing; continue; }
-    const id = randomUUID();
+    // Passwordless synthetic staff (never sign in); created through the identity backend, never by raw auth.users writes.
+    const id = await identity.createUser(tx, { email: `${s.key}.${opts.emailNamespace}@${STAFF_EMAIL_DOMAIN}`, metadata: { synthetic: true, full_name: s.name } });
+    opts.createdUsers?.push(id);
     staffIds[s.key] = id;
-    newUsers.push({ id, email: `${s.key}.${opts.emailNamespace}@staff.clinicflow.example`, email_confirmed_at: now, raw_user_meta_data: tx.json({ synthetic: true }) });
     profiles.push({ id, full_name: s.name, preferred_locale: "en" });
   }
-  if (newUsers.length) {
-    await insert(tx, "auth.users", newUsers);
-    await insert(tx, "profiles", profiles);
-  }
+  if (profiles.length) await insert(tx, "profiles", profiles);
   const staffList = small ? STAFF_SEED.slice(0, 4) : STAFF_SEED;
   await insert(tx, "organization_memberships", staffList.map((s) => ({ organization_id: orgId, user_id: staffIds[s.key], role: s.role })));
   const clinicStaff = staffList.slice(0, 6).map((s) => ({ id: randomUUID(), organization_id: orgId, user_id: staffIds[s.key], display_name: s.name, job_title: s.title }));
@@ -508,21 +511,32 @@ export async function seedOrganization(tx: Tx, opts: SeedOptions): Promise<{ org
   };
 }
 
-/** Local password hash via pgcrypto bcrypt (same storage format family as Supabase GoTrue). */
-async function createLocalUser(tx: Tx, email: string, password: string, fullName: string): Promise<string> {
-  const [row] = await tx<{ id: string }[]>`
-    insert into auth.users (email, encrypted_password, email_confirmed_at, raw_user_meta_data)
-    values (${email}, crypt(${password}, gen_salt('bf', 10)), now(), ${tx.json({ full_name: fullName, synthetic: true })})
-    returning id`;
-  await tx`insert into profiles (id, full_name) values (${row!.id}, ${fullName})`;
-  return row!.id;
+/** Sign-in user for the seeded base tenants (local shim: pgcrypto bcrypt; hosted: Supabase Auth Admin API). */
+async function createSeedUser(tx: Tx, identity: IdentityAdmin, created: string[], email: string, password: string, fullName: string): Promise<string> {
+  const id = await identity.createUser(tx, { email, password, metadata: { full_name: fullName, synthetic: true } });
+  created.push(id);
+  await tx`insert into profiles (id, full_name) values (${id}, ${fullName})`;
+  return id;
 }
 
-export const LOCAL_SEED_PASSWORD = process.env.SEED_USER_PASSWORD ?? "ClinicFlow-Local-Only-2026!";
+/** Documented local-only default; refused for hosted databases (see lib/db/target.ts). */
+export const DEFAULT_LOCAL_SEED_PASSWORD = "ClinicFlow-Local-Only-2026!";
+export const LOCAL_SEED_PASSWORD = process.env.SEED_USER_PASSWORD ?? DEFAULT_LOCAL_SEED_PASSWORD;
 
-/** Seeds the two base tenants with local login users (local development / CI only). */
-export async function seedAll(sql: postgres.Sql) {
+/** Seeds the two base tenants with sign-in users. Local shim by default; pass the Supabase identity backend for hosted projects. */
+export async function seedAll(sql: postgres.Sql, identity: IdentityAdmin = new LocalShimIdentityAdmin()) {
   const now = new Date();
+  const created: string[] = [];
+  try {
+    await seedBaseTenants(sql, identity, created, now);
+  } catch (err) {
+    // Supabase-created users are not rolled back with the transaction: delete them again.
+    if (identity.kind === "supabase-admin-api" && created.length) await identity.deleteUsers(null, created).catch(() => undefined);
+    throw err;
+  }
+}
+
+async function seedBaseTenants(sql: postgres.Sql, identity: IdentityAdmin, created: string[], now: Date) {
   await sql.begin(async (tx) => {
     await tx`select set_config('role', 'service_role', true)`;
     const existing = await tx`select 1 from organizations where slug = 'nova-aesthetic-clinic'`;
@@ -532,11 +546,11 @@ export async function seedAll(sql: postgres.Sql) {
     }
     const staffUsers: Record<string, string> = {};
     for (const s of STAFF_SEED) {
-      staffUsers[s.key] = await createLocalUser(tx, `${s.key}@nova-demo.example`, LOCAL_SEED_PASSWORD, s.name);
+      staffUsers[s.key] = await createSeedUser(tx, identity, created, `${s.key}@nova-demo.example`, LOCAL_SEED_PASSWORD, s.name);
     }
-    const nova = await seedOrganization(tx, { variant: "nova", name: "Nova Aesthetic Clinic", slug: "nova-aesthetic-clinic", ownerUserId: staffUsers.owner!, staffUsers, emailNamespace: "nova", isDemo: false, seed: 20261202, now });
-    const crescentOwner = await createLocalUser(tx, "owner@crescent-demo.example", LOCAL_SEED_PASSWORD, "Rami Haddad");
-    const crescent = await seedOrganization(tx, { variant: "crescent", name: "Crescent Dental Studio", slug: "crescent-dental-studio", ownerUserId: crescentOwner, emailNamespace: "crescent", isDemo: false, seed: 4242, now });
+    const nova = await seedOrganization(tx, { variant: "nova", name: "Nova Aesthetic Clinic", slug: "nova-aesthetic-clinic", ownerUserId: staffUsers.owner!, staffUsers, emailNamespace: "nova", isDemo: false, seed: 20261202, now, identity, createdUsers: created });
+    const crescentOwner = await createSeedUser(tx, identity, created, "owner@crescent-demo.example", LOCAL_SEED_PASSWORD, "Rami Haddad");
+    const crescent = await seedOrganization(tx, { variant: "crescent", name: "Crescent Dental Studio", slug: "crescent-dental-studio", ownerUserId: crescentOwner, emailNamespace: "crescent", isDemo: false, seed: 4242, now, identity, createdUsers: created });
     console.log("seed: Nova Aesthetic Clinic", nova.summary);
     console.log("seed: Crescent Dental Studio", crescent.summary);
     console.log(`seed: local users <role>@nova-demo.example and owner@crescent-demo.example (password from SEED_USER_PASSWORD; local only)`);

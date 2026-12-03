@@ -22,6 +22,7 @@ import { OpenAIAgentProvider } from "@/features/ai-agent/providers/openai";
 import type { AgentProvider, ChatTurn } from "@/features/ai-agent/providers/types";
 import { bookAppointment, cancelAppointment, rescheduleAppointment } from "@/features/appointments/service";
 import { formatSlotLocal } from "@/features/appointments/availability";
+import { liveCallGuard, liveSpendCapReached } from "@/features/ai-agent/spend";
 import { createLead } from "@/features/leads/service";
 import { normalizeEmail, normalizePhone } from "@/features/contacts/phone";
 
@@ -102,7 +103,7 @@ export async function runAgentTurn(tx: Tx, input: AgentTurnInput): Promise<Agent
   const [contact] = input.contactId ? await tx<{ preferred_language: string; full_name: string }[]>`select preferred_language, full_name from contacts where id = ${input.contactId} and organization_id = ${input.orgId}` : [];
   const lang: "en" | "ar" = /[؀-ۿ]/.test(input.message) ? detectLanguage(input.message) : contact?.preferred_language === "ar" && input.message.trim().length < 4 ? "ar" : detectLanguage(input.message);
 
-  const toolCtx: ToolContext = { tx, orgId: input.orgId, conversationId: input.conversationId, contactId: input.contactId, channel: input.channel, locale: lang, now, playground: Boolean(input.playground) };
+  const toolCtx: ToolContext = { tx, orgId: input.orgId, conversationId: input.conversationId, correlationId: input.correlationId ?? null, contactId: input.contactId, channel: input.channel, locale: lang, now, playground: Boolean(input.playground) };
   const runTool = async (name: string, args: unknown) => {
     const r = await executeTool(toolCtx, name, args);
     toolCalls.push({ name, ok: r.ok });
@@ -123,21 +124,28 @@ export async function runAgentTurn(tx: Tx, input: AgentTurnInput): Promise<Agent
     outcome = "HANDOVER";
     return base(lang, intent, reply, { requires_human: true, handover_reason: reason, safety_category: safety, proposed_actions: [{ type: "HANDOVER", note: reason }] });
   };
+  const budgetHandover = async () => {
+    const d = handover("BUDGET_EXCEEDED", "unknown", SAFE_REPLIES.AI_UNAVAILABLE[lang]);
+    outcome = "BUDGET_EXCEEDED";
+    await tx`insert into notifications (organization_id, recipient_roles, category, title, body, link_path, dedup_key)
+      values (${input.orgId}, ${["OWNER", "ADMIN"]}, 'AI_BUDGET_LIMIT', 'AI daily budget reached', 'Automated replies are paused; conversations are routed to staff.', '/ai-agent', ${`budget:${now.toISOString().slice(0, 10)}`})
+      on conflict do nothing`;
+    return d;
+  };
 
   // 1. Enabled + budget
   const budgetUsed = (await tx<{ n: number }[]>`select count(*)::int as n from ai_interactions where organization_id = ${input.orgId} and created_at >= date_trunc('day', now() at time zone 'Asia/Dubai') at time zone 'Asia/Dubai'`)[0]?.n ?? 0;
   const [demo] = await tx<{ ai_requests_used: number; ai_requests_limit: number }[]>`select ai_requests_used, ai_requests_limit from demo_sessions where organization_id = ${input.orgId} order by created_at desc limit 1`;
   const safety = assessSafety(input.message);
+  // Deployment-wide spend cap: only live providers cost money (the mock provider is never capped). This is a fast
+  // pre-check; each paid request is still admitted individually by an atomic reservation (input.liveCall below).
+  const spendCap = provider.name !== "mock" && (await liveSpendCapReached(tx));
 
   if (!config || !config.ai_enabled) {
     decision = handover("AI_DISABLED", "unknown", SAFE_REPLIES.AI_UNAVAILABLE[lang]);
     outcome = "AI_DISABLED";
-  } else if (budgetUsed >= config.daily_request_budget || (demo && demo.ai_requests_used >= demo.ai_requests_limit)) {
-    decision = handover("BUDGET_EXCEEDED", "unknown", SAFE_REPLIES.AI_UNAVAILABLE[lang]);
-    outcome = "BUDGET_EXCEEDED";
-    await tx`insert into notifications (organization_id, recipient_roles, category, title, body, link_path, dedup_key)
-      values (${input.orgId}, ${["OWNER", "ADMIN"]}, 'AI_BUDGET_LIMIT', 'AI daily budget reached', 'Automated replies are paused; conversations are routed to staff.', '/ai-agent', ${`budget:${now.toISOString().slice(0, 10)}`})
-      on conflict do nothing`;
+  } else if (spendCap || budgetUsed >= config.daily_request_budget || (demo && demo.ai_requests_used >= demo.ai_requests_limit)) {
+    decision = await budgetHandover();
   }
   // 2. Deterministic safety
   else if (safety.category === "URGENT") decision = handover("URGENT_HEALTH_CONCERN", "urgent_health_concern", SAFE_REPLIES.URGENT[lang], "URGENT");
@@ -165,6 +173,7 @@ export async function runAgentTurn(tx: Tx, input: AgentTurnInput): Promise<Agent
         const out = await provider.respond({
           systemPrompt: buildSystemPrompt({ clinicName: org.name, customInstructions: config.custom_instructions, locale: lang, nowLocal }),
           history, message: input.message, locale: lang, clinicName: org.name, runTool, maxOutputTokens: config.max_output_tokens, unknownStreak: conv?.ai_unknown_streak ?? 0,
+          liveCall: liveCallGuard({ orgId: input.orgId, correlationId: input.correlationId ?? null }),
         });
         decision = agentDecisionSchema.parse(out.decision);
         usage = out.usage;
@@ -181,9 +190,14 @@ export async function runAgentTurn(tx: Tx, input: AgentTurnInput): Promise<Agent
         }
       } catch (err) {
         errCode = errorCode(err);
-        log.warn("ai.provider_error", { orgId: input.orgId, provider: provider.name, code: errCode });
-        decision = handover("INTEGRATION_FAILURE", "unknown", SAFE_REPLIES.AI_UNAVAILABLE[lang]);
-        outcome = "ERROR";
+        if (err instanceof AppError && err.code === "BUDGET_EXCEEDED") {
+          // The spend ledger refused a paid request (this turn's first or a later tool round): nothing more is sent.
+          decision = await budgetHandover();
+        } else {
+          log.warn("ai.provider_error", { orgId: input.orgId, provider: provider.name, code: errCode });
+          decision = handover("INTEGRATION_FAILURE", "unknown", SAFE_REPLIES.AI_UNAVAILABLE[lang]);
+          outcome = "ERROR";
+        }
       }
     }
   }
@@ -209,7 +223,8 @@ export async function runAgentTurn(tx: Tx, input: AgentTurnInput): Promise<Agent
   if (decision.source_document_ids.length) {
     await tx`update knowledge_documents set usage_count = usage_count + 1 where organization_id = ${input.orgId} and id = any (${decision.source_document_ids}::uuid[])`;
   }
-  if (demo && !input.playground) await tx`update demo_sessions set ai_requests_used = ai_requests_used + 1 where organization_id = ${input.orgId}`;
+  // Public demo sandboxes: every AI turn counts against the visitor's quota, playground and reply drafts included.
+  if (demo) await tx`update demo_sessions set ai_requests_used = ai_requests_used + 1 where organization_id = ${input.orgId}`;
 
   return { decision, outcome, interactionId, executed, toolCalls, provider: provider.name, model: provider.model };
 }

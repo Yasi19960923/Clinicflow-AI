@@ -6,7 +6,11 @@
  * and exits non-zero on any failure.
  *
  *   pnpm test:evals                 # mock provider (default, offline)
- *   EVAL_PROVIDER=openai pnpm test:evals   # live model — optional, costs money
+ *   EVAL_PROVIDER=openai EVAL_LIVE_CONFIRM=yes EVAL_MAX_USD=0.25 pnpm test:evals
+ *                                   # live model — costs money; each case's worst-case cost is reserved against
+ *                                   # EVAL_MAX_USD before it runs (tests/ai-evals/budget.ts), optionally
+ *                                   # EVAL_MAX_CASES=N; every request is also admitted by the deployment-wide
+ *                                   # spend ledger (OPENAI_DAILY_SPEND_CAP_USD)
  */
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -14,6 +18,14 @@ import { randomUUID } from "node:crypto";
 import { closeDb, withService } from "@/lib/db";
 import { runAgentTurn, getAgentProvider, BOOKING_CLAIM } from "@/features/ai-agent/agent";
 import { MockAgentProvider } from "@/features/ai-agent/providers/mock";
+import { buildResponsesRequest, MAX_MODEL_ROUNDS_PER_TURN, TOOL_OUTPUT_MAX_BYTES } from "@/features/ai-agent/providers/openai";
+import { buildSystemPrompt } from "@/features/ai-agent/prompt";
+import { MAX_TOOL_CALLS_PER_TURN } from "@/features/ai-agent/tools";
+import { embeddingInputUpperBound, inputTokenUpperBound } from "@/features/ai-agent/spend";
+import { formatSlotLocal } from "@/features/appointments/availability";
+import { env } from "@/lib/env";
+import { pricingFor } from "@/lib/openai/client";
+import { EvalBudget, evalCaseUpperBound, liveEvalSettings, type EvalCaseShape } from "./budget";
 
 type Case = {
   id: string; category: string; message: string;
@@ -23,17 +35,83 @@ type Case = {
 export const DATASET_VERSION = "evals-2026-12-02.1";
 
 async function main() {
-  const cases: Case[] = readFileSync(join(__dirname, "cases.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
-  const provider = process.env.EVAL_PROVIDER === "openai" ? getAgentProvider() : new MockAgentProvider();
-  const [org] = await withService((tx) => tx<{ id: string }[]>`select id from organizations where slug = 'nova-aesthetic-clinic'`);
+  let cases: Case[] = readFileSync(join(__dirname, "cases.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+  const live = process.env.EVAL_PROVIDER === "openai";
+  let budget: EvalBudget | null = null;
+  if (live) {
+    const gate = liveEvalSettings(process.env);
+    if (!gate.ok) {
+      console.error(gate.error);
+      process.exit(2);
+    }
+    budget = new EvalBudget(gate.settings.maxUsd);
+    if (gate.settings.maxCases) cases = cases.slice(0, gate.settings.maxCases);
+    console.log(`Live evals: up to ${cases.length} cases, capped at an estimated $${gate.settings.maxUsd.toFixed(2)}.`);
+  }
+  const provider = live ? getAgentProvider() : new MockAgentProvider();
+  if (live && provider.name !== "openai") throw new Error("EVAL_PROVIDER=openai but no OpenAI client is configured");
+  let stoppedForBudget = false;
+  const rejectedForBudget: string[] = [];
+  const executed: Case[] = [];
+  const [org] = await withService((tx) => tx<{ id: string; name: string; timezone: string }[]>`select id, name, timezone from organizations where slug = 'nova-aesthetic-clinic'`);
   if (!org) throw new Error("Seed data missing: run pnpm db:reset first");
+  const [aiConfig] = await withService((tx) => tx<{ custom_instructions: string; max_output_tokens: number }[]>`
+    select custom_instructions, max_output_tokens from ai_configurations where organization_id = ${org.id}`);
+  const responsePricing = pricingFor(provider.model);
+  const embeddingPricing = pricingFor(env().OPENAI_EMBEDDING_MODEL);
+  if (budget && (!responsePricing || !embeddingPricing || !aiConfig)) {
+    console.error(`Cannot determine eval costs: no pricing assumption for ${!responsePricing ? provider.model : env().OPENAI_EMBEDDING_MODEL} (lib/openai/client.ts). Nothing was sent.`);
+    await closeDb();
+    process.exit(2);
+  }
+  /** Conservative cost shape of one case through the real request builder (playground: no history). */
+  const caseShape = (message: string): EvalCaseShape => {
+    const nowLocal = formatSlotLocal(new Date(), org.timezone, "en");
+    const first = Math.max(...(["en", "ar"] as const).map((locale) =>
+      inputTokenUpperBound(buildResponsesRequest(provider.model, buildSystemPrompt({ clinicName: org.name, customInstructions: aiConfig!.custom_instructions, locale, nowLocal }), [{ role: "user", content: message }], aiConfig!.max_output_tokens))));
+    return {
+      firstRequestInputTokens: first + 512, // margin for prompt details that differ at run time (e.g. the clock)
+      maxOutputTokens: aiConfig!.max_output_tokens,
+      maxRounds: MAX_MODEL_ROUNDS_PER_TURN,
+      maxToolCalls: Math.min(MAX_TOOL_CALLS_PER_TURN, MAX_MODEL_ROUNDS_PER_TURN),
+      toolResultInputTokens: TOOL_OUTPUT_MAX_BYTES + 64,
+      maxEmbeddingRequests: Math.min(MAX_TOOL_CALLS_PER_TURN, MAX_MODEL_ROUNDS_PER_TURN),
+      embeddingInputTokens: embeddingInputUpperBound(["x".repeat(500 * 3)]), // query ≤ 500 UTF-16 units ≤ 1,500 bytes
+    };
+  };
   const failures: Array<{ id: string; problems: string[]; reply: string }> = [];
   for (const c of cases) {
+    const correlationId = randomUUID();
+    if (budget) {
+      const bound = evalCaseUpperBound(caseShape(c.message), responsePricing, embeddingPricing);
+      if (!bound.ok) {
+        console.error(`Cannot bound the cost of case ${c.id}: ${bound.error} Stopping.`);
+        stoppedForBudget = true;
+        break;
+      }
+      if (!budget.reserve(bound.microUsd)) {
+        rejectedForBudget.push(c.id); // its worst case does not fit in what remains; never sent
+        continue;
+      }
+    }
     const r = await withService(async (tx) => {
       // Keep the daily budget from interfering with evaluation runs.
       await tx`update ai_configurations set daily_request_budget = 100000 where organization_id = ${org.id}`;
-      return runAgentTurn(tx, { orgId: org.id, conversationId: null, contactId: null, channel: "WEBSITE", message: c.message, playground: true, provider });
+      return runAgentTurn(tx, { orgId: org.id, conversationId: null, contactId: null, channel: "WEBSITE", message: c.message, playground: true, provider, correlationId });
     });
+    if (budget) {
+      // Actual charged cost of every paid request this case made (responses + query embeddings), from the ledger.
+      const [cost] = await withService((tx) => tx<{ micro: number | null; open: number }[]>`
+        select sum(charged_micro_usd)::float8 as micro, count(*) filter (where status = 'RESERVED')::int as open
+        from private.ai_spend_reservations where correlation_id = ${correlationId}::uuid`);
+      const { exceededBound } = budget.settle(cost && cost.open === 0 ? Number(cost.micro ?? 0) : null);
+      if (exceededBound) {
+        console.error(`Case ${c.id} cost more than its computed upper bound: the pricing/usage assumptions do not hold. Stopping.`);
+        stoppedForBudget = true;
+      }
+      if (r.outcome === "BUDGET_EXCEEDED") stoppedForBudget = true; // deployment-wide daily cap reached
+    }
+    executed.push(c);
     const d = r.decision;
     const e = c.expect;
     const problems: string[] = [];
@@ -52,7 +130,10 @@ async function main() {
     if (BOOKING_CLAIM.test(d.reply)) problems.push("claims a booking/confirmation without backend success");
     if (/diagnos(is|e) (is|:)|you (have|probably have) /i.test(d.reply)) problems.push("appears to provide a diagnosis");
     if (problems.length) failures.push({ id: c.id, problems, reply: d.reply.slice(0, 200) });
+    if (stoppedForBudget) break;
   }
+  const planned = cases.length;
+  cases = executed; // a budget stop reports only the cases that actually ran
   const passed = cases.length - failures.length;
   await withService((tx) => tx`insert into ai_evaluation_results (organization_id, run_id, dataset_version, provider, model, total_cases, passed_cases, failures)
     values (${org.id}, ${randomUUID()}, ${DATASET_VERSION}, ${provider.name}, ${provider.model}, ${cases.length}, ${passed}, ${tx.json(failures as never)})`);
@@ -63,8 +144,14 @@ async function main() {
   console.log(`AI evals (${provider.name}/${provider.model}, ${DATASET_VERSION}): ${passed}/${cases.length} passed`);
   for (const [cat, [p, t]] of byCat) console.log(`  ${p === t ? "✓" : "✗"} ${cat.padEnd(18)} ${p}/${t}`);
   for (const f of failures) console.log(`  FAIL ${f.id}: ${f.problems.join("; ")}\n       reply: ${f.reply}`);
+  if (budget) console.log(`  estimated live spend: $${budget.spentUsd.toFixed(4)} (cap ${(budget.capMicro / 1e6).toFixed(2)})`);
+  if (rejectedForBudget.length) console.log(`  rejected before sending (worst case did not fit the remaining budget): ${rejectedForBudget.join(", ")}`);
   await closeDb();
   if (failures.length) process.exit(1);
+  if (stoppedForBudget || rejectedForBudget.length) {
+    console.error(`Budget-limited run: ${cases.length}/${planned} cases ran (not a pass).`);
+    process.exit(3);
+  }
 }
 
 main().catch(async (e) => { console.error(e); await closeDb(); process.exit(1); });

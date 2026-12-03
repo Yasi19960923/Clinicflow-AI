@@ -12,7 +12,7 @@ export const POST = publicHandler(async (req) => {
   await enforceRateLimit(`forgot:ip:${ipHash(req)}`, 5, 3600);
   if (supabaseAuthConfigured()) {
     const { createSupabaseServerClient } = await import("@/lib/auth/supabase");
-    await (await createSupabaseServerClient()).auth.resetPasswordForEmail(body.email, { redirectTo: `${env().NEXT_PUBLIC_APP_URL}/reset-password` });
+    await (await createSupabaseServerClient()).auth.resetPasswordForEmail(body.email, { redirectTo: `${env().NEXT_PUBLIC_APP_URL}/auth/callback?next=/reset-password` });
   } else await requestPasswordReset(body.email);
   return ok({ message: "If an account exists for this email, a reset link has been sent." });
 });

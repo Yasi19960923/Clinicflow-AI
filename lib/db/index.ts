@@ -1,22 +1,26 @@
 import postgres from "postgres";
 import { env } from "@/lib/env";
+import { classifyDatabaseUrl, defaultSslMode } from "@/lib/db/target";
 
 export type Sql = postgres.Sql;
 export type Tx = postgres.TransactionSql;
 
 declare global {
   var __clinicflowSql: Sql | undefined;
+  var __clinicflowLedgerSql: Sql | undefined;
 }
 
 /**
  * Single shared connection pool. `prepare: false` keeps us compatible with
- * transaction-mode poolers (e.g. Supabase Supavisor).
+ * transaction-mode poolers (e.g. Supabase Supavisor). Non-local hosts default to TLS (lib/db/target.ts).
  */
 export function db(): Sql {
   if (!globalThis.__clinicflowSql) {
     const e = env();
+    const ssl = defaultSslMode(e.DATABASE_URL, classifyDatabaseUrl(e.DATABASE_URL, process.env.DATABASE_TARGET), process.env.PGSSLMODE);
     globalThis.__clinicflowSql = postgres(e.DATABASE_URL, {
-      max: e.DATABASE_POOL_MAX,
+      max: e.DATABASE_POOL_MAX, // serverless (Vercel): 1–2 per instance behind the Supavisor transaction pooler
+      ...(ssl ? { ssl } : {}),
       prepare: false,
       idle_timeout: 20,
       connect_timeout: 10,
@@ -27,10 +31,45 @@ export function db(): Sql {
   return globalThis.__clinicflowSql;
 }
 
+/**
+ * A second, small pool used ONLY by the AI spend ledger (features/ai-agent/spend.ts). A spend reservation must commit
+ * on its own — before the paid request is sent — so that every other request on every instance sees it, even though
+ * the AI call itself runs inside a longer request transaction. A separate pool also means reserving cannot deadlock
+ * waiting for a connection held by that outer transaction (serverless DATABASE_POOL_MAX can be 1).
+ */
+function ledgerDb(): Sql {
+  if (!globalThis.__clinicflowLedgerSql) {
+    const e = env();
+    const ssl = defaultSslMode(e.DATABASE_URL, classifyDatabaseUrl(e.DATABASE_URL, process.env.DATABASE_TARGET), process.env.PGSSLMODE);
+    globalThis.__clinicflowLedgerSql = postgres(e.DATABASE_URL, {
+      max: 1,
+      ...(ssl ? { ssl } : {}),
+      prepare: false,
+      idle_timeout: 20,
+      connect_timeout: 10,
+      onnotice: () => {},
+      transform: { undefined: null },
+    });
+  }
+  return globalThis.__clinicflowLedgerSql;
+}
+
+/** Short, independently committed service_role transaction on the ledger pool. Never hold it across a network call. */
+export async function withLedger<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return ledgerDb().begin(async (tx) => {
+    await tx`select set_config('role', 'service_role', true), set_config('request.jwt.claims', '{"role":"service_role"}', true)`;
+    return fn(tx);
+  }) as Promise<T>;
+}
+
 export async function closeDb() {
   if (globalThis.__clinicflowSql) {
     await globalThis.__clinicflowSql.end({ timeout: 5 });
     globalThis.__clinicflowSql = undefined;
+  }
+  if (globalThis.__clinicflowLedgerSql) {
+    await globalThis.__clinicflowLedgerSql.end({ timeout: 5 });
+    globalThis.__clinicflowLedgerSql = undefined;
   }
 }
 

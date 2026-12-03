@@ -4,6 +4,7 @@ import { AppError } from "@/lib/api/errors";
 import { randomToken, sha256Hex } from "@/lib/security/crypto";
 import { env } from "@/lib/env";
 import { getEmailProvider } from "@/integrations/email/provider";
+import { localPasswordAuthAllowed } from "@/lib/auth/identity";
 
 /**
  * Built-in local auth provider (used when Supabase Auth is not configured):
@@ -12,6 +13,14 @@ import { getEmailProvider } from "@/integrations/email/provider";
  * (mock outbox in demo/local mode). Generic responses prevent account enumeration.
  */
 export const PASSWORD_MIN = 10;
+
+/**
+ * The local provider reads and writes `auth.users` directly, which is only valid on the local shim. On a hosted
+ * Supabase database it is refused (fail closed): configure Supabase Auth (NEXT_PUBLIC_SUPABASE_URL + publishable key).
+ */
+function assertLocalProvider() {
+  if (!localPasswordAuthAllowed()) throw new AppError("UNAVAILABLE", "Password sign-in is not configured for this deployment.");
+}
 
 export function validatePassword(pw: string): string | null {
   if (pw.length < PASSWORD_MIN) return `Password must be at least ${PASSWORD_MIN} characters.`;
@@ -28,6 +37,7 @@ async function issueToken(userId: string, purpose: "EMAIL_VERIFICATION" | "PASSW
 }
 
 export async function registerLocalUser(email: string, password: string, fullName: string) {
+  assertLocalProvider();
   const pwError = validatePassword(password);
   if (pwError) throw new AppError("VALIDATION_FAILED", pwError);
   const normalized = email.trim().toLowerCase();
@@ -48,6 +58,7 @@ export async function registerLocalUser(email: string, password: string, fullNam
 }
 
 export async function verifyEmailToken(token: string): Promise<boolean> {
+  assertLocalProvider();
   return withService(async (tx) => {
     const [t] = await tx<{ id: string; user_id: string }[]>`update private.auth_tokens set used_at = now()
       where token_hash = ${sha256Hex(token)} and purpose = 'EMAIL_VERIFICATION' and used_at is null and expires_at > now() returning id, user_id`;
@@ -58,6 +69,7 @@ export async function verifyEmailToken(token: string): Promise<boolean> {
 }
 
 export async function authenticateLocal(email: string, password: string): Promise<{ userId: string } | { error: "INVALID" | "UNVERIFIED" }> {
+  assertLocalProvider();
   const [u] = await withService((tx) => tx<{ id: string; ok: boolean; confirmed: boolean }[]>`
     select id, encrypted_password = crypt(${password}, encrypted_password) as ok, email_confirmed_at is not null as confirmed
     from auth.users where lower(email) = ${email.trim().toLowerCase()} and encrypted_password is not null`);
@@ -67,6 +79,7 @@ export async function authenticateLocal(email: string, password: string): Promis
 }
 
 export async function requestPasswordReset(email: string) {
+  assertLocalProvider();
   const [u] = await withService((tx) => tx<{ id: string; email: string }[]>`select id, email from auth.users where lower(email) = ${email.trim().toLowerCase()} and encrypted_password is not null`);
   if (u) {
     const token = await issueToken(u.id, "PASSWORD_RESET", 30);
@@ -76,6 +89,7 @@ export async function requestPasswordReset(email: string) {
 }
 
 export async function resetPassword(token: string, password: string) {
+  assertLocalProvider();
   const pwError = validatePassword(password);
   if (pwError) throw new AppError("VALIDATION_FAILED", pwError);
   const ok = await withService(async (tx) => {

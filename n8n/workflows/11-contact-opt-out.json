@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## WF11 Opt-out\nPreferences and the consent event are written transactionally when STOP is received; this workflow cancels pending ineligible follow-ups.",
+        "content": "## WF11 Opt-out\nPreferences and the consent event are written transactionally when STOP is received; this workflow cancels pending ineligible follow-ups.\n\nSchedule: `* * * * *` (standard profile — Self-hosted n8n — unlimited executions). Regenerate with --profile to change it.",
         "height": 200,
         "width": 520
       },
@@ -27,8 +27,8 @@
           ]
         }
       },
-      "id": "e9c94a54-91c6-4edf-a444-3b1356f5e249",
-      "name": "Every minute",
+      "id": "fb13a8b6-16b6-48e8-a9bf-e51bfdcef40a",
+      "name": "Poll for jobs",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -171,7 +171,7 @@
     }
   ],
   "connections": {
-    "Every minute": {
+    "Poll for jobs": {
       "main": [
         [
           {
@@ -250,6 +250,7 @@
   "meta": {
     "templateCredsSetupCompleted": true,
     "clinicflowWorkflowKey": "wf11_contact_opt_out",
+    "clinicflowScheduleProfile": "standard",
     "testedN8nVersion": "2.49.9"
   },
   "tags": []

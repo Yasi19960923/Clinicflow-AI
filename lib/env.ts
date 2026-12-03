@@ -37,6 +37,8 @@ const schema = z.object({
   OPENAI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(64).max(4000).default(600),
   OPENAI_ORG_DAILY_BUDGET: z.coerce.number().int().min(0).default(500),
   OPENAI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(20000),
+  /** Deployment-wide estimated USD per UTC day for live OpenAI calls; 0 blocks live calls (features/ai-agent/spend.ts). */
+  OPENAI_DAILY_SPEND_CAP_USD: z.coerce.number().min(0).max(1000).default(2),
 
   WHATSAPP_ACCESS_TOKEN: optionalString,
   WHATSAPP_PHONE_NUMBER_ID: optionalString,

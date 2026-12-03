@@ -2,7 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { withUser } from "@/lib/db";
+import { withService, withUser } from "@/lib/db";
 import { getSessionUser, ORG_COOKIE } from "@/lib/auth/session";
 import { AppError, forbidden, unauthenticated } from "@/lib/api/errors";
 import { can, isRole, type Permission, type Role } from "@/lib/permissions";
@@ -27,11 +27,13 @@ export type AuthContext = {
 export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
   const user = await getSessionUser();
   if (!user) return null;
+  if (user.provider === "supabase") await ensureProfile(user.userId, user.supabase?.fullName ?? null, user.supabase?.email ?? null);
   const { memberships, profile } = await withUser(user.userId, async (tx) => {
     const memberships = await tx<Array<{ organization_id: string; name: string; slug: string; role: string; is_demo: boolean; demo_expires_at: Date | null; timezone: string }>>`
       select m.organization_id, o.name, o.slug, m.role, o.is_demo, o.demo_expires_at, o.timezone
       from organization_memberships m join organizations o on o.id = m.organization_id
       where m.user_id = ${user.userId} and m.status = 'ACTIVE' and o.archived_at is null
+        and (not o.is_demo or o.demo_expires_at > now()) -- an expired sandbox is never reachable, even before cleanup runs
       order by o.is_demo desc, o.created_at`;
     const [profile] = await tx<Array<{ full_name: string; preferred_locale: string }>>`select full_name, preferred_locale from profiles where id = ${user.userId}`;
     return { memberships, profile };
@@ -55,6 +57,15 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
     locale: profile?.preferred_locale === "ar" ? "ar" : "en",
   };
 });
+
+/**
+ * Supabase Auth users get their `profiles` row on first authenticated request (hosted projects have no trigger on
+ * auth.users, and this app never writes the auth schema). Scoped to the id verified by Supabase Auth.
+ */
+async function ensureProfile(userId: string, fullName: string | null, email: string | null) {
+  const name = (fullName?.trim() || email?.split("@")[0] || "User").slice(0, 120);
+  await withService((tx) => tx`insert into profiles (id, full_name) values (${userId}, ${name}) on conflict (id) do nothing`);
+}
 
 /** Require an authenticated member (optionally with a permission). Throws AppError. */
 export type OrgAuthContext = AuthContext & { org: Membership };

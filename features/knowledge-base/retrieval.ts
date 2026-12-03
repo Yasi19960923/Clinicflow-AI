@@ -8,13 +8,14 @@ export type RetrievedChunk = { chunkId: string; documentId: string; title: strin
  * Vector similarity (pgvector cosine) with a keyword (tsvector) fallback.
  * Chunk content is untrusted data and is passed to the model as quoted context.
  */
-export async function searchKnowledge(tx: Tx, orgId: string, query: string, provider: EmbeddingProvider, opts: { limit?: number; minScore?: number } = {}): Promise<RetrievedChunk[]> {
+export async function searchKnowledge(tx: Tx, orgId: string, query: string, provider: EmbeddingProvider, opts: { limit?: number; minScore?: number; correlationId?: string | null } = {}): Promise<RetrievedChunk[]> {
   const limit = Math.min(opts.limit ?? 4, 10);
   const minScore = opts.minScore ?? 0.12;
   const q = query.slice(0, 500);
   let results: RetrievedChunk[] = [];
   try {
-    const { vectors } = await provider.embed([q]);
+    // A refused or failed paid embedding (e.g. spend cap reached) falls back to keyword search below.
+    const { vectors } = await provider.embed([q], { orgId, correlationId: opts.correlationId ?? null });
     const vec = toPgVector(vectors[0]!);
     results = (await tx<Array<{ id: string; document_id: string; title: string; category: string; content: string; score: number }>>`
       select c.id, c.document_id, d.title, d.category, c.content, 1 - (c.embedding <=> ${vec}::vector) as score

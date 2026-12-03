@@ -18,3 +18,6 @@ export const POST = publicHandler(async (req) => {
   (await cookies()).set(ORG_COOKIE, ws.orgId, { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production", maxAge: DEMO_TTL_HOURS * 3600 });
   return ok({ redirect: "/dashboard", expiresAt: ws.expiresAt.toISOString() }, { status: 201 });
 });
+
+/** Upper bound for serverless platforms (Vercel): model calls, sandbox seeding or job batches. */
+export const maxDuration = 60;

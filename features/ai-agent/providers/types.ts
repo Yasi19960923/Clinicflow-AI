@@ -1,5 +1,6 @@
 import type { AgentDecision } from "@/features/ai-agent/schemas";
 import type { ToolResult } from "@/features/ai-agent/tools";
+import type { LiveCallGuard } from "@/features/ai-agent/spend";
 
 export type ChatTurn = { role: "user" | "assistant"; text: string };
 
@@ -14,6 +15,8 @@ export type ProviderInput = {
   runTool: ToolRunner;
   maxOutputTokens: number;
   unknownStreak: number;
+  /** Every paid request (each round) must go through this guard: it reserves the worst-case cost first. */
+  liveCall: LiveCallGuard;
 };
 
 export type ProviderOutput = {

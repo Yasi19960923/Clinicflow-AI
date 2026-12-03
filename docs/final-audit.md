@@ -1,4 +1,4 @@
-# Final engineering audit — updated 2026-12-03 (round 2)
+# Final engineering audit — updated 2026-12-03 (v0.4.0, cloud readiness)
 
 Independent-style review of the repository at the end of this development session. Passing tests do **not** prove the software is secure.
 
@@ -7,11 +7,13 @@ Independent-style review of the repository at the end of this development sessio
 |---|---|
 | `pnpm lint` | pass (0 problems) |
 | `pnpm typecheck` | pass |
-| `pnpm test` | 100/100 passed (8 files, incl. CSP and i18n catalog tests) |
+| `pnpm test` | 150/150 passed (11 files, incl. hosted-DB guards, identity selection, spend caps, n8n schedules) |
 | `pnpm test:db` | 3/3 SQL files passed |
-| `pnpm test:integration` | 18/18 passed (4 files) |
+| `pnpm test:integration` | 25/25 passed (6 files, incl. stub GoTrue Admin API and the deployment-wide spend cap) |
 | `pnpm db:reset && pnpm test:evals` | 63/63 passed (mock provider) |
 | `pnpm build` | pass |
+| `pnpm test:smoke` (local production build, `SMOKE_DEMO=1`) | 12/12 passed |
+| `pnpm db:rehearse:hosted` | 8/8 migrations via Supabase CLI 3.2.0; SQL policy tests 3/3 on the pushed schema |
 | `pnpm test:e2e` | 72/72 passed (desktop + mobile, EN + AR, axe, CSP, chart hover/touch/focus, Arabic notifications) |
 | `pnpm audit --prod` | no known vulnerabilities |
 | `gitleaks detect` (full history) | no leaks with `.gitleaks.toml` (exact-match allowlist of synthetic values) |
@@ -24,12 +26,13 @@ Independent-style review of the repository at the end of this development sessio
 | Architecture | Modular monolith with clear `features/*` boundaries; business logic out of route files; provider interfaces with mocks. |
 | Database integrity | Composite tenant FKs, exclusion constraint, CHECK constraints, unique dedup keys, append-only audit; forward-only migrations; generated types. |
 | Tenant isolation / authorization | RLS on every table (tested), server-side permissions, org from validated membership. `withService` usage reviewed: limited to webhooks, workers, demo provisioning, auth bootstrap, widget — each scoped by a verified org. |
-| Authentication | Revocable server sessions, bcrypt, single-use hashed tokens, rate limits, no enumeration. Supabase Auth path not live-tested. |
+| Authentication | Revocable server sessions, bcrypt, single-use hashed tokens, rate limits, no enumeration. On hosted Supabase the app never writes the `auth` schema: users are created/deleted through the Supabase Auth Admin API only (stub-tested), and the built-in password provider is disabled. Supabase Auth flows (callback, recovery, session refresh) are implemented but not live-tested. |
 | Webhook security | Raw-body HMAC with timing-safe compare; replay window for internal APIs; dedup; monotonic statuses. |
 | AI safety | Deterministic pre-classification, fixed safe replies, scoped tools, server-held confirmations, false-claim guard, budgets; 63 evals. Live model unevaluated. |
 | Privacy | Synthetic-only defaults, consent history, export/erasure, retention enforcement (DB only), no compliance claims. |
 | Reliability | Outbox + leased job queue, backoff with jitter, dead-letter, manual retry, idempotent handlers. |
 | Error handling | Sanitized error envelope with correlation IDs; error/loading/empty states in UI. |
+| Deployment safety | Local DB tooling refuses hosted Supabase; hosted migrations only via the pinned Supabase CLI wrapper (dry run by default, explicit host confirmation); non-destructive smoke suite; TLS default for remote DBs; rollback runbook. Nothing deployed. |
 | Dependencies | Exact pins + lockfile; audit clean; CI action SHAs verified against upstream tags and upgraded to Node 24 releases. |
 | UI / mobile / accessibility | axe-core WCAG 2.1 A/AA scan of 22 routes in EN and AR (and dark mode, manually): 0 serious/critical violations after fixing contrast, chart focus and accessible-name issues. Automated scanning is not a full manual WCAG audit (screen-reader and keyboard walkthroughs not performed). |
 | Localization | Complete EN/AR UI: all dashboard pages, forms, statuses/enums, toasts, API errors, notifications, landing and privacy page; RTL verified on desktop and mobile by E2E. Data (names, service names, seeded message bodies, staff-entered notes) is shown as stored. `/dev/mailbox` (development only) and the fictional clinic website copy stay English. |
@@ -48,9 +51,9 @@ See `docs/testing.md` § "Defects found by tests and fixed" (8 items, including 
 2. `style-src` still allows `'unsafe-inline'` (inline style attributes from Radix/Recharts/sonner); scripts are nonce-only.
 3. Google Calendar OAuth connect flow not implemented; HubSpot/Zoho not implemented.
 4. n8n verified as a local process only; the Docker Compose stack was not run (no Docker daemon) and no hosted n8n was used.
-5. Supabase hosted deployment, Supabase Auth and Realtime not exercised.
+5. Supabase hosted deployment, Supabase Auth flows and Realtime not exercised (Admin API path stub-tested; hosted migrations rehearsed locally with the Supabase CLI).
 6. Rate limiting is DB-backed (adequate for demo scale only).
-7. The repository default branch is still the dev branch: changing it requires a repository-settings write that this environment cannot perform (owner action: Settings → General → Default branch → `main`).
+7. Vercel cron on the Hobby plan runs at most daily; the scheduler needs n8n (or a paid plan) for sub-daily reminders.
 8. No manual screen-reader/keyboard audit; no performance/field Web Vitals measurement.
 
 ## Untested integrations
@@ -66,8 +69,8 @@ No hosting accounts were used; deployment is documented only (`docs/deployment.m
 No DHA/DoH/MOHAP/HIPAA/GDPR/UAE PDPL compliance is claimed; Federal Law No. 2 of 2019 data-localization and transfer requirements must be assessed for hosting, backups, logs and AI processing.
 
 ## Recommended next steps
-1. Review and merge the round-2 pull request; set `main` as the default branch.
-2. Deploy a preview (Vercel + Supabase) with synthetic data; run E2E against it.
+1. Review and merge the v0.4.0 pull request.
+2. After approving the gates in `docs/next-phase-hosted-preview.md`, deploy a preview (Vercel + Supabase) with synthetic data following `docs/deployment.md`; run `pnpm test:smoke` against it.
 3. Wire Supabase Realtime; run a hosted n8n against the preview with WF01–WF12.
-4. Live-test OpenAI with a budgeted key and run evals against the real model.
+4. Live-test OpenAI with a budgeted key (`OPENAI_DAILY_SPEND_CAP_USD`, OpenAI project budget) and run capped live evals.
 5. WhatsApp sandbox/test number with approved templates in a non-patient setting.

@@ -17,3 +17,5 @@ n8n/.data/
 
 # Playwright auth state (contains a session cookie)
 tests/e2e/.auth/
+supabase/.temp/
+n8n/dist/

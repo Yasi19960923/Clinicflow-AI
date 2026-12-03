@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## WF04 Appointment reminder\nEvery 5 minutes ticks the ClinicFlow scheduler. Due reminder jobs verify the appointment is still CONFIRMED and current (version), check preferences and channel rules, send the approved reminder, and are duplicate-safe via idempotency keys `reminder-msg:<id>:v<version>:<offset>h`.",
+        "content": "## WF04 Appointment reminder\nTicks the ClinicFlow scheduler. Due reminder jobs verify the appointment is still CONFIRMED and current (version), check preferences and channel rules, send the approved reminder, and are duplicate-safe via idempotency keys `reminder-msg:<id>:v<version>:<offset>h`.\n\nSchedule: `*/5 * * * *` (standard profile — Self-hosted n8n — unlimited executions). Regenerate with --profile to change it.",
         "height": 200,
         "width": 520
       },
@@ -196,6 +196,7 @@
   "meta": {
     "templateCredsSetupCompleted": true,
     "clinicflowWorkflowKey": "wf04_appointment_reminder",
+    "clinicflowScheduleProfile": "standard",
     "testedN8nVersion": "2.49.9"
   },
   "tags": []

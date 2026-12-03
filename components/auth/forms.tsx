@@ -95,21 +95,23 @@ export function ForgotForm() {
   );
 }
 
-export function ResetForm() {
+/** `sessionRecovery`: Supabase Auth recovery — the session established by /auth/callback authorizes the reset (no token). */
+export function ResetForm({ sessionRecovery = false }: { sessionRecovery?: boolean }) {
   const t = useTranslations("auth");
   const locale = useLocale();
   const token = useSearchParams().get("token") ?? "";
+  const canSubmit = sessionRecovery || Boolean(token);
   const s = useSubmit();
   return (
     <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); s.run(async () => {
-      const r = await api<{ message: string }>("/api/auth/reset-password", { body: { token, password: f.get("password") } }); s.setMessage(locale === "en" ? r.message : t("resetDone"));
+      const r = await api<{ message: string }>("/api/auth/reset-password", { body: { ...(token ? { token } : {}), password: f.get("password") } }); s.setMessage(locale === "en" ? r.message : t("resetDone"));
     }); }}>
       <h1 className="text-lg font-semibold">{t("reset")}</h1>
-      {!token && <p role="alert" className="text-sm text-danger">{t("missingToken")}</p>}
+      {!canSubmit && <p role="alert" className="text-sm text-danger">{t("missingToken")}</p>}
       <Field label={t("newPassword")} htmlFor="password" hint={t("passwordHint")}><Input id="password" name="password" type="password" autoComplete="new-password" required minLength={10} /></Field>
       {s.error && <p role="alert" className="text-sm text-danger">{s.error}</p>}
       {s.message && <p role="status" className="rounded-md bg-accent-soft p-3 text-sm text-primary">{s.message} <Link href="/login" className="underline">{t("signIn")}</Link></p>}
-      <Button type="submit" loading={s.pending} disabled={!token}>{t("reset")}</Button>
+      <Button type="submit" loading={s.pending} disabled={!canSubmit}>{t("reset")}</Button>
     </form>
   );
 }
