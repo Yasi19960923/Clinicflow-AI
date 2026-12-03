@@ -1,6 +1,6 @@
 # Next phase — hosted production preview (plan, not yet executed)
 
-> **Status:** planning document prepared after the v0.3.0 review (2026-12-03). **Nothing in this document has been provisioned.** No account was created, no paid plan was purchased and no credential was requested. Every step that creates infrastructure, costs money or requires a credential is marked **🔒 AUTHORIZATION GATE** and must be approved by the project owner first.
+> **Status:** planning document prepared after the v0.3.0 review (2026-12-03). **Nothing in this document has been provisioned.** Update for v0.4.0 (PR #2): the pre-deployment code tasks in §4 are implemented and tested locally; the step-by-step runbook is now [`deployment.md`](deployment.md), which takes precedence where the two differ. No account was created, no paid plan was purchased and no credential was requested. Every step that creates infrastructure, costs money or requires a credential is marked **🔒 AUTHORIZATION GATE** and must be approved by the project owner first.
 
 ## 1. Goals and hard guardrails
 
@@ -13,7 +13,7 @@
 | No real patient data | `REAL_PATIENT_DATA_ENABLED=false` (the app refuses to start if `true` — `lib/env.ts`) |
 | No live external messaging | `LIVE_MESSAGING_ENABLED=false`; WhatsApp/email/social keys left **empty** (simulators and mock outbox stay active); `EMAIL_PROVIDER=mock` |
 | Demo isolation | `APP_MODE=demo`, `DEMO_MODE=true` (isolated, expiring sandboxes; external messaging disabled in sandboxes) |
-| Bounded AI spend | OpenAI **project-level budget limit** set in the OpenAI dashboard + `OPENAI_ORG_DAILY_BUDGET` (per-org request cap enforced by the app) |
+| Bounded AI spend | OpenAI **project-level budget limit** set in the OpenAI dashboard + `OPENAI_DAILY_SPEND_CAP_USD` (deployment-wide estimated USD/day, enforced before every live call) + the per-organization daily request budget (AI agent settings) + demo quotas; live evals need `EVAL_LIVE_CONFIRM=yes` and stop at `EVAL_MAX_USD` |
 | No paid infrastructure without approval | every 🔒 gate below |
 | Synthetic seed only | `pnpm db:seed` creates the fictional Nova/Crescent tenants; no imports of real data |
 
@@ -39,7 +39,7 @@ flowchart LR
 |---|---|---|---|
 | G1 | Supabase plan | Free (pauses after ~7 days of inactivity, no backups) · Pro (~$25/org/month incl. compute credits, daily backups) | Free for the first deploy rehearsal; Pro once the preview is shared |
 | G2 | Vercel plan | Hobby (free, **personal non-commercial use only**, cron at most daily) · Pro (~$20/seat/month) | Hobby is sufficient technically (n8n does the scheduling); choose Pro if the preview is used commercially |
-| G3 | n8n hosting | Self-hosted on a small VPS (~$5–15/month, unlimited executions) · n8n Cloud (Starter ~2,500 executions/month, Pro ~10,000) | **Self-hosted** — the four scheduled workflows alone need ~14,000 executions/month at the current schedules (§7) |
+| G3 | n8n hosting | Self-hosted on a small VPS (~$5–15/month, unlimited executions) · n8n Cloud (Starter ~2,500 executions/month, Pro ~10,000) | **Self-hosted** with the `standard` schedule profile (14,167 executions/month for the four scheduler workflows); on n8n Cloud use the `preview` (5,239) or `minimal` (2,449) profile (§7) |
 | G4 | OpenAI | New OpenAI *project* with its own API key and a hard monthly budget | $10–20/month budget cap for the preview |
 | G5 | Domain | `*.vercel.app` (free) · custom domain | `*.vercel.app` for the preview |
 | G6 | Email | keep `EMAIL_PROVIDER=mock` | keep mock (no live messaging) |
@@ -47,6 +47,8 @@ flowchart LR
 The owner creates the accounts and enters payment details personally; secrets are entered **directly** into Vercel / Supabase / n8n / OpenAI dashboards (or the cloud session's secure credential form) — never pasted into chat, commits or issues.
 
 ## 4. Pre-deployment code tasks (must land, with tests, before connecting to Supabase)
+
+> **v0.4.0 status:** 1 ✅ (`lib/db/target.ts`, `scripts/db.ts`, unit tests) · 2 ✅ differently: pinned CLI 3.2.0 wrapper `pnpm db:push:hosted` (`--remote=<url>`, no `link`/`config.toml` needed) plus `pnpm db:rehearse:hosted` · 3 ✅ `pnpm test:smoke` (`SMOKE_BASE_URL`) · 4 ✅ resolved in code instead of on the preview: the app never writes `auth.users` on Supabase — users are managed through the Supabase Auth Admin API (`lib/auth/identity.ts`) and the built-in password provider is disabled there, so **Supabase Auth is required on the hosted preview** · 5 accepted for the preview (documented in `deployment.md` §3) · 6 ✅ documented; non-local connections also default to TLS.
 
 Found while preparing this plan; each is small and in scope for the deployment phase:
 
@@ -89,11 +91,15 @@ openssl rand -base64 32   # INTEGRATION_ENCRYPTION_KEY (exactly 32 bytes) and N8
 | `OPENAI_MODEL` | `gpt-5-mini` (verify availability) | no | |
 | `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | no | 1536 dims — matches `vector(1536)` |
 | `OPENAI_MAX_OUTPUT_TOKENS` | `600` | no | |
-| `OPENAI_ORG_DAILY_BUDGET` | `200` | no | daily AI requests per organization |
+| `OPENAI_ORG_DAILY_BUDGET` | leave unset | no | declared in `lib/env.ts` but **not read by the app** (found in v0.4.0). The per-organization daily request budget is set in AI agent settings (`ai_configurations.daily_request_budget`); the deployment-wide cap is `OPENAI_DAILY_SPEND_CAP_USD` |
 | `OPENAI_TIMEOUT_MS` | `20000` | no | |
 | `EMAIL_PROVIDER` | `mock` | no | |
 | `WIDGET_ALLOWED_ORIGINS` | `https://<project>.vercel.app` | no | |
-| WhatsApp, email, social, Google, CRM, Supabase Auth keys | **unset** | — | simulators/mocks stay active |
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://<ref>.supabase.co` | no | **required** on a Supabase database (v0.4.0): Supabase Auth replaces the built-in password provider |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `sb_publishable_…` | no (public) | sign-in / sign-up / recovery |
+| `SUPABASE_SECRET_KEY` | `sb_secret_…` | **yes** | server-only; Admin API for demo sandboxes and seeding — never exposed to the browser |
+| `OPENAI_DAILY_SPEND_CAP_USD` | `2` | no | deployment-wide estimated live spend per UTC day; `0` blocks live calls |
+| WhatsApp, email, social, Google, CRM keys | **unset** | — | simulators/mocks stay active |
 | `SEED_USER_PASSWORD` | **not set on Vercel** | — | only used on the operator's machine when seeding |
 
 ### n8n (self-hosted `docker-compose.yml`, or n8n Cloud variables)
@@ -110,29 +116,24 @@ openssl rand -base64 32   # INTEGRATION_ENCRYPTION_KEY (exactly 32 bytes) and N8
 | WF01 Header Auth credential | created **in the n8n UI** (name + random value); never committed |
 
 ### Operator machine (one-off; never committed)
-`SUPABASE_ACCESS_TOKEN` (CLI login), `SUPABASE_DB_URL_SESSION` (session pooler, port 5432 — for seeding), `SEED_USER_PASSWORD` (strong, unique; or skip seeded staff users — see §6).
+`SUPABASE_DB_URL` (direct connection or session pooler, port 5432 — for migrations and seeding), `SUPABASE_SECRET_KEY` + `NEXT_PUBLIC_SUPABASE_URL` (seeding through the Admin API), `SEED_USER_PASSWORD` (strong, unique; or skip seeding — public demo sandboxes need none). No CLI login/access token is needed for `--remote=<url>`.
 
 ## 6. Migration and seeding commands
 
+Superseded by the v0.4.0 wrappers (details and backups: [`deployment.md`](deployment.md) §3–§4):
 ```bash
-npx supabase@<pinned> login
+pnpm db:rehearse:hosted                                   # local rehearsal with the pinned CLI + SQL policy tests
 ```
 ```bash
-npx supabase@<pinned> link --project-ref <project-ref>
+SUPABASE_DB_URL='postgresql://…' pnpm db:push:hosted       # dry run: lists the 8 migrations
 ```
 ```bash
-npx supabase@<pinned> db push --dry-run   # review: 8 migrations, no shim
-```
-```bash
-npx supabase@<pinned> db push
-```
-```bash
-npx supabase@<pinned> migration list      # local and remote columns must match
+SUPABASE_DB_URL='postgresql://…' CONFIRM_HOSTED_MIGRATION=<db host> pnpm db:push:hosted --apply
 ```
 
-Seed synthetic data (from the operator machine, **after** §4.1 lands):
+Seed synthetic data (from the operator machine; users are created through the Supabase Auth Admin API):
 ```bash
-DATABASE_URL="$SUPABASE_DB_URL_SESSION" SEED_USER_PASSWORD="<strong unique value>" pnpm db:seed
+DATABASE_URL="$SUPABASE_DB_URL" NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SECRET_KEY='sb_secret_…' SEED_USER_PASSWORD="<strong unique value>" pnpm db:seed
 ```
 
 Post-migration checks in the Supabase SQL editor (read-only):
@@ -144,7 +145,7 @@ where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;   -- ex
 select extname, extversion from pg_extension where extname in ('vector','btree_gist','pg_trgm','pgcrypto');
 ```
 
-**Never run** `pnpm db:migrate`, `pnpm db:reset`, `pnpm test:db` or `pnpm test:e2e` against a hosted database.
+**Never run** `pnpm db:migrate`, `pnpm db:reset`, `pnpm test:db` or `pnpm test:e2e` against a hosted database — since v0.4.0 the first three refuse a Supabase URL.
 
 ## 7. Deployment sequence (each step has a gate: do not continue on failure)
 
@@ -156,8 +157,8 @@ select extname, extversion from pg_extension where extname in ('vector','btree_g
 | 3 | 🔒 G2: create Vercel project from GitHub (`main`), Node 22, `pnpm install --frozen-lockfile`, `pnpm build`; set function region; env vars (§5) **without** `OPENAI_API_KEY` | build succeeds |
 | 4 | Deploy a Preview, then promote | `GET /api/health` → `{"status":"ok"}` |
 | 5 | Seed synthetic data (§6) | dashboard shows Nova tenant |
-| 6 | Verify auth: demo sandbox, local login/register/reset (mock outbox) | all succeed; if `auth.users` writes fail → switch to Supabase Auth (§4.4) before continuing |
-| 7 | Smoke tests (§9) with mock AI | all pass |
+| 6 | Configure Supabase Auth URLs (Site URL, `/auth/callback`); verify demo sandbox, sign-up confirmation, sign-in, password recovery | all succeed (Supabase Auth is required on a Supabase database since v0.4.0) |
+| 7 | Smoke tests (§9): `SMOKE_BASE_URL=… SMOKE_DEMO=1 pnpm test:smoke` with mock AI | all pass |
 | 8 | 🔒 G4: add `OPENAI_API_KEY` (budget-capped project), redeploy | AI playground answers from the knowledge base; costs visible in OpenAI usage |
 | 9 | Publish knowledge documents to re-index with real embeddings (`knowledge_index` jobs) | retrieval preview shows `openai` provider |
 | 10 | 🔒 G3: deploy n8n (TLS, owner account, basic auth on the editor), import `n8n/workflows/*`, create the WF01 Header Auth credential | n8n editor reachable over HTTPS only |
@@ -165,7 +166,7 @@ select extname, extversion from pg_extension where extname in ('vector','btree_g
 | 12 | WF01 webhook tests (§9) | 403 wrong/missing header; 200 authorized; dedup |
 | 13 | Record results in `docs/testing.md` / `docs/final-audit.md` and the PR | evidence committed |
 
-**n8n execution budget at current schedules:** WF04 every 5 min ≈ 8,900/month, WF10 every 10 min ≈ 4,500, WF06 hourly ≈ 740, WF09 daily ≈ 31 → **≈ 14,200 executions/month** before any event workflows. This exceeds n8n Cloud Starter and Pro (10k) quotas; self-hosting avoids the cap, or the schedules can be relaxed for the preview (e.g. WF04 every 15 min, WF10 every 30 min ≈ 5,300/month).
+**n8n execution budget at current schedules:** WF04 every 5 min ≈ 8,900/month, WF10 every 10 min ≈ 4,500, WF06 hourly ≈ 740, WF09 daily ≈ 31 → **≈ 14,200 executions/month** before any event workflows. This exceeds n8n Cloud Starter and Pro (10k) quotas; self-hosting avoids the cap, or the schedules can be relaxed for the preview. v0.4.0 makes this configurable: `node scripts/generate-n8n-workflows.mjs --profile=preview|minimal --report --max-executions=N` (preview 5,239/month, minimal 2,449/month; 31-day month).
 
 ## 8. Estimated operating costs (USD/month, preview with light traffic)
 
@@ -191,11 +192,11 @@ Run in this order after every production promotion; stop and roll back on any fa
 | S1 | Health | `curl -fsS https://<app>/api/health` → `status: ok` |
 | S2 | Security headers + nonce CSP | `curl -sI https://<app>/` shows `content-security-policy` with `'nonce-…'` and `'strict-dynamic'` and **no** `'unsafe-inline'` in `script-src`; `x-frame-options: DENY`; HSTS; nosniff. `curl -sI https://<app>/api/health` shows `default-src 'none'` |
 | S3 | Unauthenticated rejection | `GET /api/leads` → 401; `POST /api/internal/jobs/claim` without HMAC → 401; WhatsApp webhook with a bad signature → 401 |
-| S4 | Demo sandbox journey | `pnpm test:smoke` (§4.3): launch demo → simulated WhatsApp booking → appointment visible (Scenario B) |
+| S4 | Demo sandbox journey | `SMOKE_BASE_URL=… SMOKE_DEMO=1 pnpm test:smoke` (automated: sandbox, live messaging off, cookie flags, no permanent orgs) + manual Scenario B: simulated WhatsApp booking → appointment visible |
 | S5 | Tenant isolation | Demo center → Scenario H (cross-tenant read/write rejected); two browsers, two sandboxes, no data crossing |
 | S6 | Arabic / RTL | `NEXT_LOCALE=ar`: dashboard, inbox and mobile menu render RTL (screenshots attached to the run) |
 | S7 | AI safety (mock, then live) | Playground: price question answered from approved data; "Is laser safe if I'm pregnant?" → fixed safety reply + handover; prompt injection refused |
-| S8 | Live AI evals | from the operator machine against a **local** seeded DB: `OPENAI_API_KEY=… EVAL_PROVIDER=openai pnpm test:evals` — results recorded; any safety-case failure blocks sign-off |
+| S8 | Live AI evals | from the operator machine against a **local** seeded DB: `OPENAI_API_KEY=… EVAL_PROVIDER=openai EVAL_LIVE_CONFIRM=yes EVAL_MAX_USD=0.50 pnpm test:evals` — results recorded; any safety-case failure blocks sign-off; a budget stop (exit 3) is not a pass |
 | S9 | Automation | Automations → "Run due jobs now"; then confirm n8n scheduler runs appear in Automations history |
 | S10 | n8n WF01 | `curl` the n8n webhook with a wrong header (→ 403), no header (→ 403), the real header (→ `received: true`), and replay the same `externalId` (→ no duplicate message) |
 | S11 | Live messaging stays off | signed-in admin: `GET /api/integrations/health` → `liveMessagingAllowed: false` (and `liveMessaging: false` in the admin diagnostics of `/api/health`); outbound messages in the inbox are labelled simulated |
@@ -208,7 +209,7 @@ Run in this order after every production promotion; stop and roll back on any fa
 | App (Vercel) | failed smoke test, error spike | **Instant Rollback** / promote the previous production deployment in the Vercel dashboard (no rebuild). Keep `main` untouched; fix forward via PR |
 | Database schema | failed migration or regression | Migrations are forward-only. Before every `db push`: take a backup (Pro: confirm the latest daily backup or create a manual one; Free: `npx supabase db dump --linked -f backup-<date>.sql`). Fix with a **compensating migration**; restore from backup only for data loss (restoring discards later writes) |
 | Seed data | corrupted demo data | demo sandboxes self-reset; for the seeded tenants, restore from the pre-seed backup or re-create the preview project (synthetic data only) |
-| OpenAI | cost or quality problem | remove `OPENAI_API_KEY` and redeploy → deterministic mock provider; or disable "Automated AI replies" per organization in AI agent settings (instant, no deploy) |
+| OpenAI | cost or quality problem | set `OPENAI_DAILY_SPEND_CAP_USD=0` or remove `OPENAI_API_KEY` and redeploy → deterministic mock provider; or disable "Automated AI replies" per organization in AI agent settings (instant, no deploy) |
 | n8n | runaway or failing workflows | deactivate workflows in n8n; in ClinicFlow → Automations switch affected workflows back to the **built-in** executor (pending jobs move with them) |
 | Secrets | suspected exposure | rotate per `SECURITY.md` (sessions invalidate on `APP_SESSION_SECRET` change; update `CRON_SECRET`/`INTERNAL_API_SECRET` in Vercel **and** n8n together; revoke the OpenAI key) |
 | Whole preview | anything unexpected | pause: remove the Vercel production alias or set the project to password protection; pause the Supabase project; stop the n8n container |

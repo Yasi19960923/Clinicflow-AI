@@ -2,6 +2,36 @@
 
 All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Dubai.
 
+## [0.4.0] — 2026-12-03 — cloud readiness (not deployed)
+### Added
+- **Hosted migration safety:** `lib/db/target.ts` classifies `DATABASE_URL` (local / Supabase / other remote, `DATABASE_TARGET` override). `db:migrate`, `db:reset` and `test:db` refuse hosted Supabase (they would apply the auth shim, drop the auth schema or create databases) and need `ALLOW_REMOTE_DB_TOOLING=1` for other remote hosts.
+- `pnpm db:push:hosted`: pinned Supabase CLI 3.2.0, dry run by default, `--apply` needs `CONFIRM_HOSTED_MIGRATION=<host>`, URL never printed. `pnpm db:rehearse:hosted` pushes the migrations into a disposable local database and runs the SQL policy tests there.
+- **Auth schema protection:** `lib/auth/identity.ts` is the only code that creates or deletes users.
+  - Backends: local shim (in-transaction) or Supabase Auth Admin API (`SUPABASE_SECRET_KEY`), chosen by database target; fails closed on Supabase without credentials.
+  - Seed and demo sandboxes use it.
+  - Admin-API users are compensated on failure and deleted only after the tenant transaction commits.
+  - Only synthetic identities without memberships are ever deleted, so real accounts invited into a sandbox survive.
+- **Supabase Auth** (implemented, not live-tested):
+  - session refresh in `proxy.ts`;
+  - `/auth/callback` (PKCE code / token hash, same-origin `next` only);
+  - password recovery through the callback session;
+  - profile creation on first request;
+  - invitation acceptance against the Supabase-verified email.
+- **Smoke tests:** `pnpm test:smoke` (`playwright.smoke.config.ts`) runs against `SMOKE_BASE_URL` with no server or database access. Read-only by default; `SMOKE_DEMO=1` adds one isolated sandbox check; optional Vercel protection bypass.
+- **AI budget:**
+  - `OPENAI_DAILY_SPEND_CAP_USD` (deployment-wide estimated USD per UTC day, default 2, `0` blocks live calls) is checked before live model and embedding calls.
+  - Live evals require `EVAL_LIVE_CONFIRM=yes` and stop before exceeding `EVAL_MAX_USD` (default 0.25, max 5); `EVAL_MAX_CASES` limits the run. A budget stop exits 3, never pass.
+- **n8n schedule profiles** (`standard`, `preview`, `minimal`) with validated per-workflow overrides, an executions-per-month report and `--max-executions` quota check. Scheduler workflows need 14,167, 5,239 and 2,449 executions per month respectively.
+- `vercel.json` (frozen-lockfile install, daily scheduler cron as a Hobby-compatible fallback); `maxDuration` on model, seeding and job routes.
+- Tests: unit 100 → 150 (target classifier, tooling policy, identity selection, redirect sanitizer, TLS default, spend cap, eval gate, n8n schedules); integration 18 → 25 (stub GoTrue Admin API, deployment-wide spend cap).
+### Changed
+- Non-local database connections default to TLS (`sslmode=require`) unless set explicitly.
+- Expired demo sandboxes are unreachable even before cleanup runs. Demo visitors can no longer create permanent organizations through onboarding.
+- n8n executor trigger renamed from "Every minute" to "Poll for jobs"; workflow notes state their schedule and profile.
+- `docs/deployment.md` rewritten as a runbook (guarded migrations, Supabase Auth, Vercel, n8n profiles, smoke tests, rollback); `docs/next-phase-hosted-preview.md` updated.
+### Fixed
+- Docs claimed `OPENAI_ORG_DAILY_BUDGET` was enforced; the app never reads it (per-org budgets live in AI agent settings). Now documented as unused.
+
 ## [0.3.0] — 2026-12-03
 ### Added
 - Complete Arabic UI with RTL: every dashboard page, form, status/enum label, toast, API error message (by error code), notification title, onboarding, auth, landing and privacy page. Messages split per area under `messages/{en,ar}/`; catalog parity unit test.

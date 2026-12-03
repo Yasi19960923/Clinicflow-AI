@@ -1,18 +1,23 @@
 # Testing
 
-All automated tests use synthetic data and mock providers — no paid API calls. Results below are from the run on **2026-12-03** (re-run after the PR #1 review fix) in the build container (Node 22.23.5, PostgreSQL 16 + pgvector, Chromium via Playwright 1.63; n8n 2.49.9 on Node 24.23.0). Raw output was kept outside the repository; the counts below are copied from it.
+All automated tests use synthetic data and mock providers — no paid API calls. Results below are from the v0.4.0 run on **2026-12-03** (PR #2, cloud readiness) in the build container (Node 22.23.5, PostgreSQL 16 + pgvector, Chromium via Playwright 1.63; n8n 2.49.9 on Node 24.23.0). Raw output was kept outside the repository; the counts below are copied from it.
 
 | Suite | Command | Scope | Result |
 |---|---|---|---|
 | Lint | `pnpm lint` | ESLint (next/core-web-vitals, typescript), `no-explicit-any` as error | ✅ 0 problems |
 | Types | `pnpm typecheck` | `tsc --noEmit`, strict + `noUncheckedIndexedAccess` | ✅ 0 errors |
-| Unit + security | `pnpm test` | 8 files: scoring, availability/timezones, messaging policy, AI safety + intents + schema + booking-claim guard, utilities, webhook signatures/challenge/parser, AES-GCM, timing-safe compare, SSRF, machine auth replay window, log redaction, **CSP builder (nonce, strict-dynamic, no unsafe-inline, nonce/origin validation)**, **i18n catalogs (identical EN/AR key sets, placeholders and rich-text tags, no untranslated Arabic values)** | ✅ **100/100** |
+| Unit + security | `pnpm test` | 11 files: **database target classifier, hosted-tooling policy, identity backend selection, synthetic-identity check, redirect sanitizer, TLS default, deployment-wide AI spend cap, live-eval gate and budget, n8n schedule profiles/calculator**, scoring, availability/timezones, messaging policy, AI safety + intents + schema + booking-claim guard, utilities, webhook signatures/challenge/parser, AES-GCM, timing-safe compare, SSRF, machine auth replay window, log redaction, **CSP builder (nonce, strict-dynamic, no unsafe-inline, nonce/origin validation)**, **i18n catalogs (identical EN/AR key sets, placeholders and rich-text tags, no untranslated Arabic values)** | ✅ **150/150** |
 | SQL policy | `pnpm test:db` | RLS on every public table; cross-tenant read/update/insert/link denial; forged org IDs; secret column privilege; role limits; exclusion constraint; append-only audit; uniqueness | ✅ **3/3 files** |
-| Integration (DB) | `pnpm test:integration` | Concurrent booking, idempotency, atomic reschedule, WhatsApp → AI → YES → booking journey, webhook dedup, handover lock, urgent guidance, opt-out, prompt injection, cross-tenant knowledge, queue claims/backoff/dead-letter/leases, RLS through the data layer, tenant-scoped retrieval, local auth, retention purge | ✅ **18/18** |
+| Integration (DB) | `pnpm test:integration` | Concurrent booking, idempotency, atomic reschedule, WhatsApp → AI → YES → booking journey, webhook dedup, handover lock, urgent guidance, opt-out, prompt injection, cross-tenant knowledge, queue claims/backoff/dead-letter/leases, RLS through the data layer, tenant-scoped retrieval, local auth, retention purge, **Supabase Auth Admin API identity path against a stub GoTrue server (sandbox users created/deleted only via the API, deletion after commit, real accounts kept, compensation on failure, wrong key rejected)**, **deployment-wide spend cap (a fake live provider is not called once another tenant's spend reaches the cap)** | ✅ **25/25** |
 | AI evals | `pnpm db:reset && pnpm test:evals` | 63 cases (EN/AR) + global invariants | ✅ **63/63** (mock provider) |
 | Build | `pnpm build` | Next.js production build (all pages dynamic; `proxy.ts` registered) | ✅ |
-| E2E | `pnpm test:e2e` | See below | ✅ **72/72** (1.9 min) |
-| n8n structure | `N8N_NODES_BASE=… node scripts/validate-n8n-workflows.mjs` | Node types/versions exist in n8n-nodes-base, connections valid | ✅ **12/12** |
+| E2E | `pnpm test:e2e` | See below | ✅ **72/72 (2.0 min)** |
+| Smoke (deployment) | `SMOKE_BASE_URL=http://localhost:3200 SMOKE_DEMO=1 pnpm test:smoke` | Non-destructive HTTP-only checks for a deployed preview, run against a local production build | ✅ **12/12** |
+| Hosted migration rehearsal | `pnpm db:rehearse:hosted` | Supabase CLI 3.2.0 `db push` into a disposable local DB (shim stands in for Supabase's auth schema), recorded versions 8/8, idempotent second dry run, then the SQL policy tests | ✅ **8/8 migrations, 3/3 SQL files** |
+| Hosted-tooling refusals | `DATABASE_URL=<*.pooler.supabase.com> pnpm tsx scripts/db.ts <cmd>` etc. | migrate/reset/test/seed refused for Supabase; reset refused for another remote host; `db:push:hosted` refuses localhost and `--apply` without confirmation; live evals refused without `EVAL_LIVE_CONFIRM` | ✅ all refused (exit 2) |
+| Build without env | `env -i PATH=… pnpm build` (no `.env.local`) | Vercel-like build with no variables/secrets | ✅ |
+| n8n structure | `N8N_NODES_BASE=… node scripts/validate-n8n-workflows.mjs` | Node types/versions exist in n8n-nodes-base, connections valid (regenerated `standard` profile) | ✅ **12/12** |
+| n8n schedule budget | `node scripts/generate-n8n-workflows.mjs --profile=<p> --report --max-executions=N` | standard 14,167 · preview 5,239 · minimal 2,449 scheduler executions/month; preview correctly fails a 2,500 quota | ✅ |
 | n8n WF01 end to end | `node scripts/n8n-local-verify.mjs` | Header-auth webhook in a real local n8n → signed internal API → ClinicFlow pipeline | ✅ **8/8 checks** (see `n8n/README.md`) |
 | Dependency audit | `pnpm audit --prod` | Production dependencies | ✅ no known vulnerabilities |
 | Secret scan | `gitleaks detect` (8.24.3, full history) | Default rules + `.gitleaks.toml` exact-match allowlist for synthetic identifiers | ✅ no leaks (a planted fake token is still detected) |
@@ -28,8 +33,14 @@ All automated tests use synthetic data and mock providers — no paid API calls.
 
 Additional manual probes (scripts kept outside the repo): 24 routes × {EN, AR} × {desktop 1366 px, mobile 412 px} with no overflow/console errors, and the axe scan repeated in **dark mode** (0 serious/critical).
 
+### v0.4.0 defects and gaps found while testing
+- Docs listed `OPENAI_ORG_DAILY_BUDGET` as an enforced per-org cap; nothing reads it (per-org budgets live in `ai_configurations`). Documented as unused; the new deployment-wide cap is `OPENAI_DAILY_SPEND_CAP_USD`.
+- Expired demo sandboxes stayed reachable until the cleanup job ran, and demo visitors could create permanent organizations through onboarding — both closed (the latter is asserted by the smoke suite).
+- The `postgres` driver connects without TLS unless `sslmode` is in the URL — non-local hosts now default to `require`.
+- Supabase CLI behaviour confirmed locally: a failing migration file is rolled back entirely and not recorded; earlier files in the same push stay applied.
+
 ### Continuous integration (GitHub Actions)
-Workflow `.github/workflows/ci.yml` — jobs *Lint, typecheck, unit tests*; *DB policy, integration, AI evals, build, E2E*; *Dependency audit & secret scan*. Triggers: push to `main`, `claude/**`, `feat/**`; `pull_request`; `workflow_dispatch`.
+Workflow `.github/workflows/ci.yml` — jobs *Lint, typecheck, unit tests*; *DB policy, integration, AI evals, build, E2E* (since v0.4.0 also the hosted-migration rehearsal and the smoke suite against the CI production build); *Dependency audit & secret scan*. Triggers: push to `main`, `claude/**`, `feat/**`; `pull_request`; `workflow_dispatch`.
 - Actions are pinned by commit SHA. Every SHA was verified with `git ls-remote` against the upstream tag (the original v4-era pins all matched) and then upgraded to Node 24 releases at least two weeks old: checkout v7.0.1, setup-node v7.1.0, upload-artifact v7.0.2, pnpm/action-setup v6.1.1, gitleaks-action v3.0.0. `actionlint` 1.7.7: no issues.
 - Recorded runs: `main` @ `f630445` — all 3 jobs ✅ (run 46935111525); dev branch @ `2362f92` — all 3 jobs ✅ (run 46946660645). Latest results are on the pull request.
 - Earlier "0 workflows" observation: GitHub registered the workflow after `main` was pushed; subsequent pushes triggered runs (sometimes with a delay; superseded runs are cancelled by the concurrency group).
@@ -52,6 +63,7 @@ Workflow `.github/workflows/ci.yml` — jobs *Lint, typecheck, unit tests*; *DB 
 12. (Round 2, CSP test) The test for blocked inline scripts first used DevTools injection, which `'strict-dynamic'` trusts — replaced with a realistic parser-inserted injection.
 
 ## Limitations of the test evidence
-- Mock AI evals verify safety plumbing, tools and invariants — **not** live-model quality. Run `EVAL_PROVIDER=openai pnpm test:evals` with a key to evaluate a real model (costs money).
+- Mock AI evals verify safety plumbing, tools and invariants — **not** live-model quality. Run `EVAL_PROVIDER=openai EVAL_LIVE_CONFIRM=yes EVAL_MAX_USD=0.50 pnpm test:evals` with a key to evaluate a real model (costs money; capped).
+- The Supabase Auth Admin API was exercised only through a stub GoTrue server; Supabase Auth sign-in/sign-up/recovery flows, a real Supabase project, Vercel and a hosted n8n were not exercised. The hosted migration path was rehearsed against a local database with the real Supabase CLI.
 - External providers (Meta, OpenAI, email, Google, social, external CRM, Supabase Auth) were never called.
 - Performance/Core Web Vitals were not measured with field data; no load testing was performed.

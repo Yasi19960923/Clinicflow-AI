@@ -1,30 +1,208 @@
-# Deployment
+# Deployment and rollback runbook
 
-> **Status: not deployed.** No Vercel, Supabase or n8n environment was provisioned or verified from this repository. The steps below are the intended, reproducible procedure.
+> **Status: not deployed.** No Vercel, Supabase or n8n environment has been provisioned from this repository, and no credential has been requested. The tooling below is implemented and tested **locally** (see "What was verified"). Every step that creates infrastructure, costs money or needs a credential is an owner decision. The approvals, regions and costs are in [`next-phase-hosted-preview.md`](next-phase-hosted-preview.md).
 
-Topology: **Vercel** (Next.js app) · **Supabase** (PostgreSQL + pgvector + optional Auth) · **separately hosted n8n** (Docker/VM or n8n Cloud) · optional external scheduler. Environments: development (local), preview (synthetic data, separate DB), portfolio demonstration (synthetic data, `APP_MODE=demo`). Never point previews at a production database.
+**Topology:** Vercel (Next.js) · Supabase (PostgreSQL 16 + pgvector + **Supabase Auth**) · separately hosted n8n (primary scheduler) · OpenAI (optional, budget-capped).
 
-## Checklist
-1. **Create a Supabase project** (choose a region appropriate for your data-residency assessment). Enable the `vector` extension.
-2. **Apply migrations** with the Supabase CLI: `supabase link --project-ref <ref>` then `supabase db push` (applies `supabase/migrations/*`). **Do not** apply `supabase/bootstrap/local-shim.sql` — Supabase already provides `auth.*` and the roles. Ensure the `postgres` role can `SET ROLE authenticated` / `service_role` (default on Supabase).
-3. **Load synthetic seed data** (portfolio demo only): run `pnpm db:seed` from a trusted machine with `DATABASE_URL` set to the Supabase connection string. Note: on hosted Supabase, seeded local login users are written to `auth.users` directly; prefer creating staff via Supabase Auth and rely on public demo sandboxes instead of shared credentials.
-4. **Configure auth redirect URLs** in Supabase Auth (site URL, `/login`, `/reset-password`) if using Supabase Auth; otherwise the built-in local auth is used.
-5. **Configure Vercel env vars** (per environment): `DATABASE_URL` (Supavisor transaction pooler), `APP_MODE`, `DEMO_MODE`, `NEXT_PUBLIC_APP_URL`, `APP_SESSION_SECRET`, `CRON_SECRET`, `INTERNAL_API_SECRET`, `INTEGRATION_ENCRYPTION_KEY`, optional provider keys. Keep `LIVE_MESSAGING_ENABLED=false` and `REAL_PATIENT_DATA_ENABLED=false`.
-6. **Deploy**: import the repo in Vercel (framework Next.js, `pnpm install --frozen-lockfile`, build `pnpm build`, Node 22).
-7. **Verify health**: `GET /api/health` → `{"status":"ok"}`.
-8. **Production-build smoke tests**: `E2E_DATABASE_URL=… pnpm test:e2e` against a disposable database, or run the manual demo script (`docs/demo-guide.md`).
-9. **Test isolated demo sessions**: Launch Interactive Demo from two browsers; confirm data doesn't cross (Scenario H).
-10. **Test authentication**: register/verify/login/reset (requires a real email provider in production, or Supabase Auth).
-11. **Verify tenant isolation**: run `pnpm test:db` against a staging copy.
-12. **Verify security headers**: `curl -I https://<app>/` shows CSP, HSTS, X-Frame-Options, nosniff.
-13. **Deploy n8n** separately (`docker-compose.yml` or n8n Cloud) with `N8N_ENCRYPTION_KEY`, `CLINICFLOW_BASE_URL`, `CLINICFLOW_INTERNAL_API_SECRET`, `CLINICFLOW_CRON_SECRET`, `NODE_FUNCTION_ALLOW_BUILTIN=crypto`, `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, TLS and authentication.
-14. **Import workflows**: `n8n import:workflow --separate --input=n8n/workflows`; activate the scheduler workflows (04, 06, 09, 10); switch event workflows to the n8n executor in ClinicFlow → Automations only if n8n should execute them.
-15. **Configure optional providers** (OpenAI, WhatsApp, email) in env and Settings → Integrations.
-16. **Verify webhook connectivity**: Meta webhook verification (GET challenge) and a signed test event; check `webhook_events`.
-17. **Confirm live messaging remains disabled** unless explicitly approved (`/api/health` diagnostics for admins show `liveMessaging: false`).
+**Environments:**
+- local development;
+- preview (synthetic data, its own Supabase project);
+- portfolio demonstration (`APP_MODE=demo`).
 
-## Scheduling
-Frequent jobs need a scheduler hitting `POST /api/internal/scheduler` with `Authorization: Bearer $CRON_SECRET`. Use n8n WF04/06/09/10, an external cron, or Vercel Cron if your plan allows the required frequency (minute-level cron depends on the Vercel plan — verify current limits). Without any scheduler, demos can use **Run due jobs now** in the Automation Center (disclosed manual trigger).
+Never point a preview at a database that holds real data. `REAL_PATIENT_DATA_ENABLED=true` stops the app from starting.
 
-## Rollback
-Vercel instant rollback for the app; migrations are forward-only — ship a compensating migration if needed. Rotate secrets per `SECURITY.md` after any incident.
+## 1. Safety rails built into the tooling
+
+| Risk | Rail | Where |
+|---|---|---|
+| Applying the local auth shim to Supabase, or dropping its `auth` schema | `pnpm db:migrate`, `db:reset` and `test:db` refuse a hosted Supabase URL. Other non-local hosts need `ALLOW_REMOTE_DB_TOOLING=1`. | `lib/db/target.ts`, `scripts/db.ts` |
+| Writing `auth.users` directly on Supabase | All user creation and deletion goes through `lib/auth/identity.ts`. On Supabase that means the Auth Admin API with `SUPABASE_SECRET_KEY`, and it fails closed without it. The built-in password provider is refused on a Supabase database. | `lib/auth/identity.ts`, `features/auth/local-auth.ts` |
+| Accidental hosted migration | `pnpm db:push:hosted` is a dry run by default. `--apply` also needs `CONFIRM_HOSTED_MIGRATION=<database host>`. The connection URL is never printed. | `scripts/db-hosted.ts` |
+| Plaintext DB connections | Non-local hosts default to TLS (`sslmode=require`) unless the URL or `PGSSLMODE` sets it. | `lib/db/target.ts` → `lib/db/index.ts` |
+| E2E suite wiping a deployment | `pnpm test:e2e` only starts its own local server and resets its own local database (and `db:reset` now refuses hosted URLs). Deployments are checked with `pnpm test:smoke`, which only speaks HTTP and is read-only by default. | `playwright.smoke.config.ts` |
+| Runaway AI spend | `OPENAI_DAILY_SPEND_CAP_USD` (deployment-wide, default $2/day, `0` blocks live calls), plus the per-org request budget and demo quotas. Live evals need `EVAL_LIVE_CONFIRM=yes` and stop at `EVAL_MAX_USD`. | `features/ai-agent/spend.ts`, `tests/ai-evals/budget.ts` |
+| n8n execution quota | Schedule profiles with an executions-per-month report and `--max-executions` check. | `scripts/n8n-schedule.mjs` |
+| Live messaging | `LIVE_MESSAGING_ENABLED=false` and demo mode; provider keys stay unset. | `lib/env.ts`, `sendOutbound()` |
+
+## 2. Prerequisites (owner decisions)
+1. 🔒 Supabase project (region next to the Vercel function region; see the plan, §Region choice). Enable `vector`.
+2. 🔒 Vercel project from GitHub `main`.
+3. 🔒 n8n host (self-hosted recommended, or n8n Cloud with the `preview` or `minimal` schedule profile).
+4. 🔒 OpenAI project key with a **project budget limit** set in the OpenAI dashboard (optional; the mock provider is used without it).
+
+## 3. Database: migrations
+
+Hosted migrations use the official Supabase CLI, pinned at `3.2.0` in `scripts/db-hosted.ts`. They are never run through `scripts/db.ts`. The CLI records versions in `supabase_migrations.schema_migrations`.
+
+1. Rehearse locally. This needs only local PostgreSQL. It runs `supabase db push` against a disposable database where the shim stands in for Supabase's auth schema, then runs the SQL policy tests there.
+
+   ```bash
+   pnpm db:rehearse:hosted
+   ```
+
+2. Take a backup first. On Pro, confirm the latest daily backup or create one. On Free, use:
+
+   ```bash
+   npx supabase@3.2.0 db dump --remote="$SUPABASE_DB_URL" -f schema-$(date +%F).sql
+   ```
+   ```bash
+   npx supabase@3.2.0 db dump --remote="$SUPABASE_DB_URL" --data-only -f data-$(date +%F).sql
+   ```
+   (The CLI runs `pg_dump` in Docker; on a machine without Docker use `pg_dump "$SUPABASE_DB_URL" -Fc -f backup.dump` with a PostgreSQL 16+ client.)
+
+3. Dry run against the project. `SUPABASE_DB_URL` is the direct connection or session pooler (port 5432) from Supabase → Connect.
+
+   ```bash
+   SUPABASE_DB_URL='postgresql://…' pnpm db:push:hosted
+   ```
+
+4. Apply. Set `CONFIRM_HOSTED_MIGRATION` to the host printed by the dry run.
+
+   ```bash
+   SUPABASE_DB_URL='postgresql://…' CONFIRM_HOSTED_MIGRATION=<db host> pnpm db:push:hosted --apply
+   ```
+
+5. Run these read-only checks in the Supabase SQL editor. The first query should return 0 rows (a table without RLS). The second should return 8 rows.
+
+   ```sql
+   select relname from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;
+   ```
+
+   ```sql
+   select version from supabase_migrations.schema_migrations order by version;
+   ```
+
+The migrations create `vector`, `btree_gist` and `pg_trgm` without a schema, so on Supabase they land in `public`. The Security Advisor shows a warning for this. It is accepted for the synthetic preview; moving them to `extensions` would need a new, tested forward migration.
+
+## 4. Database: synthetic seed (optional)
+
+Seeding a hosted project creates the sign-in users through the **Supabase Auth Admin API**. The command refuses to run without `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` and an explicitly chosen `SEED_USER_PASSWORD` (the local default is rejected). Run it once from the operator machine:
+
+```bash
+DATABASE_URL="$SUPABASE_DB_URL" NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SECRET_KEY='sb_secret_…' SEED_USER_PASSWORD='<strong unique value>' pnpm db:seed
+```
+
+If the seed fails, the users it already created are deleted again. Public demo sandboxes need no seed at all.
+
+## 5. Authentication on a hosted database
+
+On a Supabase database the built-in password provider is disabled, so **Supabase Auth must be configured**:
+- `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` handle sign-in, sign-up and password recovery.
+- `SUPABASE_SECRET_KEY` (server-only) is used by demo sandboxes and the seed to create and delete synthetic users.
+
+In Supabase → Authentication → URL Configuration:
+- Site URL: `https://<app>`.
+- Redirect allowlist: `https://<app>/auth/callback`.
+
+How it works:
+- **Session refresh.** `proxy.ts` refreshes Supabase sessions.
+- **Email links.** `/auth/callback` exchanges PKCE codes and token hashes, and only redirects to same-origin paths.
+- **Password recovery.** Recovery goes through the callback session.
+- **Profiles.** A `profiles` row is created on the first authenticated request.
+- **Invitations.** Acceptance compares against the email verified by Supabase Auth.
+
+**Status:** implemented against `@supabase/ssr` 0.12.7 and `@supabase/supabase-js` 2.120.0, and **not live-tested**. The Admin API path is integration-tested against a stub GoTrue server (`tests/integration/supabase-identity.test.ts`).
+
+## 6. Vercel
+- **Build settings.** Framework Next.js, Node 22. `vercel.json` sets `pnpm install --frozen-lockfile` and `pnpm build`. The build needs no environment variables (verified).
+- **Region.** Set the **function region** next to the Supabase region in Project Settings → Functions (for example `fra1` with `eu-central-1`). The region is deliberately not hard-coded in `vercel.json`.
+- **Environment variables.** See the plan, §5, for the full table. Key points:
+  - `DATABASE_URL` is the Supavisor **transaction** pooler (port 6543) with `?sslmode=require`; `DATABASE_POOL_MAX=2`.
+  - `APP_MODE=demo`, `DEMO_MODE=true`, `LIVE_MESSAGING_ENABLED=false`.
+  - Set the Supabase Auth variables (§5).
+  - `OPENAI_DAILY_SPEND_CAP_USD` defaults to 2.
+- **Route durations.** Routes that call the model, seed sandboxes or run job batches declare `maxDuration` (30–60 s).
+- **Cron.** `vercel.json` registers a **daily** `GET /api/internal/scheduler` at 03:17 UTC, which the Hobby plan allows. Vercel sends `Authorization: Bearer $CRON_SECRET`. It is a safety net for demo cleanup and due jobs; n8n is the primary scheduler.
+
+## 7. n8n
+
+Self-hosted (`docker-compose.yml`) or n8n Cloud. The required variables are listed in the plan, §5.
+
+1. Generate the workflows for the plan you chose and check the monthly execution budget:
+
+   ```bash
+   node scripts/generate-n8n-workflows.mjs --profile=preview --report --max-executions=10000
+   ```
+
+| Profile | For | Scheduler workflows (always active) | Event executors (optional) |
+|---|---|---|---|
+| `standard` (committed in `n8n/workflows/`) | self-hosted, unlimited | 14,167 / month | 312,480 / month |
+| `preview` (→ `n8n/dist/preview/`) | n8n Cloud Pro (10k) | 5,239 / month | 20,832 / month |
+| `minimal` (→ `n8n/dist/minimal/`) | n8n Cloud Starter (2.5k) | 2,449 / month | 10,416 / month |
+
+   Per-workflow overrides go in `N8N_SCHEDULE_OVERRIDES='{"wf04_appointment_reminder":"*/10 * * * *"}'`. Figures assume a 31-day month.
+
+2. Import the workflows. Use the profile's output folder for non-standard profiles:
+
+   ```bash
+   n8n import:workflow --separate --input=n8n/workflows
+   ```
+
+3. Activate WF04/06/09/10 only. Activate event executors only after switching their job types to the n8n executor in ClinicFlow → Automations.
+
+4. Create the WF01 Header Auth credential **in the n8n UI**. Never commit it.
+
+## 8. Deployment sequence
+1. Merge the release to `main` with CI green.
+2. Database: §3, then optionally §4.
+3. Vercel: create the project, set environment variables **without** `OPENAI_API_KEY`, and deploy a Preview.
+4. **Smoke test the Preview (§9).** Promote to production only if every check passes.
+5. Configure the Supabase Auth URLs (§5) and verify demo sandbox, sign-up confirmation, sign-in and password recovery by hand.
+6. 🔒 Add `OPENAI_API_KEY`, set `OPENAI_DAILY_SPEND_CAP_USD`, redeploy, and repeat §9 with `SMOKE_DEMO=1`. Re-publish knowledge documents to embed them with OpenAI.
+7. n8n: §7. Then confirm scheduler runs in Automations history.
+8. Record the results (counts, run IDs) in `docs/testing.md` and the PR.
+
+## 9. Smoke tests (non-destructive)
+
+Read-only checks: health, nonce CSP and security headers, Arabic RTL, auth pages, authentication on protected pages and APIs, machine endpoints, absence of dev tools, robots/sitemap and noindex.
+
+```bash
+SMOKE_BASE_URL=https://<preview-or-production-url> pnpm test:smoke
+```
+
+Add the demo sandbox check. It creates **one** isolated, synthetic, 4-hour sandbox and verifies that live messaging is off, the session cookie flags, and that demo visitors cannot create organizations:
+
+```bash
+SMOKE_BASE_URL=https://<url> SMOKE_DEMO=1 pnpm test:smoke
+```
+
+For Vercel Deployment Protection, also set `VERCEL_AUTOMATION_BYPASS_SECRET`.
+
+Manual checks that the suite does not automate are in the plan, §9: S4/S5 scenario journeys, S7 AI safety, S8 live evals, S10 n8n WF01 and S12 RLS.
+
+Live evals, run from the operator machine against a **local** seeded database. They stop before exceeding `EVAL_MAX_USD`, and a stop for budget exits 3, never as a pass:
+
+```bash
+OPENAI_API_KEY=… EVAL_PROVIDER=openai EVAL_LIVE_CONFIRM=yes EVAL_MAX_USD=0.50 pnpm test:evals
+```
+
+## 10. Rollback
+
+| Component | Trigger | Procedure |
+|---|---|---|
+| App (Vercel) | failed smoke test, error spike | **Instant Rollback**: promote the previous production deployment in the dashboard (no rebuild). Fix forward via a PR. |
+| Schema | failed or bad migration | Migrations are forward-only. The CLI applies each file in its own transaction: a failing file is rolled back completely and not recorded, while earlier files in the same push stay applied (verified locally with CLI 3.2.0). Fix with a **compensating migration** through §3. Restore the backup from step 2 of §3 only for data loss; restoring discards later writes. App and schema stay compatible because every migration so far is additive. |
+| Seeded data | corrupted demo data | Sandboxes self-reset and expire. For the seeded tenants, restore the pre-seed backup or re-create the preview project (synthetic data only). |
+| Supabase Auth config | sign-in broken after a change | Revert URL configuration in Supabase. Public demo sandboxes keep working, because they use the app's own session cookie. |
+| OpenAI | cost or quality problem | Set `OPENAI_DAILY_SPEND_CAP_USD=0` (immediate on the next deploy or env reload), or remove `OPENAI_API_KEY` to fall back to the mock provider. Per organization: disable automated AI replies in AI agent settings (instant). |
+| n8n | runaway or failing workflows | Deactivate the workflows. In ClinicFlow → Automations, switch job types back to the **built-in** executor. Regenerate with a lighter profile. |
+| Secrets | suspected exposure | Rotate per `SECURITY.md`. Changing `APP_SESSION_SECRET` invalidates sessions. Update `CRON_SECRET` and `INTERNAL_API_SECRET` in Vercel **and** n8n together. Rotate `SUPABASE_SECRET_KEY` in Supabase. Revoke the OpenAI key. |
+| Whole preview | anything unexpected | Remove the production alias or enable password protection, pause the Supabase project, and stop n8n. |
+
+## What was verified (locally, 2026-12-03)
+
+**Hosted migration rehearsal.** `pnpm db:rehearse:hosted` with Supabase CLI 3.2.0:
+- 8/8 migrations applied and recorded;
+- a second dry run reports "up to date";
+- SQL policy tests pass 3/3.
+
+**Refusals.**
+- `db:migrate`, `db:reset`, `test:db` and `db:seed` (without Admin API credentials) refuse a `*.pooler.supabase.com` URL;
+- `db:reset` refuses another remote host;
+- `db:push:hosted` refuses localhost, and `--apply` refuses without confirmation.
+
+**Production build with no environment variables:** succeeds.
+
+**`pnpm test:smoke` against a local production build:** 12/12, including the demo sandbox check.
+
+**Not verified.** No real Supabase project, Vercel deployment, Supabase Auth email flow, OpenAI call or hosted n8n was exercised.

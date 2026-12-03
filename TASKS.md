@@ -11,9 +11,10 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 ## Data, auth, tenancy
 - ✅ 8 migrations, RLS on every table, composite tenant FKs, generated types
 - ✅ Local auth (register/verify/login/reset/logout, revocable sessions) + dev mailbox
-- 🟡 Supabase Auth path (implemented, not live-tested)
+- 🟡 Supabase Auth path: sign-in/up, `/auth/callback`, recovery, proxy session refresh, profile bootstrap (implemented, not live-tested)
+- ✅ Identity layer: users created/deleted only via local shim or Supabase Auth Admin API (stub-GoTrue integration tests); hosted DB tooling guards; `db:push:hosted` / `db:rehearse:hosted` (rehearsal verified locally with Supabase CLI 3.2.0)
 - ✅ Invitations, roles, permission matrix, 8-step onboarding
-- ✅ Isolated expiring demo sandboxes with quotas, reset, cleanup
+- ✅ Isolated expiring demo sandboxes with quotas, reset, cleanup; expired sandboxes unreachable before cleanup; demo visitors cannot create permanent orgs
 
 ## CRM & services
 - ✅ Leads table/Kanban, detail, stage history, notes, tags, follow-ups, assignment, archive
@@ -33,6 +34,7 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ WhatsApp/email/social simulators through the real pipeline
 - ✅ Flow Assistant: safety policy, tools, pending-action confirmation, mock provider; 63/63 evals
 - 🟡 OpenAI Responses API provider + embeddings (not live-tested)
+- ✅ Deployment-wide live spend cap (`OPENAI_DAILY_SPEND_CAP_USD`) and budget-gated live evals (tested with a fake live provider)
 - ✅ Knowledge base workflow, versions, indexing, retrieval preview
 - ⬜ Supabase Realtime in UI (polling used)
 
@@ -41,6 +43,7 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ Retention purge job
 - ✅ 12 n8n workflows: validated, imported into n8n 2.49.9, 11 executed against the app
 - ✅ WF01 n8n executed end to end against the app with a local demo credential (8/8 checks)
+- ✅ n8n schedule profiles (standard/preview/minimal) with executions-per-month budget check
 - 🟡 Docker Compose n8n stack not run (no Docker daemon); no hosted n8n
 - 🟡 WhatsApp Cloud API live sending/webhooks, Resend, Google Calendar adapter, social webhooks, REST CRM (not live-tested)
 - ⬜ Google Calendar OAuth connect flow; HubSpot/Zoho connectors
@@ -54,8 +57,9 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ Unit/security 100, SQL 3 files, integration 18, evals 63, E2E 63 (incl. axe EN/AR, RTL, CSP) — all passing
 - ✅ Nonce-based CSP (proxy.ts); WCAG 2.1 A/AA automated scan with 0 serious/critical
 - ✅ CI workflow, templates, docs, screenshots, final audit
-- ✅ CI executed on GitHub (main and dev branch green; action SHAs verified) · ⬜ deployment (documented only)
-- ⬜ Default branch → `main` (repository-settings change by the owner)
+- ✅ CI executed on GitHub (main and dev branch green; action SHAs verified) · ⬜ deployment (runbook + tooling ready, nothing provisioned)
+- ✅ Non-destructive smoke suite (`pnpm test:smoke`), verified against a local production build; Vercel config (`vercel.json`, `maxDuration`, TLS default); build verified without env vars
+- ✅ Default branch → `main` (changed by the owner)
 
 ## Resume point
-v0.3.0 merged to `main` (PR #1). Next phase — hosted production preview (Supabase, Vercel, live OpenAI with synthetic data, hosted n8n): plan, authorization gates, env vars, migration commands, costs, deployment sequence, smoke tests and rollback in [`docs/next-phase-hosted-preview.md`](docs/next-phase-hosted-preview.md). Nothing is provisioned until the owner approves each gate. Still open: set `main` as the default branch.
+v0.4.0 cloud readiness (PR #2): hosted-migration guards, Supabase Auth Admin API identity layer, Supabase Auth flows, smoke tests, Vercel config, AI spend caps and n8n schedule profiles — all tested locally; **nothing provisioned or deployed**. Next: after owner approval of the gates in [`docs/next-phase-hosted-preview.md`](docs/next-phase-hosted-preview.md), follow [`docs/deployment.md`](docs/deployment.md) §8 and record live results (Supabase Auth flows, OpenAI evals, hosted n8n).
