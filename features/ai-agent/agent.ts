@@ -223,7 +223,8 @@ export async function runAgentTurn(tx: Tx, input: AgentTurnInput): Promise<Agent
   if (decision.source_document_ids.length) {
     await tx`update knowledge_documents set usage_count = usage_count + 1 where organization_id = ${input.orgId} and id = any (${decision.source_document_ids}::uuid[])`;
   }
-  if (demo && !input.playground) await tx`update demo_sessions set ai_requests_used = ai_requests_used + 1 where organization_id = ${input.orgId}`;
+  // Public demo sandboxes: every AI turn counts against the visitor's quota, playground and reply drafts included.
+  if (demo) await tx`update demo_sessions set ai_requests_used = ai_requests_used + 1 where organization_id = ${input.orgId}`;
 
   return { decision, outcome, interactionId, executed, toolCalls, provider: provider.name, model: provider.model };
 }

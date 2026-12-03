@@ -12,7 +12,7 @@
  */
 import type postgres from "postgres";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { classifyDatabaseUrl, type DatabaseTarget } from "@/lib/db/target";
+import { classifyDatabaseUrl, looksLikeHostedSupabase, SERVER_FINGERPRINT_SQL, type DatabaseTarget, type ServerFingerprint } from "@/lib/db/target";
 
 /** Any transaction-capable handle (TransactionSql extends Sql). */
 type Tx = postgres.TransactionSql | postgres.Sql;
@@ -61,9 +61,21 @@ export class IdentityConfigError extends Error {
 export const DEMO_EMAIL_DOMAIN = "demo.clinicflow.example";
 export const STAFF_EMAIL_DOMAIN = "staff.clinicflow.example";
 
+/**
+ * Defence in depth for the local shim: before writing `auth.users` directly, ask the server whether its `auth` schema
+ * is Supabase-managed (the URL may point at a hosted project through a tunnel or alias). Fails closed.
+ */
+async function assertShimAuthSchema(tx: Tx): Promise<void> {
+  const [fp] = await tx.unsafe<ServerFingerprint[]>(SERVER_FINGERPRINT_SQL);
+  if (!fp || looksLikeHostedSupabase(fp)) {
+    throw new IdentityConfigError("This database's auth schema is managed by Supabase Auth: direct writes to auth.users are refused. Set DATABASE_TARGET=supabase and configure NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY.");
+  }
+}
+
 export class LocalShimIdentityAdmin implements IdentityAdmin {
   readonly kind = "local-shim" as const;
   async createUser(tx: Tx, u: NewIdentity): Promise<string> {
+    await assertShimAuthSchema(tx);
     const meta = tx.json({ ...(u.metadata ?? {}), ...(u.demo ? { demo: true } : {}) } as postgres.JSONValue);
     const [row] = u.password
       ? await tx<{ id: string }[]>`insert into auth.users (email, encrypted_password, email_confirmed_at, is_anonymous, raw_user_meta_data)
@@ -74,11 +86,14 @@ export class LocalShimIdentityAdmin implements IdentityAdmin {
   }
   async deleteUsers(tx: Tx | null, ids: string[]): Promise<void> {
     if (!tx) throw new Error("local-shim deleteUsers requires a transaction");
-    if (ids.length) await tx`delete from auth.users where id = any (${ids}::uuid[])`;
+    if (!ids.length) return;
+    await assertShimAuthSchema(tx);
+    await tx`delete from auth.users where id = any (${ids}::uuid[])`;
   }
   async deleteSyntheticUsers(tx: Tx | null, ids: string[]): Promise<number> {
     if (!tx) throw new Error("local-shim deleteSyntheticUsers requires a transaction");
     if (!ids.length) return 0;
+    await assertShimAuthSchema(tx);
     const rows = await tx<{ id: string }[]>`delete from auth.users u where u.id = any (${ids}::uuid[])
       and (u.is_anonymous or lower(u.email) like ${"%@" + DEMO_EMAIL_DOMAIN} or lower(u.email) like ${"%@" + STAFF_EMAIL_DOMAIN})
       and not exists (select 1 from organization_memberships m where m.user_id = u.id)

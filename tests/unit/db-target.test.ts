@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyDatabaseUrl, defaultSslMode, toolingDecision, type DbCommand } from "@/lib/db/target";
+import { classifyDatabaseUrl, defaultSslMode, looksLikeHostedSupabase, toolingDecision, type DbCommand } from "@/lib/db/target";
 import { IdentityConfigError, identityAdmin, isSyntheticIdentity, localPasswordAuthAllowed } from "@/lib/auth/identity";
 import { safeNextPath } from "@/lib/auth/redirect";
 
@@ -15,6 +15,12 @@ describe("classifyDatabaseUrl", () => {
     ["postgres://u:p@localhost.attacker.example/app", "remote"],
     ["postgres://u:p@notsupabase.co/app", "remote"],
     ["not a url", "remote"],
+    // Supavisor pooler reached through an SSH tunnel, a hosts-file alias or a custom domain: the tenant-qualified
+    // user name still identifies a hosted project.
+    ["postgres://postgres.abcdefghijklmnopqrst:pw@localhost:6543/postgres", "supabase"],
+    ["postgres://postgres.abcdefghijklmnopqrst:pw@db:6543/postgres", "supabase"],
+    ["postgres://postgres.abcdefghijklmnopqrst:pw@pg.my-company.example:5432/postgres", "supabase"],
+    ["postgres://app.user:pw@localhost:5432/clinicflow", "local"], // a dotted user that is not a project ref
   ])("%s → %s", (url, expected) => {
     expect(classifyDatabaseUrl(url)).toBe(expected);
   });
@@ -41,6 +47,22 @@ describe("toolingDecision", () => {
     expect(toolingDecision("seed", "supabase").allowed).toBe(false);
     expect(toolingDecision("seed", "supabase", { supabaseAdminConfigured: true }).allowed).toBe(false);
     expect(toolingDecision("seed", "supabase", { supabaseAdminConfigured: true, seedPasswordExplicit: true }).allowed).toBe(true);
+  });
+  it("refuses every command when the SERVER identifies as hosted Supabase behind a local or remote alias", () => {
+    for (const target of ["local", "remote"] as const) {
+      for (const c of all) {
+        const d = toolingDecision(c, target, { allowRemote: true, supabaseAdminConfigured: true, seedPasswordExplicit: true, serverLooksHosted: true });
+        expect(d.allowed).toBe(false);
+      }
+    }
+    // Correctly classified hosted projects keep the normal hosted policy (seed via the Admin API only).
+    expect(toolingDecision("seed", "supabase", { supabaseAdminConfigured: true, seedPasswordExplicit: true, serverLooksHosted: true }).allowed).toBe(true);
+    expect(toolingDecision("reset", "supabase", { serverLooksHosted: true }).allowed).toBe(false);
+  });
+  it("fingerprints hosted Supabase by its roles or GoTrue migrations table", () => {
+    expect(looksLikeHostedSupabase({ supabaseRoles: 0, gotrueMigrations: false })).toBe(false);
+    expect(looksLikeHostedSupabase({ supabaseRoles: 2, gotrueMigrations: false })).toBe(true);
+    expect(looksLikeHostedSupabase({ supabaseRoles: 0, gotrueMigrations: true })).toBe(true);
   });
   it("requires an explicit opt-in for destructive tooling on other remote hosts", () => {
     expect(toolingDecision("reset", "remote").allowed).toBe(false);

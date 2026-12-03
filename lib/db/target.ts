@@ -9,6 +9,10 @@
  * - `remote`   — any other host (self-managed PostgreSQL). Destructive tooling needs an explicit opt-in.
  *
  * `DATABASE_TARGET` (trusted operator env) overrides detection, e.g. for a Supabase project behind a custom domain.
+ *
+ * A host name can lie (an SSH tunnel on localhost, a hosts-file alias such as `db`, a CNAME), so the URL check is
+ * backed by a server fingerprint (`looksLikeHostedSupabase`): every destructive command and every direct `auth.users`
+ * write first asks the server itself, and refuses when it carries Supabase-managed objects.
  */
 export type DatabaseTarget = "local" | "supabase" | "remote";
 
@@ -22,13 +26,37 @@ export function hostOf(url: string): string | null {
   }
 }
 
+/** Supavisor (Supabase pooler) tenant-qualified user name: `<role>.<20-char project ref>`, whatever the host alias. */
+const SUPAVISOR_USER = /^[a-z0-9_]+\.[a-z0-9]{20}$/i;
+
 export function classifyDatabaseUrl(url: string, override?: string | null): DatabaseTarget {
   if (override === "local" || override === "supabase" || override === "remote") return override;
   const host = hostOf(url);
   if (!host) return "remote"; // unparseable → treat as not-local (fail safe)
+  let user = "";
+  try {
+    user = decodeURIComponent(new URL(url).username);
+  } catch {
+    user = "";
+  }
+  if (SUPAVISOR_USER.test(user)) return "supabase"; // pooler reached through a tunnel or alias
   if (LOCAL_HOSTS.has(host)) return "local";
   if (host === "supabase.co" || host.endsWith(".supabase.co") || host === "supabase.com" || host.endsWith(".supabase.com")) return "supabase";
   return "remote";
+}
+
+/**
+ * Server-side fingerprint of a hosted Supabase project (also matches a `supabase start` stack): roles and the GoTrue
+ * migrations table that Supabase creates and the local shim never does. Cluster roles are visible from any database.
+ */
+export const SERVER_FINGERPRINT_SQL = `select
+  (select count(*)::int from pg_roles where rolname in ('supabase_admin', 'supabase_auth_admin')) as "supabaseRoles",
+  to_regclass('auth.schema_migrations') is not null as "gotrueMigrations"`;
+
+export type ServerFingerprint = { supabaseRoles: number; gotrueMigrations: boolean };
+
+export function looksLikeHostedSupabase(fp: ServerFingerprint): boolean {
+  return fp.supabaseRoles > 0 || fp.gotrueMigrations;
 }
 
 /** Commands of scripts/db.ts and whether they may run against each target. */
@@ -47,8 +75,11 @@ export type ToolingDecision = { allowed: true } | { allowed: false; reason: stri
 export function toolingDecision(
   cmd: DbCommand,
   target: DatabaseTarget,
-  opts: { allowRemote?: boolean; supabaseAdminConfigured?: boolean; seedPasswordExplicit?: boolean } = {},
+  opts: { allowRemote?: boolean; supabaseAdminConfigured?: boolean; seedPasswordExplicit?: boolean; serverLooksHosted?: boolean } = {},
 ): ToolingDecision {
+  if (opts.serverLooksHosted && target !== "supabase") {
+    return { allowed: false, reason: `The server identifies as a hosted Supabase project (Supabase roles or auth.schema_migrations present) although the URL was classified as ${target} — a tunnel, alias or custom domain. "${cmd}" is refused. Use pnpm db:push:hosted for migrations; set DATABASE_TARGET=supabase for a custom domain.` };
+  }
   if (target === "local") return { allowed: true };
   if (target === "supabase") {
     if (cmd === "seed") {

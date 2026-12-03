@@ -61,7 +61,7 @@ export async function resetDemoWorkspace(userId: string, orgId: string, identity
   let staffIds: string[] = [];
   const result = await withCompensation(identity, (created) =>
     withService(async (tx) => {
-      const [own] = await tx<{ ip_hash: string; expires_at: Date }[]>`select ip_hash, expires_at from demo_sessions where user_id = ${userId} and organization_id = ${orgId}`;
+      const [own] = await tx<{ ip_hash: string; expires_at: Date; ai_requests_used: number }[]>`select ip_hash, expires_at, ai_requests_used from demo_sessions where user_id = ${userId} and organization_id = ${orgId}`;
       if (!own) throw new AppError("FORBIDDEN", "Only your own demo sandbox can be reset.");
       const staff = await tx<{ user_id: string }[]>`select user_id from organization_memberships where organization_id = ${orgId} and user_id <> ${userId}`;
       staffIds = staff.map((s) => s.user_id);
@@ -72,7 +72,8 @@ export async function resetDemoWorkspace(userId: string, orgId: string, identity
         variant: "nova", name: "Nova Aesthetic Clinic (Demo)", slug: `nova-demo-${short}`, ownerUserId: userId, emailNamespace: `demo-${short}`,
         isDemo: true, demoExpiresAt: own.expires_at, seed: 20261202, identity, createdUsers: created,
       });
-      await tx`insert into demo_sessions (organization_id, user_id, ip_hash, expires_at) values (${newOrg}, ${userId}, ${own.ip_hash}, ${own.expires_at})`;
+      // The AI quota and the expiry carry over: resetting a sandbox never grants more AI requests or more time.
+      await tx`insert into demo_sessions (organization_id, user_id, ip_hash, expires_at, ai_requests_used) values (${newOrg}, ${userId}, ${own.ip_hash}, ${own.expires_at}, ${own.ai_requests_used})`;
       return { orgId: newOrg };
     }),
   );
