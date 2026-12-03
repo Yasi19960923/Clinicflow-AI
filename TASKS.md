@@ -58,4 +58,4 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ⬜ Default branch → `main` (repository-settings change by the owner)
 
 ## Resume point
-Round 2 (hardening) complete: Arabic UI, nonce CSP, accessibility, WF01 execution, CI verification. Next work: merge the PR and set `main` as default branch, preview deployment, Supabase Realtime, live provider testing (see `docs/final-audit.md`).
+v0.3.0 merged to `main` (PR #1). Next phase — hosted production preview (Supabase, Vercel, live OpenAI with synthetic data, hosted n8n): plan, authorization gates, env vars, migration commands, costs, deployment sequence, smoke tests and rollback in [`docs/next-phase-hosted-preview.md`](docs/next-phase-hosted-preview.md). Nothing is provisioned until the owner approves each gate. Still open: set `main` as the default branch.
