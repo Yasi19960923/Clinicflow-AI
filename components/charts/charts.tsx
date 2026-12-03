@@ -11,7 +11,7 @@ export const SERIES = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "va
 function TooltipBox({ active, payload, label, valueSuffix }: { active?: boolean; payload?: Array<{ name: string; value: number; color: string }>; label?: string; valueSuffix?: string }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-md border border-border bg-card px-3 py-2 text-xs shadow-md">
+    <div data-testid="chart-tooltip" className="rounded-md border border-border bg-card px-3 py-2 text-xs shadow-md">
       {label && <p className="mb-1 font-medium text-foreground">{label}</p>}
       {payload.map((p) => (
         <p key={p.name} className="flex items-center gap-2 text-muted-foreground">
@@ -52,8 +52,10 @@ export function ChartFrame({ title, description, table, children, className, leg
           </table>
         </div>
       ) : (
-        // Visual chart only; the accessible alternative is the table view above (keyboard focus disabled inside).
-        <div aria-hidden="true" inert>{children}</div>
+        // Visual chart: hidden from assistive technology (the table view above is the accessible alternative) but still
+        // pointer-interactive for hover/touch tooltips. Not `inert` — that would also block pointer events. Keyboard focus is
+        // kept out by `accessibilityLayer={false}` on the Recharts charts (no tabindex on the SVG); covered by charts.spec.ts.
+        <div aria-hidden="true">{children}</div>
       )}
     </figure>
   );

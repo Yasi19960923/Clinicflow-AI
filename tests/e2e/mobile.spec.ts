@@ -33,3 +33,22 @@ test("Arabic RTL on mobile: drawer opens from the start (right) edge and pages d
     expect(overflow, path).toBeLessThanOrEqual(1);
   }
 });
+
+for (const [locale, title] of [["en", "Leads and bookings per day"], ["ar", "العملاء المحتملون والحجوزات يومياً"]] as const) {
+  test(`chart tooltip responds to touch on mobile (${locale.toUpperCase()})`, async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: "NEXT_LOCALE", value: locale, url: baseURL! }]);
+    await page.goto("/dashboard");
+    const figure = page.locator("figure").filter({ has: page.locator("figcaption", { hasText: title }) });
+    const surface = figure.locator(".recharts-surface").first();
+    await surface.scrollIntoViewIfNeeded();
+    const box = (await surface.boundingBox())!;
+    let shown = false;
+    for (const fx of [0.5, 0.3, 0.7]) {
+      await page.touchscreen.tap(box.x + box.width * fx, box.y + box.height * 0.5);
+      if (await figure.getByTestId("chart-tooltip").isVisible().catch(() => false)) { shown = true; break; }
+    }
+    expect(shown).toBe(true);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+}
