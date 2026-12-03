@@ -162,7 +162,7 @@ None of this has been run against OpenAI yet. See [`docs/hosted-preview-v0.5.0.m
 Latest recorded results: [`docs/testing.md`](docs/testing.md) and [`docs/final-audit.md`](docs/final-audit.md).
 
 ## Deployment
-Vercel (app) + Supabase (Postgres/Auth) + separately hosted n8n. Runbook with guarded migrations, smoke tests and rollback: [`docs/deployment.md`](docs/deployment.md); plan, costs and authorization gates: [`docs/next-phase-hosted-preview.md`](docs/next-phase-hosted-preview.md); v0.5.0 step-by-step setup for Supabase Free, Vercel Hobby and a $5 OpenAI budget: [`docs/hosted-preview-v0.5.0.md`](docs/hosted-preview-v0.5.0.md). **No deployment has been performed or verified from this repository.**
+Vercel (app) + Supabase (Postgres/Auth) + separately hosted n8n. Runbook with guarded migrations, smoke tests and rollback: [`docs/deployment.md`](docs/deployment.md); plan, costs and authorization gates: [`docs/next-phase-hosted-preview.md`](docs/next-phase-hosted-preview.md); v0.5.0 step-by-step setup for Supabase Free, Vercel Hobby and a $5 OpenAI budget: [`docs/hosted-preview-v0.5.0.md`](docs/hosted-preview-v0.5.0.md). **Live preview (mock AI, synthetic data, messaging disabled):** https://clinicflow-ai-azure.vercel.app — Vercel Hobby `fra1` + Supabase Free, deployed from `main` @ `f42948f` on 2026-12-03. Remote smoke suite 12/12 and live QA 21/21 passed; evidence, screenshots and limitations: [`docs/hosted-preview-evidence.md`](docs/hosted-preview-evidence.md).
 
 ## Security approach
 Defense in depth: server-side permission checks **and** RLS; validated memberships instead of client org IDs; verified and de-duplicated webhooks; HMAC + timestamp machine auth; deterministic AI safety; encrypted integration secrets; per-request **nonce-based CSP** (no inline scripts) and security headers; DB-backed rate limits; redacted logs; append-only audit log. Details: [`SECURITY.md`](SECURITY.md), [`docs/threat-model.md`](docs/threat-model.md).
@@ -171,7 +171,7 @@ Defense in depth: server-side permission checks **and** RLS; validated membershi
 Synthetic data only; live messaging and real patient data are disabled by default; no DHA/DoH/MOHAP/HIPAA/GDPR compliance is claimed. Retention is configurable and enforced in the database by a daily purge job; backups, log drains and provider-side retention are outside it. See [`docs/privacy-and-compliance.md`](docs/privacy-and-compliance.md).
 
 ## Known issues & limitations
-- External integrations (WhatsApp, OpenAI, email, Google Calendar, Instagram/Facebook, external CRM, Supabase Auth) are **implemented but not live-tested**; only mock/simulated paths are verified. The Supabase Auth Admin API path is tested against a stub GoTrue server, and hosted migrations were rehearsed with the Supabase CLI against a local database only.
+- External integrations (WhatsApp, OpenAI, email, Google Calendar, Instagram/Facebook, external CRM, Supabase Auth) are **implemented but not live-tested**; only mock/simulated paths are verified. On the hosted preview, demo sandbox creation and cleanup use the real Supabase Auth Admin API (verified); Supabase Auth email sign-up and password recovery are not live-tested.
 - On a hosted Supabase database, Supabase Auth is required (the built-in password provider is disabled there).
 - Realtime uses polling (4–30 s) locally; Supabase Realtime is prepared (publication) but not wired in the UI.
 - CSP: scripts are nonce-only; `style-src` still allows `'unsafe-inline'` for inline style attributes (Radix/Recharts).

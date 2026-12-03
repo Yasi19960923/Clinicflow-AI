@@ -1,0 +1,134 @@
+{
+  "base": "https://clinicflow-ai-azure.vercel.app",
+  "leadName": "Live QA Lead 7on78",
+  "apptUrl": "https://clinicflow-ai-azure.vercel.app/appointments/8217b1f9-1ab1-4bda-a39a-96cbf9d022ae",
+  "consoleErrors": [],
+  "results": [
+    {
+      "id": 1,
+      "name": "Public landing page",
+      "ok": true,
+      "detail": "200, h1=\"Every Inquiry. Every Appointment. One Intelligent Platform.\""
+    },
+    {
+      "id": 2,
+      "name": "Health endpoint (anonymous)",
+      "ok": true,
+      "detail": "200 {\"status\":\"ok\",\"time\":\"2026-12-03T14:38:26.576Z\"}"
+    },
+    {
+      "id": 18,
+      "name": "CSP and security headers",
+      "ok": true,
+      "detail": "CSP(nonce, frame-ancestors=frame-ancestors 'none'); HSTS=\"max-age=63072000; includeSubDomains; preload\"; XCTO=nosniff; Referrer=strict-origin-when-cross-origin; XFO=DENY"
+    },
+    {
+      "id": 3,
+      "name": "Demo sandbox creation",
+      "ok": true,
+      "detail": "sandbox ready in 3.2s"
+    },
+    {
+      "id": 4,
+      "name": "Dashboard",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": 17,
+      "name": "Authentication: session cookie flags",
+      "ok": true,
+      "detail": "cf_session httpOnly=true secure=true sameSite=Lax"
+    },
+    {
+      "id": 19,
+      "name": "Mock AI provider + messaging disabled (admin diagnostics)",
+      "ok": true,
+      "detail": "{\"appMode\":\"demo\",\"demoMode\":true,\"liveMessaging\":false,\"aiProvider\":\"mock\",\"aiModel\":\"gpt-5.4-mini\",\"whatsapp\":\"simulator\",\"n8n\":\"not-configured\"}"
+    },
+    {
+      "id": 5,
+      "name": "CRM: create lead + pipeline",
+      "ok": true,
+      "detail": "Lead L-000201 created"
+    },
+    {
+      "id": 19.5,
+      "name": "AI agent playground on mock provider",
+      "ok": true,
+      "detail": "badge \"Provider: mock (deterministic, demo mode)\"; price answer from approved KB"
+    },
+    {
+      "id": 7,
+      "name": "WhatsApp simulator booking (YES-confirmed)",
+      "ok": true,
+      "detail": "Your Laser Treatment Consultation appointment at Nova Downtown on Fri, 4 Dec, 14:00 is confirmed. Reference A-000121. You'll receive a remin"
+    },
+    {
+      "id": 8,
+      "name": "Appointment booking (staff UI)",
+      "ok": true,
+      "detail": "/appointments/8217b1f9-1ab1-4bda-a39a-96cbf9d022ae"
+    },
+    {
+      "id": 9,
+      "name": "Appointment rescheduling",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": 10,
+      "name": "Human handover (clinical question → staff reply)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": 11,
+      "name": "Automation execution (reminder, failure recovery, concurrency)",
+      "ok": true,
+      "detail": "reminder SUCCEEDED; failure→retry SUCCEEDED; 5 concurrent bookings → exactly 1 succeeded"
+    },
+    {
+      "id": 15,
+      "name": "Tenant isolation (in-app RLS probe)",
+      "ok": true,
+      "detail": "otherTenantLeadsVisibleToYou=0; cross-tenant write rejected by RLS"
+    },
+    {
+      "id": 12,
+      "name": "Analytics",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": 6,
+      "name": "Website chatbot widget",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "id": 13,
+      "name": "Arabic RTL",
+      "ok": true,
+      "detail": "html lang=ar dir=rtl; back to en/ltr"
+    },
+    {
+      "id": 14,
+      "name": "Mobile layout (Pixel 7, EN + AR)",
+      "ok": true,
+      "detail": "no horizontal overflow; Arabic menu dialog opens"
+    },
+    {
+      "id": 15.5,
+      "name": "Tenant isolation (second visitor sandbox)",
+      "ok": true,
+      "detail": "B search for A's lead → 0 rows; B opening A's appointment URL → HTTP 200, no record rendered"
+    },
+    {
+      "id": 20,
+      "name": "External messaging disabled (simulated delivery labels)",
+      "ok": true,
+      "detail": "integrations page shows simulated/demo/mock status"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # v0.5.0 hosted preview — setup guide (Supabase Free · Vercel Hobby · OpenAI $5)
 
-> **Status:** updated on 2026-12-03 for PR #3, "v0.5.0 — Hosted preview preparation, session security and AI model migration". **Nothing has been provisioned.** No account was created, nothing was purchased and no credential was requested.
+> **Status (2026-12-03):** §4–§7 have been carried out with the mock AI. The preview is live at https://clinicflow-ai-azure.vercel.app (Supabase Free, Vercel Hobby, `fra1`, deployment `dpl_BmUhEob1PdndtoJTZMgQr6mYJsqS` from `main` @ `f42948f`). Verified evidence, screenshots and known limitations are in [`hosted-preview-evidence.md`](hosted-preview-evidence.md). §10 (live AI) has **not** been started: no OpenAI key is configured and nothing was purchased.
 >
 > - 🔒 marks a step the owner does personally, in the provider's dashboard.
 > - Secrets (API keys, database password, app secrets) go into dashboards and your password manager only. Never put them in chat, commits, issues or files inside the repository.
