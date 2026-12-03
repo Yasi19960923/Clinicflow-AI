@@ -68,10 +68,12 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ Default branch → `main` (changed by the owner)
 
 ## Resume point
-v0.5.0 is merged to `main` (merge commit `f42948f`, PR #3; post-merge CI green) and deployed as a hosted preview with the mock AI: https://clinicflow-ai-azure.vercel.app (Vercel Hobby `fra1`, Supabase Free, deployment `dpl_BmUhEob1PdndtoJTZMgQr6mYJsqS`). Evidence: [`docs/hosted-preview-evidence.md`](docs/hosted-preview-evidence.md).
+**v0.5.0 is complete: a successfully deployed hosted portfolio demonstration.** Merged to `main` (merge commit `f42948f`, PR #3), with the deployment evidence merged in PR #4 (`efb8206`); post-merge CI is green. It is deployed as a hosted preview with the mock AI: https://clinicflow-ai-azure.vercel.app (Vercel Hobby `fra1`, Supabase Free, current production deployment `dpl_E4hKqg3Wm7kQuBdaW4yaaTQzXBuZ` from `efb8206`; first verified deployment `dpl_BmUhEob1PdndtoJTZMgQr6mYJsqS`). Evidence: [`docs/hosted-preview-evidence.md`](docs/hosted-preview-evidence.md).
+
+Portfolio presentation: README, [case study](docs/portfolio-case-study.md), [capabilities and evidence](docs/capabilities.md) and [architecture](docs/architecture.md) were updated for the deployed preview (docs only).
 
 Open items:
-1. 🟡 Observe the first daily scheduler cron run (03:17 UTC).
+1. 🟡 Observe the first daily scheduler cron run (03:17 UTC on 2026-12-04).
 2. 🟡 Live-test Supabase Auth email sign-up and password recovery with a team address (guide §7.2 step 6).
 3. 🟡 Node.js 26.x runtime via `engines: >=22` (accepted limitation; pin `22.x` if a problem appears).
 4. 🟡 Move `vector`, `btree_gist` and `pg_trgm` out of `public` (Supabase advisor WARN).

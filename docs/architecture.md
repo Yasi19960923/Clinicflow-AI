@@ -18,11 +18,11 @@ ClinicFlow AI is a **modular monolith**: one Next.js application with clear inte
 ```mermaid
 flowchart TB
   R[Request] --> H{Route handler}
-  H -->|authed / requirePage| AC[getAuthContext<br/>session → memberships → active org]
-  AC --> WU[withUser(userId)<br/>SET LOCAL ROLE authenticated<br/>request.jwt.claims = sub]
-  WU --> RLS[(RLS policies<br/>app.has_role(org, roles))]
+  H -->|authed / requirePage| AC["getAuthContext<br/>session → memberships → active org"]
+  AC --> WU["withUser(userId)<br/>SET LOCAL ROLE authenticated<br/>request.jwt.claims = sub"]
+  WU --> RLS[("RLS policies<br/>app.has_role(org, roles)")]
   H -->|verified webhook / worker / demo provisioning| WS[withService<br/>role service_role, explicit org scoping]
-  WU -.->|outbox/jobs side effects only| AS[asSystem(tx)<br/>same transaction]
+  WU -.->|outbox/jobs side effects only| AS["asSystem(tx)<br/>same transaction"]
 ```
 
 * **`withUser`** reproduces exactly what Supabase PostgREST does: it switches to the `authenticated` role and sets the JWT claims for the transaction, so every query is filtered by RLS. This works identically on hosted Supabase (pooler connection) and on the local PostgreSQL shim.
@@ -136,16 +136,41 @@ Publish (manager) → `knowledge.published` → `knowledge_index` job → normal
 Supabase Realtime is prepared (`supabase_realtime` publication on messages/conversations/notifications/handovers, RLS-filtered). The current UI uses authenticated polling (thread 4 s, list 20 s, notifications 30 s), which works on any PostgreSQL. Wiring Supabase Realtime channels is on the roadmap.
 
 ## Deployment topology
+
+### As deployed: hosted preview v0.5.0 (2026-12-03)
+```mermaid
+flowchart LR
+  U[Visitors<br/>per-visitor sandbox tenants] -->|HTTPS · nonce CSP · HSTS| V[Vercel Hobby · fra1<br/>Next.js 16 functions]
+  C[Vercel Cron · daily 03:17 UTC] -->|Bearer CRON_SECRET| V
+  V -->|pooler · withUser RLS / withService| S[(Supabase Free<br/>PostgreSQL + pgvector<br/>RLS forced on 55/55 tables)]
+  V -->|Auth Admin API<br/>sandbox users only| A[Supabase Auth]
+  V --> MK[Mock AI provider<br/>+ mock embeddings]
+  V --> SIM[Simulated channels<br/>WhatsApp · email · social · calendar · CRM]
+  O[OpenAI API]:::off -.-|implemented, no key configured| V
+  N[n8n]:::off -.-|12 workflows, verified locally only| V
+  M[Meta webhooks]:::off -.-|adapter implemented, not live-tested| V
+  classDef off stroke-dasharray: 4 4,color:#888
+```
+
+| Element | As deployed |
+|---|---|
+| App | Vercel Hobby, functions in `fra1`, production domain `clinicflow-ai-azure.vercel.app`, Node.js 26.x runtime (see the limitations in [`hosted-preview-evidence.md`](hosted-preview-evidence.md) §8) |
+| Database and auth | Supabase Free; 10 forward-only migrations; the app reaches it through the connection pooler with `prepare: false` |
+| Mode switches | `APP_MODE=demo`, `DEMO_MODE=true`, `LIVE_MESSAGING_ENABLED=false`, `REAL_PATIENT_DATA_ENABLED=false`, `EMAIL_PROVIDER=mock`; no `OPENAI_API_KEY` |
+| Scheduling | Built-in executor. It runs on demand from the Automations and Demo center pages, on every new sandbox (expired-sandbox cleanup) and from the daily Vercel Cron tick. |
+| Not deployed | n8n, live OpenAI, Meta/WhatsApp, email provider, Google Calendar, external CRM |
+
+### Target production topology (not deployed)
 ```mermaid
 flowchart LR
   U[Users / visitors] --> V[Vercel — Next.js app]
   M[Meta webhooks] --> V
   V --> S[(Supabase Postgres + Auth<br/>RLS, pgvector)]
   V --> O[OpenAI API]
-  N[n8n (Docker / managed)<br/>separately hosted] -->|signed internal APIs| V
+  N["n8n (Docker / managed)<br/>separately hosted"] -->|signed internal APIs| V
   C[Scheduler<br/>n8n or external cron] -->|Bearer CRON_SECRET| V
 ```
-n8n must not run inside Vercel serverless functions. Minute-level Vercel Cron depends on the plan; n8n (or another external scheduler) is the recommended trigger, with **Run due jobs now** as a disclosed manual fallback in demos.
+n8n must not run inside Vercel serverless functions. How often Vercel Cron can run depends on the plan (at most daily on Hobby). n8n, or another external scheduler, is the recommended minute-level trigger. **Run due jobs now** is a disclosed manual fallback in demos.
 
 ## Architecture decisions (ADR summary)
 | # | Decision | Rationale |

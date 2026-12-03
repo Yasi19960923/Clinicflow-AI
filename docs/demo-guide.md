@@ -1,6 +1,8 @@
 # Demo guide
 
-Start: `pnpm db:reset && pnpm dev`, open http://localhost:3000 and click **Launch Interactive Demo** (isolated sandbox, owner role, 4-hour expiry), or sign in as `owner@nova-demo.example` locally. Everything uses synthetic data and simulated channels.
+**Hosted:** open https://clinicflow-ai-azure.vercel.app and click **Launch Interactive Demo**. Every scenario below works in a hosted sandbox (mock AI, simulated channels).
+
+**Local:** `pnpm db:reset && pnpm dev`, open http://localhost:3000 and click **Launch Interactive Demo** (isolated sandbox, owner role, 4-hour expiry), or sign in as `owner@nova-demo.example` locally. Everything uses synthetic data and simulated channels.
 
 | Scenario | Steps | Where to look | Automated coverage |
 |---|---|---|---|

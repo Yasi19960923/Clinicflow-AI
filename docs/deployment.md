@@ -2,7 +2,7 @@
 
 > **v0.5.0:** the concrete setup for the chosen free plans (Supabase Free, Vercel Hobby, OpenAI $5) is [`hosted-preview-v0.5.0.md`](hosted-preview-v0.5.0.md); this runbook stays the general reference.
 >
-> **Status: not deployed.** No Vercel, Supabase or n8n environment has been provisioned from this repository, and no credential has been requested. The tooling below is implemented and tested **locally** (see "What was verified"). Every step that creates infrastructure, costs money or needs a credential is an owner decision. The approvals, regions and costs are in [`next-phase-hosted-preview.md`](next-phase-hosted-preview.md).
+> **Status (2026-12-03): deployed as a hosted preview.** v0.5.0 runs at https://clinicflow-ai-azure.vercel.app on Vercel Hobby (`fra1`) with Supabase Free, in demo mode with the mock AI and messaging disabled. It was set up with this runbook and [`hosted-preview-v0.5.0.md`](hosted-preview-v0.5.0.md); the evidence is in [`hosted-preview-evidence.md`](hosted-preview-evidence.md). No hosted n8n was provisioned and no OpenAI key is configured. Every step that costs money or enables live AI or messaging remains an owner decision.
 
 **Topology:** Vercel (Next.js) · Supabase (PostgreSQL 16 + pgvector + **Supabase Auth**) · separately hosted n8n (primary scheduler) · OpenAI (optional, budget-capped).
 
