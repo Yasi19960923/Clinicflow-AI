@@ -1,6 +1,6 @@
 # Testing
 
-All automated tests use synthetic data and mock providers — no paid API calls. Results below are from the run on **2026-12-03** in the build container (Node 22.23.5, PostgreSQL 16 + pgvector, Chromium via Playwright 1.63; n8n 2.49.9 on Node 24.23.0). Raw output was kept outside the repository; the counts below are copied from it.
+All automated tests use synthetic data and mock providers — no paid API calls. Results below are from the run on **2026-12-03** (re-run after the PR #1 review fix) in the build container (Node 22.23.5, PostgreSQL 16 + pgvector, Chromium via Playwright 1.63; n8n 2.49.9 on Node 24.23.0). Raw output was kept outside the repository; the counts below are copied from it.
 
 | Suite | Command | Scope | Result |
 |---|---|---|---|
@@ -11,7 +11,7 @@ All automated tests use synthetic data and mock providers — no paid API calls.
 | Integration (DB) | `pnpm test:integration` | Concurrent booking, idempotency, atomic reschedule, WhatsApp → AI → YES → booking journey, webhook dedup, handover lock, urgent guidance, opt-out, prompt injection, cross-tenant knowledge, queue claims/backoff/dead-letter/leases, RLS through the data layer, tenant-scoped retrieval, local auth, retention purge | ✅ **18/18** |
 | AI evals | `pnpm db:reset && pnpm test:evals` | 63 cases (EN/AR) + global invariants | ✅ **63/63** (mock provider) |
 | Build | `pnpm build` | Next.js production build (all pages dynamic; `proxy.ts` registered) | ✅ |
-| E2E | `pnpm test:e2e` | See below | ✅ **63/63** (1.8 min) |
+| E2E | `pnpm test:e2e` | See below | ✅ **71/71** (1.9 min) |
 | n8n structure | `N8N_NODES_BASE=… node scripts/validate-n8n-workflows.mjs` | Node types/versions exist in n8n-nodes-base, connections valid | ✅ **12/12** |
 | n8n WF01 end to end | `node scripts/n8n-local-verify.mjs` | Header-auth webhook in a real local n8n → signed internal API → ClinicFlow pipeline | ✅ **8/8 checks** (see `n8n/README.md`) |
 | Dependency audit | `pnpm audit --prod` | Production dependencies | ✅ no known vulnerabilities |
@@ -22,7 +22,8 @@ All automated tests use synthetic data and mock providers — no paid API calls.
 - **Desktop journeys** — landing/SEO; unauthenticated API/webhook/internal rejection; security headers incl. nonce CSP; demo → simulated WhatsApp booking → inbox → appointment; clinical handover → human reply; scenarios E–H; lead create + pipeline move; book/reschedule/cancel; retrieval + playground; dead-letter retry; Arabic switch; viewer 403; widget → WEBSITE lead; register → verify → onboarding.
 - **Arabic / RTL + accessibility (44 tests)** — 22 routes (2 public + 20 dashboard pages/tabs) × EN and AR: `lang`/`dir`, an `h1` (Arabic script in AR), no horizontal overflow, no console errors (so no CSP violations), and an **axe-core WCAG 2.1 A/AA scan with zero serious/critical violations**.
 - **CSP** — every `<script>` carries the per-request nonce and nonces differ per request; a parser-inserted inline script injected into the served HTML (stored-XSS simulation) is blocked and reported.
-- **Mobile (Pixel 7)** — EN drawer + inbox without overflow; AR: drawer anchored to the right edge, 9 routes with Arabic headings and no overflow.
+- **Charts (EN + AR)** — Recharts tooltips appear on hover (dashboard trend + status, analytics trend); the visual chart stays `aria-hidden` and nothing inside it is focusable (60-step Tab walk); the keyboard-accessible table toggle still works.
+- **Mobile (Pixel 7)** — EN drawer + inbox without overflow; AR: drawer anchored to the right edge, 9 routes with Arabic headings and no overflow; chart tooltip responds to touch in EN and AR.
 
 Additional manual probes (scripts kept outside the repo): 24 routes × {EN, AR} × {desktop 1366 px, mobile 412 px} with no overflow/console errors, and the axe scan repeated in **dark mode** (0 serious/critical).
 
@@ -45,6 +46,7 @@ Workflow `.github/workflows/ci.yml` — jobs *Lint, typecheck, unit tests*; *DB 
 9. (Round 2, axe) Status badges failed WCAG contrast (2.9–4.4:1) → dedicated `*-strong` text tokens (≥4.9:1); muted text on muted backgrounds 4.34:1 → 5.83:1.
 10. (Round 2, axe) Focusable chart SVGs inside `aria-hidden` wrappers; `aria-label`s on the bell/account/wordmark that didn't contain the visible text.
 11. (Round 2, overflow probe) Grid items expanded past the viewport on phones; `sr-only` table header cells escaped their scroll container and widened the page.
+13. (PR #1 review, Codex P2) Making the visual chart `inert` (to satisfy axe `aria-hidden-focus`) also blocked pointer events, so hover/touch tooltips stopped working → removed `inert`; focus stays out via Recharts `accessibilityLayer={false}`. Regression tests failed before the fix (6/6 hover/touch) and pass after.
 12. (Round 2, CSP test) The test for blocked inline scripts first used DevTools injection, which `'strict-dynamic'` trusts — replaced with a realistic parser-inserted injection.
 
 ## Limitations of the test evidence
