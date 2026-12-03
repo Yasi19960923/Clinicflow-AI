@@ -74,3 +74,22 @@ test.describe("Content-Security-Policy nonce", () => {
     expect(violations.length).toBeGreaterThan(0);
   });
 });
+
+test.describe("Arabic notifications menu", () => {
+  test.use({ storageState: OWNER_STATE });
+
+  test("keeps the original title and the body under the translated category heading", async ({ page, context, baseURL }) => {
+    await context.addCookies([{ name: "NEXT_LOCALE", value: "ar", url: baseURL! }]);
+    await page.goto("/dashboard");
+    const api = await page.request.get("/api/notifications");
+    const items = ((await api.json()) as { data: { items: Array<{ title: string; body: string; category: string }> } }).data.items;
+    const withBody = items.find((n) => n.body);
+    expect(withBody, "seeded data has a notification with a body").toBeTruthy();
+    await page.getByRole("button", { name: /الإشعارات/ }).click();
+    const menu = page.getByRole("menu");
+    const item = menu.getByTestId("notification-item").filter({ hasText: withBody!.body }).first();
+    await expect(item).toBeVisible();
+    await expect(item).toContainText(withBody!.title);
+    await expect(item.locator("span.font-medium")).toHaveText(/[\u0600-\u06FF]/);
+  });
+});

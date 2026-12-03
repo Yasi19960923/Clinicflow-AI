@@ -221,12 +221,17 @@ export function AppShell({ nav, user, org, orgs, unreadNotifications, locale, ch
               <div className="max-h-80 overflow-y-auto">
                 {notifications === null && <p className="p-3 text-sm text-muted-foreground">{t("common.loading")}</p>}
                 {notifications?.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("shell.noNotifications")}</p>}
-                {notifications?.map((n) => (
-                  <DropdownMenuItem key={n.id} onSelect={() => n.link_path && router.push(n.link_path)} className="items-start">
+                {notifications?.map((n) => {
+                  // Stored titles/bodies are English; in Arabic show a translated category heading and keep both the
+                  // original title and the body (it carries the details: metrics, error codes, next steps).
+                  const localized = locale === "ar" && t.has(`notifications.${n.category}`);
+                  return (
+                  <DropdownMenuItem key={n.id} onSelect={() => n.link_path && router.push(n.link_path)} className="items-start" data-testid="notification-item">
                     <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read ? "bg-transparent" : "bg-primary")} aria-hidden />
-                    <span className="grid gap-0.5"><span className="text-sm font-medium">{locale === "ar" && t.has(`notifications.${n.category}`) ? t(`notifications.${n.category}`) : n.title}</span>{locale === "ar" && t.has(`notifications.${n.category}`) ? <span dir="auto" className="text-xs text-muted-foreground">{n.title}</span> : n.body && <span className="text-xs text-muted-foreground">{n.body}</span>}<span className="text-[11px] text-muted-foreground">{new Date(n.created_at).toLocaleString(locale === "ar" ? "ar-AE" : "en-AE", { timeZone: "Asia/Dubai", dateStyle: "medium", timeStyle: "short" })}</span></span>
+                    <span className="grid gap-0.5"><span className="text-sm font-medium">{localized ? t(`notifications.${n.category}`) : n.title}</span>{localized && <span dir="auto" className="text-xs">{n.title}</span>}{n.body && <span dir="auto" className="text-xs text-muted-foreground">{n.body}</span>}<span className="text-[11px] text-muted-foreground">{new Date(n.created_at).toLocaleString(locale === "ar" ? "ar-AE" : "en-AE", { timeZone: "Asia/Dubai", dateStyle: "medium", timeStyle: "short" })}</span></span>
                   </DropdownMenuItem>
-                ))}
+                  );
+                })}
               </div>
             </DropdownMenuContent>
           </DropdownMenu>
