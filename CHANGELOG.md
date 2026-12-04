@@ -17,7 +17,8 @@ All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Du
 - `scripts/n8n-e2e-verify.mjs` (Codex review, two P2 findings):
   - The spawned n8n is now stopped on every path: success, startup timeout, exception, and SIGINT/SIGTERM/SIGHUP. It runs as a process group that is awaited until empty, and every imported workflow is unpublished. The stage fails unless both are confirmed.
   - A workflow counts as verified only with a successful finished execution in n8n's own log within the run window and the 120 s execution deadline, and with no failed, crashed, unfinished or over-deadline execution. WF04 and WF10 are checked explicitly, missing required checks fail the stage, and an empty report never passes.
-  - New `scripts/n8n-verify-evidence.mjs` (pure rules) and `scripts/n8n-process.mjs` (process-group lifecycle), with 22 unit tests.
+  - New `scripts/n8n-verify-evidence.mjs` (pure rules) and `scripts/n8n-process.mjs` (process-group lifecycle), with 23 unit tests.
+  - Codex re-review (P2): once the n8n leader had exited, the stop loop raced an already-resolved promise and busy-looped for the grace period, starving timers and signal handlers. It now sleeps between scans; a regression test with a real surviving subprocess checks that timers keep running.
   - Fault injection against the real n8n (startup timeout, exception after start, SIGINT) left no process and no published workflow.
 ### Added
 - `scripts/n8n-e2e-verify.mjs`: local, isolated verification of all 12 n8n workflows against a local ClinicFlow. It covers machine authentication, executor ownership, the claim/execute/complete contract, retries, dead-letter, idempotency, duplicate delivery, tenant isolation, and real n8n-triggered executions. It refuses a non-local database.

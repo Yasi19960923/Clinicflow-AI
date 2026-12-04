@@ -42,7 +42,13 @@ export async function stopProcessGroup(child, { graceMs = 30_000, killMs = 10_00
   const pgid = child.pid;
   const leaderExit = exited(child) ? Promise.resolve() : new Promise((resolve) => child.once("exit", resolve));
   const gone = () => exited(child) && liveGroupMembers(pgid).length === 0;
-  const waitGone = async (ms) => { const end = Date.now() + ms; while (!gone() && Date.now() < end) { await Promise.race([leaderExit, sleep(100)]); } return gone(); };
+  // Wake early when the leader exits, but once it has exited always wait a real 100 ms between /proc scans: racing an
+  // already-resolved promise settles as a microtask, which would busy-loop and starve timers and signal handlers.
+  const waitGone = async (ms) => {
+    const end = Date.now() + ms;
+    while (!gone() && Date.now() < end) await (exited(child) ? sleep(100) : Promise.race([leaderExit, sleep(100)]));
+    return gone();
+  };
   if (liveGroupMembers(pgid).length) { try { process.kill(-pgid, "SIGTERM"); } catch { /* already gone */ } }
   if (await waitGone(graceMs)) return { stopped: true, forced: false, remaining: [] };
   try { process.kill(-pgid, "SIGKILL"); } catch { /* already gone */ }

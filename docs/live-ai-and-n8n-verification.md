@@ -206,12 +206,13 @@ The final run's 39 checks add 12 per-workflow evidence checks (one per workflow,
 **Review fixes (Codex P2 findings on PR #8)**
 - **Cleanup on every path.** n8n now runs as its own process group. In `finally`, and also on SIGINT, SIGTERM or SIGHUP, the group is stopped (SIGTERM, then SIGKILL after 45 s) and the script waits until no process of it is left. Every workflow imported by the run is then unpublished, and the stage fails unless both are confirmed. The folder holding the generated WF01 test credential is deleted.
 - **Execution evidence.** A workflow counts as verified only if n8n recorded, inside the run window, a successful **finished** execution in an expected mode (schedule trigger, webhook, or CLI for WF06/WF09) that finished within 120 s, which is the job lease. Any failed, crashed, cancelled, unfinished or over-deadline execution fails the workflow, and so does a missing one. WF04 and WF10 are checked explicitly. A stage also fails if a required check never ran because it aborted, and an empty report never passes.
-- **Regression tests:** 22 unit tests in `tests/unit/n8n-verify-evidence.test.ts` and `tests/unit/n8n-process.test.ts`. They cover:
+- **Regression tests:** 23 unit tests in `tests/unit/n8n-verify-evidence.test.ts` and `tests/unit/n8n-process.test.ts`. They cover:
   - a missing WF04 or WF10;
   - WF10 failing while WF04 succeeds, which is the case the old check let through;
   - error, crashed, cancelled, unfinished and over-deadline executions;
   - an aborted stage and an empty report;
-  - process trees that ignore SIGTERM, and a CLI timeout.
+  - process trees that ignore SIGTERM, and a CLI timeout;
+  - a subprocess that outlives the exited leader: the stop loop must keep yielding to timers and signal handlers. This is the Codex re-review finding; before the fix, 0 timer ticks ran during a 600 ms grace period, and afterwards 30 did.
 
   One more test ties the evidence list to the committed workflow directory. It was added after the first final attempt aborted on a mistyped file name: that attempt failed closed and cleaned up as designed.
 
@@ -223,6 +224,7 @@ The final run's 39 checks add 12 per-workflow evidence checks (one per workflow,
 | Exception right after n8n is up (`N8N_VERIFY_FAULT=after-start`) | failed | stopped (graceful) | 12 unpublished | 0 processes, port closed |
 | SIGINT while waiting for executions (2 n8n processes running) | failed (`interrupted`) | stopped (graceful) | 12 unpublished | 0 processes, port closed |
 | Mistyped workflow file name (first final attempt) | failed (12 required checks missing) | stopped | 12 unpublished | 0 processes, port closed |
+| Exception right after start, re-run after the stop-loop fix | failed | stopped (graceful) | 12 unpublished | 0 processes, port closed |
 
 **What was checked**
 

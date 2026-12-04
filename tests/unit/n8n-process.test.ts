@@ -4,22 +4,25 @@ import { readFileSync } from "node:fs";
 import { liveGroupMembers, runProcessGroup, startProcessGroup, stopProcessGroup } from "../../scripts/n8n-process.mjs";
 
 // Real processes: a stand-in for `n8n start` that spawns a long-lived subprocess (like n8n's task runner) and reports
-// both pids, optionally ignoring SIGTERM (a hung shutdown).
-const parentScript = (ignoreTerm: boolean) => `
+// both pids, optionally ignoring SIGTERM (a hung shutdown). `childIgnoresTerm` alone models a leader that exits on
+// SIGTERM while one of its subprocesses hangs.
+const ignore = (yes: boolean) => (yes ? 'process.on("SIGTERM", () => {});' : "");
+const parentScript = (ignoreTerm: boolean, childIgnoresTerm = ignoreTerm) => `
   const { spawn } = require("node:child_process");
-  ${ignoreTerm ? 'process.on("SIGTERM", () => {});' : ""}
-  const kid = spawn(process.execPath, ["-e", ${JSON.stringify(`${ignoreTerm ? 'process.on("SIGTERM", () => {});' : ""} setInterval(() => {}, 1000);`)}], { stdio: "ignore" });
+  ${ignore(ignoreTerm)}
+  const kid = spawn(process.execPath, ["-e", ${JSON.stringify(`${ignore(childIgnoresTerm)} console.log("kid-ready"); setInterval(() => {}, 1000);`)}], { stdio: ["ignore", "inherit", "ignore"] });
   console.log(JSON.stringify({ parent: process.pid, child: kid.pid }));
   setInterval(() => {}, 1000);
 `;
 
 const started: ChildProcess[] = [];
-async function startTree(ignoreTerm: boolean) {
-  const p = startProcessGroup(process.execPath, ["-e", parentScript(ignoreTerm)], { stdio: ["ignore", "pipe", "ignore"] });
+async function startTree(ignoreTerm: boolean, childIgnoresTerm = ignoreTerm) {
+  const p = startProcessGroup(process.execPath, ["-e", parentScript(ignoreTerm, childIgnoresTerm)], { stdio: ["ignore", "pipe", "ignore"] });
   started.push(p);
   const pids = await new Promise<{ parent: number; child: number }>((resolve, reject) => {
     let buf = "";
-    p.stdout!.on("data", (d) => { buf += d; if (buf.includes("\n")) resolve(JSON.parse(buf.slice(0, buf.indexOf("\n")))); });
+    // Resolve once the subprocess is up with its signal handling installed ("kid-ready"), so no test races its startup.
+    p.stdout!.on("data", (d) => { buf += d; if (buf.includes("kid-ready")) resolve(JSON.parse(buf.split("\n").find((l) => l.startsWith("{"))!)); });
     p.once("exit", () => reject(new Error("exited early")));
   });
   return { p, pids };
@@ -50,6 +53,21 @@ describe("n8n process-group lifecycle", () => {
     expect(alive(pids.child)).toBe(false);
   });
 
+  it("keeps the event loop responsive while a subprocess outlives the exited leader (no busy-wait)", async () => {
+    const { p, pids } = await startTree(false, true);
+    let ticks = 0;
+    const timer = setInterval(() => { ticks += 1; }, 20);
+    try {
+      const r = await stopProcessGroup(p, { graceMs: 600, killMs: 5_000 });
+      expect(r).toMatchObject({ stopped: true, forced: true, remaining: [] });
+    } finally {
+      clearInterval(timer);
+    }
+    // ~30 ticks fit in the grace period when the wait yields; a busy loop after the leader's exit allows none.
+    expect(ticks).toBeGreaterThanOrEqual(10);
+    expect(alive(pids.child)).toBe(false);
+  });
+
   it("is a no-op for a process that already exited or was never started", async () => {
     const p = startProcessGroup(process.execPath, ["-e", "process.exit(0)"], { stdio: "ignore" });
     await new Promise((r) => p.once("exit", r));
@@ -61,7 +79,7 @@ describe("n8n process-group lifecycle", () => {
     const err = await runProcessGroup(process.execPath, ["-e", parentScript(true)], { timeoutMs: 500, stopGraceMs: 300 }).catch((e: Error & { output?: string }) => e);
     expect(err).toBeInstanceOf(Error);
     expect((err as Error).message).toMatch(/timed out/);
-    const pids = JSON.parse(String((err as Error & { output?: string }).output).split("\n")[0] ?? "") as { parent: number; child: number };
+    const pids = JSON.parse(String((err as Error & { output?: string }).output).split("\n").find((l) => l.startsWith("{")) ?? "") as { parent: number; child: number };
     expect(alive(pids.parent)).toBe(false);
     expect(alive(pids.child)).toBe(false);
   });
