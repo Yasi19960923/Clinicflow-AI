@@ -32,7 +32,7 @@ This page records what was verified for the live OpenAI showcase and the n8n dem
 | Knowledge index rebuild and retrieval quality | ✅ Mock space (`kb:verify` ok) · ⏳ OpenAI space blocked on the key | §2.3 |
 | Showcase organization | ✅ Conversion procedure rehearsed locally (lifecycle and access, 11/11) · ⏳ blocked on the owner's account and approval to run it | §3.2 |
 | **Live AI enabled** | ❌ **No.** It waits for the key, the checks above and the owner's explicit activation. | — |
-| n8n: all 12 workflows imported and run against ClinicFlow | ✅ Local n8n 2.49.9 (pinned npm), final run 2026-12-04: contract **35/35**, n8n **39/39**, each of the 12 with a successful completed execution in n8n's own log | §4 |
+| n8n: all 12 workflows imported and run against ClinicFlow | ✅ Local n8n 2.49.9 (pinned npm), final run 2026-12-04 (verifier at `20ffbc2`): contract **36/36**, n8n **40/40**, each of the 12 with a successful completed execution in n8n's own log | §4 |
 | n8n connected to the hosted preview | ❌ Not done, by decision: n8n stays local and free. A future hosted connection needs dedicated, narrowly scoped credentials first (§5). | §5 |
 | Direct evidence of each scheduled cleanup run | Proposal only, no migration | §6 |
 
@@ -194,25 +194,32 @@ The conversion is one guarded, all-or-nothing SQL block: [`scripts/sql/showcase-
 n8n never holds business rules, message bodies or patient data. It receives only ids and non-sensitive job fields, which the claim response checks. Every outbound message still goes through ClinicFlow's `sendOutbound` and is simulated.
 
 ### 4.3 Results
-Three verification runs on 2026-12-04, each against a freshly imported set of workflows. The **final run** used the corrected `scripts/n8n-e2e-verify.mjs`, after the review fixes below, on a freshly reset local database. Its results are in [`screenshots/n8n/results.json`](screenshots/n8n/results.json).
+Four verification runs on 2026-12-04, each against a freshly imported set of workflows:
+- Run 3 used the verifier after the first two review fixes (`56b7903`).
+- The **final run** used the verifier after all Codex review fixes (`20ffbc2`), on a freshly reset local database. Its results are in [`screenshots/n8n/results.json`](screenshots/n8n/results.json).
 
-| Stage | Run 1 | Run 2 | **Final run** |
-|---|---|---|---|
-| `contract`: n8n stopped, signed calls made directly | 35/35 | 35/35 | **35/35** |
-| `n8n`: all 12 workflows published, real triggers | 21/21 | 25/25 | **39/39** |
+| Stage | Run 1 | Run 2 | Run 3 | **Final run** |
+|---|---|---|---|---|
+| `contract`: n8n stopped, signed calls made directly | 35/35 | 35/35 | 35/35 | **36/36** |
+| `n8n`: all 12 workflows published, real triggers | 21/21 | 25/25 | 39/39 | **40/40** |
 
-The final run's 39 checks add 12 per-workflow evidence checks (one per workflow, from n8n's own execution log) and the two cleanup checks: the process group stopped, and no imported workflow left published.
+Compared with run 2, the final run's n8n stage adds:
+- 12 per-workflow evidence checks, one per workflow, from n8n's own execution log;
+- three cleanup checks: the `n8n start` process group stopped, no CLI process group left running, and no imported workflow left published.
+
+Both stages now record the CLI cleanup check, which is why the contract stage is 36 rather than 35.
 
 **Review fixes (Codex P2 findings on PR #8)**
-- **Cleanup on every path.** n8n now runs as its own process group. In `finally`, and also on SIGINT, SIGTERM or SIGHUP, the group is stopped (SIGTERM, then SIGKILL after 45 s) and the script waits until no process of it is left. Every workflow imported by the run is then unpublished, and the stage fails unless both are confirmed. The folder holding the generated WF01 test credential is deleted.
+- **Cleanup on every path.** n8n now runs as its own process group. In `finally`, and also on SIGINT, SIGTERM or SIGHUP, the group is stopped (SIGTERM, then SIGKILL after 45 s) and the script waits until no process of it is left. Every short-lived CLI call (import, publish, `execute`) also runs in its own tracked process group, which cleanup stops too, and once cleanup starts the stage cannot start another CLI call. Every workflow imported by the run is then unpublished, and the stage fails unless all three are confirmed. The last two points come from Codex re-review findings. The folder holding the generated WF01 test credential is deleted.
 - **Execution evidence.** A workflow counts as verified only if n8n recorded, inside the run window, a successful **finished** execution in an expected mode (schedule trigger, webhook, or CLI for WF06/WF09) that finished within 120 s, which is the job lease. Any failed, crashed, cancelled, unfinished or over-deadline execution fails the workflow, and so does a missing one. WF04 and WF10 are checked explicitly. A stage also fails if a required check never ran because it aborted, and an empty report never passes.
-- **Regression tests:** 23 unit tests in `tests/unit/n8n-verify-evidence.test.ts` and `tests/unit/n8n-process.test.ts`. They cover:
+- **Regression tests:** 24 unit tests in `tests/unit/n8n-verify-evidence.test.ts` and `tests/unit/n8n-process.test.ts`. They cover:
   - a missing WF04 or WF10;
   - WF10 failing while WF04 succeeds, which is the case the old check let through;
   - error, crashed, cancelled, unfinished and over-deadline executions;
   - an aborted stage and an empty report;
   - process trees that ignore SIGTERM, and a CLI timeout;
-  - a subprocess that outlives the exited leader: the stop loop must keep yielding to timers and signal handlers. This is the Codex re-review finding; before the fix, 0 timer ticks ran during a 600 ms grace period, and afterwards 30 did.
+  - a subprocess that outlives the exited leader: the stop loop must keep yielding to timers and signal handlers. This is the Codex re-review finding; before the fix, 0 timer ticks ran during a 600 ms grace period, and afterwards 30 did;
+  - a tracked CLI group stopped from outside, as cleanup does on a signal.
 
   One more test ties the evidence list to the committed workflow directory. It was added after the first final attempt aborted on a mistyped file name: that attempt failed closed and cleaned up as designed.
 
@@ -225,6 +232,7 @@ The final run's 39 checks add 12 per-workflow evidence checks (one per workflow,
 | SIGINT while waiting for executions (2 n8n processes running) | failed (`interrupted`) | stopped (graceful) | 12 unpublished | 0 processes, port closed |
 | Mistyped workflow file name (first final attempt) | failed (12 required checks missing) | stopped | 12 unpublished | 0 processes, port closed |
 | Exception right after start, re-run after the stop-loop fix | failed | stopped (graceful) | 12 unpublished | 0 processes, port closed |
+| SIGINT during `import:credentials`. A stand-in CLI hangs with a subprocess, and the process state is read from `/proc`. | failed (`interrupted`) | CLI group stopped | none imported yet | Before the CLI-tracking fix, the CLI and its subprocess kept running (state S). After it, both are gone (3 of 3 runs). |
 
 **What was checked**
 
@@ -244,7 +252,7 @@ The final run's 39 checks add 12 per-workflow evidence checks (one per workflow,
 | Workflow | How it started | Successful executions | Failed |
 |---|---|---|---|
 | 01 Incoming message | webhook | 3 | 0 |
-| 02, 03, 05, 07, 08, 11, 12 (job executors) | own schedule (every minute) | 10 each | 0 |
+| 02, 03, 05, 07, 08, 11, 12 (job executors) | own schedule (every minute) | 6 each | 0 |
 | 04 Appointment reminder | own schedule (every 5 min) | 2 | 0 |
 | 10 Integration failure recovery | own schedule (every 10 min) | 1 | 0 |
 | 06 Lead follow-up (hourly), 09 Daily summary (03:00) | `n8n execute` CLI, once each: their schedules did not fall inside the test window | 1 each | 0 |
@@ -260,7 +268,7 @@ No execution failed, crashed or stayed unfinished in n8n.
 - one came from the `knowledge.published` event;
 - one came from the scheduler's stale-document re-index scan, triggered by WF04 three seconds later.
 
-The second hit the unique constraint on `knowledge_chunks` (`23505`), was retried with backoff and succeeded on attempt 2. The final index was consistent: one active chunk set, `INDEXED`. This only happens with a concurrent executor; the built-in worker runs jobs sequentially. In the final run the two jobs did not overlap, and `knowledge_index` succeeded on attempt 1. The indexer fix is the separate, focused PR #9. It serializes writers under the document row lock, re-reads the document under that lock, and skips re-embedding a current index. It adds 9 integration tests covering concurrent jobs, retries and edits during embedding, 7 of which fail without the fix.
+The second hit the unique constraint on `knowledge_chunks` (`23505`), was retried with backoff and succeeded on attempt 2. The final index was consistent: one active chunk set, `INDEXED`. This only happens with a concurrent executor; the built-in worker runs jobs sequentially. Run 3 had no overlap: `knowledge_index` succeeded on attempt 1. The final run reproduced the collision on this branch, which does not contain the fix. Both jobs started at 12:15:00 UTC; one succeeded, the other failed with `23505` on attempt 1 and succeeded on attempt 2 a minute later. The indexer fix is the separate, focused PR #9. It serializes writers under the document row lock, re-reads the document under that lock, and skips re-embedding a current index. It adds 9 integration tests covering concurrent jobs, retries and edits during embedding, 7 of which fail without the fix.
 
 **Notes on the evidence**
 - The committed workflows set `saveDataSuccessExecution: "none"`, so n8n does not keep every one-minute poll in its UI. It still writes each execution row (soft-deleted), which the evidence check reads, with pruning disabled for the run. Run 2 and the final run imported copies with successful executions kept (`N8N_SAVE_SUCCESS=1`), only so that n8n's execution list could be photographed. Run 1 used the files unchanged.

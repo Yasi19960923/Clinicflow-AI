@@ -45,7 +45,7 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 ## Automation & integrations
 - ✅ Outbox, leased job queue, backoff, dead-letter, manual retry, execution history, 15 handlers
 - ✅ Retention purge job
-- ✅ 12 n8n workflows: validated, imported and published in a local n8n 2.49.9, and all 12 executed against a local ClinicFlow (2026-12-04 final run: contract 35/35, n8n 39/39 with per-workflow execution evidence; cleanup verified under fault injection, [`docs/live-ai-and-n8n-verification.md`](docs/live-ai-and-n8n-verification.md) §4)
+- ✅ 12 n8n workflows: validated, imported and published in a local n8n 2.49.9, and all 12 executed against a local ClinicFlow (2026-12-04 final run: contract 36/36, n8n 40/40 with per-workflow execution evidence; cleanup verified under fault injection, [`docs/live-ai-and-n8n-verification.md`](docs/live-ai-and-n8n-verification.md) §4)
 - ✅ WF01 n8n executed end to end against the app with a local demo credential (8/8 checks)
 - ✅ n8n schedule profiles (standard/preview/minimal) with executions-per-month budget check
 - ✅ Authoritative executor policy: scheduler-trigger (WF04/06/09/10, retention) and inbound-webhook (WF01) workflows are built-in only (API guard, DB trigger, enqueue stamping, UI); n8n executor only for WF02/03/05/07/08/11/12

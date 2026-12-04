@@ -4,95 +4,95 @@
     "mode": "webhook",
     "status": "success",
     "n": 3,
-    "first": "2026-12-04 11:40:40.404",
-    "last": "2026-12-04 11:40:40.769"
+    "first": "2026-12-04 12:14:31.166",
+    "last": "2026-12-04 12:14:31.530"
   },
   {
     "workflow": "ClinicFlow 02 — Website Lead Capture",
     "mode": "trigger",
     "status": "success",
-    "n": 10,
-    "first": "2026-12-04 11:41:00.043",
-    "last": "2026-12-04 11:50:00.116"
+    "n": 6,
+    "first": "2026-12-04 12:15:00.095",
+    "last": "2026-12-04 12:20:00.169"
   },
   {
     "workflow": "ClinicFlow 03 — Appointment Booking Confirmation",
     "mode": "trigger",
     "status": "success",
-    "n": 10,
-    "first": "2026-12-04 11:41:00.053",
-    "last": "2026-12-04 11:50:00.177"
+    "n": 6,
+    "first": "2026-12-04 12:15:00.086",
+    "last": "2026-12-04 12:20:00.147"
   },
   {
     "workflow": "ClinicFlow 04 — Appointment Reminder",
     "mode": "trigger",
     "status": "success",
     "n": 2,
-    "first": "2026-12-04 11:45:00.045",
-    "last": "2026-12-04 11:50:00.171"
+    "first": "2026-12-04 12:15:00.090",
+    "last": "2026-12-04 12:20:00.208"
   },
   {
     "workflow": "ClinicFlow 05 — Appointment Rescheduling",
     "mode": "trigger",
     "status": "success",
-    "n": 10,
-    "first": "2026-12-04 11:41:00.048",
-    "last": "2026-12-04 11:50:00.143"
+    "n": 6,
+    "first": "2026-12-04 12:15:00.099",
+    "last": "2026-12-04 12:20:00.181"
   },
   {
     "workflow": "ClinicFlow 06 — Lead Follow-Up",
     "mode": "cli",
     "status": "success",
     "n": 1,
-    "first": "2026-12-04 11:50:47.023",
-    "last": "2026-12-04 11:50:47.447"
+    "first": "2026-12-04 12:20:50.190",
+    "last": "2026-12-04 12:20:50.680"
   },
   {
     "workflow": "ClinicFlow 07 — No-Show Recovery",
     "mode": "trigger",
     "status": "success",
-    "n": 10,
-    "first": "2026-12-04 11:41:00.056",
-    "last": "2026-12-04 11:50:00.165"
+    "n": 6,
+    "first": "2026-12-04 12:15:00.105",
+    "last": "2026-12-04 12:20:00.221"
   },
   {
     "workflow": "ClinicFlow 08 — AI Human Handover",
     "mode": "trigger",
     "status": "success",
-    "n": 10,
-    "first": "2026-12-04 11:41:00.060",
-    "last": "2026-12-04 11:50:00.201"
+    "n": 6,
+    "first": "2026-12-04 12:15:00.109",
+    "last": "2026-12-04 12:20:00.223"
   },
   {
     "workflow": "ClinicFlow 09 — Daily Operations Summary",
     "mode": "cli",
     "status": "success",
     "n": 1,
-    "first": "2026-12-04 11:50:51.320",
-    "last": "2026-12-04 11:50:51.726"
+    "first": "2026-12-04 12:20:54.029",
+    "last": "2026-12-04 12:20:54.479"
   },
   {
     "workflow": "ClinicFlow 10 — Integration Failure Recovery",
     "mode": "trigger",
     "status": "success",
     "n": 1,
-    "first": "2026-12-04 11:50:00.054",
-    "last": "2026-12-04 11:50:00.208"
+    "first": "2026-12-04 12:20:00.067",
+    "last": "2026-12-04 12:20:00.249"
   },
   {
     "workflow": "ClinicFlow 11 — Contact Opt-Out",
     "mode": "trigger",
     "status": "success",
-    "n": 10,
-    "first": "2026-12-04 11:41:00.064",
-    "last": "2026-12-04 11:50:00.236"
+    "n": 6,
+    "first": "2026-12-04 12:15:00.113",
+    "last": "2026-12-04 12:20:00.243"
   },
   {
     "workflow": "ClinicFlow 12 — Knowledge Base Synchronization",
     "mode": "trigger",
     "status": "success",
-    "n": 10,
-    "first": "2026-12-04 11:41:00.070",
-    "last": "2026-12-04 11:50:00.213"
+    "n": 6,
+    "first": "2026-12-04 12:15:00.117",
+    "last": "2026-12-04 12:20:00.272"
   }
 ]
