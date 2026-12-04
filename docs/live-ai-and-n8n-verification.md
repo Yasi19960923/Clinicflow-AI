@@ -32,7 +32,7 @@ This page records what was verified for the live OpenAI showcase and the n8n dem
 | Knowledge index rebuild and retrieval quality | ✅ Mock space (`kb:verify` ok) · ⏳ OpenAI space blocked on the key | §2.3 |
 | Showcase organization | ✅ Conversion procedure rehearsed locally (lifecycle and access, 11/11) · ⏳ blocked on the owner's account and approval to run it | §3.2 |
 | **Live AI enabled** | ❌ **No.** It waits for the key, the checks above and the owner's explicit activation. | — |
-| n8n: all 12 workflows imported and run against ClinicFlow | ✅ Local n8n 2.49.9 (pinned npm), final run 2026-12-04 (verifier at `e0d05c8`): contract **36/36**, n8n **40/40**, each of the 12 with a successful completed execution in n8n's own log | §4 |
+| n8n: all 12 workflows imported and run against ClinicFlow | ✅ Local n8n 2.49.9 (pinned npm), final run 2026-12-04 on the merged code (`52d090d`: this branch plus PR #9): contract **36/36**, n8n **40/40**, each of the 12 with a successful completed execution in n8n's own log | §4 |
 | n8n connected to the hosted preview | ❌ Not done, by decision: n8n stays local and free. A future hosted connection needs dedicated, narrowly scoped credentials first (§5). | §5 |
 | Direct evidence of each scheduled cleanup run | Proposal only, no migration | §6 |
 
@@ -194,15 +194,16 @@ The conversion is one guarded, all-or-nothing SQL block: [`scripts/sql/showcase-
 n8n never holds business rules, message bodies or patient data. It receives only ids and non-sensitive job fields, which the claim response checks. Every outbound message still goes through ClinicFlow's `sendOutbound` and is simulated.
 
 ### 4.3 Results
-Five verification runs on 2026-12-04, each against a freshly imported set of workflows:
+Six verification runs on 2026-12-04, each against a freshly imported set of workflows:
 - Run 3 used the verifier after the first two review fixes (`56b7903`).
 - Run 4 used the verifier after the CLI-tracking fix (`20ffbc2`), on a freshly reset local database.
-- The **final run** used the verifier after all Codex review fixes, including the shared shutdown (`e0d05c8`), again on a freshly reset local database. Its results are in [`screenshots/n8n/results.json`](screenshots/n8n/results.json), and the screenshots below are from it.
+- Run 5 used the verifier after all Codex review fixes, including the shared shutdown (`e0d05c8`), again on a freshly reset local database.
+- The **final run** used the merged code (`52d090d`: this branch with `main`, which now contains the PR #9 indexer fix), with the app rebuilt from it and a freshly reset local database. Its results are in [`screenshots/n8n/results.json`](screenshots/n8n/results.json), and the screenshots below are from it.
 
-| Stage | Run 1 | Run 2 | Run 3 | Run 4 | **Final run** |
-|---|---|---|---|---|---|
-| `contract`: n8n stopped, signed calls made directly | 35/35 | 35/35 | 35/35 | 36/36 | **36/36** |
-| `n8n`: all 12 workflows published, real triggers | 21/21 | 25/25 | 39/39 | 40/40 | **40/40** |
+| Stage | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 | **Final run** |
+|---|---|---|---|---|---|---|
+| `contract`: n8n stopped, signed calls made directly | 35/35 | 35/35 | 35/35 | 36/36 | 36/36 | **36/36** |
+| `n8n`: all 12 workflows published, real triggers | 21/21 | 25/25 | 39/39 | 40/40 | 40/40 | **40/40** |
 
 Compared with run 2, the final run's n8n stage adds:
 - 12 per-workflow evidence checks, one per workflow, from n8n's own execution log;
@@ -254,23 +255,23 @@ Both stages now record the CLI cleanup check, which is why the contract stage is
 | Workflow | How it started | Successful executions | Failed |
 |---|---|---|---|
 | 01 Incoming message | webhook | 3 | 0 |
-| 02, 03, 05, 07, 08, 11, 12 (job executors) | own schedule (every minute) | 2 each | 0 |
-| 04 Appointment reminder | own schedule (every 5 min) | 1 | 0 |
+| 02, 03, 05, 07, 08, 11, 12 (job executors) | own schedule (every minute) | 7 each | 0 |
+| 04 Appointment reminder | own schedule (every 5 min) | 2 | 0 |
 | 10 Integration failure recovery | own schedule (every 10 min) | 1 | 0 |
 | 06 Lead follow-up (hourly), 09 Daily summary (03:00) | `n8n execute` CLI, once each: their schedules did not fall inside the test window | 1 each | 0 |
 
-No execution failed, crashed or stayed unfinished in n8n (21 executions in total). The counts depend on how many schedule ticks fall inside the run window: the final run's window was shorter than run 4's, which had 6 executions for each job executor and 2 for WF04.
+No execution failed, crashed or stayed unfinished in n8n (57 executions in total). The counts depend on how many schedule ticks fall inside the run window: run 4 had 6 executions for each job executor, run 5 had 2.
 
 **How the events were produced**
 - Through the staff API as the Nova owner: create a lead, confirm, cancel and reschedule appointments, mark a no-show, publish a knowledge document.
 - Through the WF01 webhook: the clinical question and "STOP".
 - One local fixture: the seed has no past confirmed appointment, and a no-show needs a start time in the past. The script therefore moves one future Nova appointment into the past in the **local** database before marking it a no-show. It refuses to run against a non-local database.
 
-**Finding (pre-existing; fix proposed in [Yasi19960923/Clinicflow-AI#9](https://github.com/Yasi19960923/Clinicflow-AI/pull/9), not yet merged).** In run 2, two `knowledge_index` jobs for the **same document version** ran concurrently:
+**Finding (pre-existing; fixed by [Yasi19960923/Clinicflow-AI#9](https://github.com/Yasi19960923/Clinicflow-AI/pull/9), merged 2026-12-04 as `793a0df`).** In run 2, two `knowledge_index` jobs for the **same document version** ran concurrently:
 - one came from the `knowledge.published` event;
 - one came from the scheduler's stale-document re-index scan, triggered by WF04 three seconds later.
 
-The second hit the unique constraint on `knowledge_chunks` (`23505`), was retried with backoff and succeeded on attempt 2. The final index was consistent: one active chunk set, `INDEXED`. This only happens with a concurrent executor; the built-in worker runs jobs sequentially. Run 3 had no overlap: `knowledge_index` succeeded on attempt 1. Run 4 reproduced the collision on this branch, which does not contain the fix. Both jobs started at 12:15:00 UTC; one succeeded, the other failed with `23505` on attempt 1 and succeeded on attempt 2 a minute later. The final run had no overlap (`knowledge_index` succeeded on attempt 1), so the race is timing-dependent and still present here. The indexer fix is the separate, focused PR #9. It serializes writers under the document row lock, re-reads the document under that lock, and skips re-embedding a current index. It adds 9 integration tests covering concurrent jobs, retries and edits during embedding, 7 of which fail without the fix.
+The second hit the unique constraint on `knowledge_chunks` (`23505`), was retried with backoff and succeeded on attempt 2. The final index was consistent: one active chunk set, `INDEXED`. This only happens with a concurrent executor; the built-in worker runs jobs sequentially. Run 3 had no overlap: `knowledge_index` succeeded on attempt 1. Run 4 reproduced the collision on this branch, which does not contain the fix. Both jobs started at 12:15:00 UTC; one succeeded, the other failed with `23505` on attempt 1 and succeeded on attempt 2 a minute later. Run 5 had no overlap (`knowledge_index` succeeded on attempt 1), so the race is timing-dependent. The final run, on the merged code, produced a single `knowledge_index` job, which succeeded on attempt 1. The indexer fix is the separate, focused PR #9. It serializes writers under the document row lock, re-reads the document under that lock, and skips re-embedding a current index. It adds 9 integration tests covering concurrent jobs, retries and edits during embedding, 7 of which fail without the fix.
 
 **Notes on the evidence**
 - The committed workflows set `saveDataSuccessExecution: "none"`, so n8n does not keep every one-minute poll in its UI. It still writes each execution row (soft-deleted), which the evidence check reads, with pruning disabled for the run. Run 2 and the final run imported copies with successful executions kept (`N8N_SAVE_SUCCESS=1`), only so that n8n's execution list could be photographed. Run 1 used the files unchanged.

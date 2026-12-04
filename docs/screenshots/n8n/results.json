@@ -141,7 +141,7 @@
     "stage": "contract",
     "name": "claim never returns another tenant's built-in job",
     "ok": true,
-    "detail": "965701a3-a5f8-4937-8ad7-519b5222c677"
+    "detail": "c06e7b4e-3bfa-4662-9466-653fba899c1f"
   },
   {
     "stage": "contract",
@@ -189,7 +189,7 @@
     "stage": "contract",
     "name": "retryable failure → FAILED with backoff",
     "ok": true,
-    "detail": "state=FAILED attempts=1 next run in ~29s"
+    "detail": "state=FAILED attempts=1 next run in ~27s"
   },
   {
     "stage": "contract",
@@ -333,7 +333,7 @@
     "stage": "n8n",
     "name": "every n8n-owned job ran only under the N8N executor",
     "ok": true,
-    "detail": "15 execution records"
+    "detail": "13 execution records"
   },
   {
     "stage": "n8n",
@@ -381,25 +381,25 @@
     "stage": "n8n",
     "name": "n8n workflow 02 (website-lead-capture): successful completed execution",
     "ok": true,
-    "detail": "2 successful trigger execution(s)"
+    "detail": "7 successful trigger execution(s)"
   },
   {
     "stage": "n8n",
     "name": "n8n workflow 03 (appointment-booking-confirmation): successful completed execution",
     "ok": true,
-    "detail": "2 successful trigger execution(s)"
+    "detail": "7 successful trigger execution(s)"
   },
   {
     "stage": "n8n",
     "name": "n8n workflow 04 (appointment-reminder): successful completed execution",
     "ok": true,
-    "detail": "1 successful trigger execution(s)"
+    "detail": "2 successful trigger execution(s)"
   },
   {
     "stage": "n8n",
     "name": "n8n workflow 05 (appointment-rescheduling): successful completed execution",
     "ok": true,
-    "detail": "2 successful trigger execution(s)"
+    "detail": "7 successful trigger execution(s)"
   },
   {
     "stage": "n8n",
@@ -411,13 +411,13 @@
     "stage": "n8n",
     "name": "n8n workflow 07 (no-show-recovery): successful completed execution",
     "ok": true,
-    "detail": "2 successful trigger execution(s)"
+    "detail": "7 successful trigger execution(s)"
   },
   {
     "stage": "n8n",
     "name": "n8n workflow 08 (ai-human-handover): successful completed execution",
     "ok": true,
-    "detail": "2 successful trigger execution(s)"
+    "detail": "7 successful trigger execution(s)"
   },
   {
     "stage": "n8n",
@@ -435,13 +435,13 @@
     "stage": "n8n",
     "name": "n8n workflow 11 (contact-opt-out): successful completed execution",
     "ok": true,
-    "detail": "2 successful trigger execution(s)"
+    "detail": "7 successful trigger execution(s)"
   },
   {
     "stage": "n8n",
     "name": "n8n workflow 12 (knowledge-base-sync): successful completed execution",
     "ok": true,
-    "detail": "2 successful trigger execution(s)"
+    "detail": "7 successful trigger execution(s)"
   },
   {
     "stage": "n8n",
