@@ -120,6 +120,19 @@ Run with Playwright (Chromium) against the production URL on 2026-12-03 at about
 | After cleanup | expired orgs 0, their `demo_sessions` 0, leads 0, appointments 0, their auth users **0** (deleted through the Auth Admin API). Sandbox B still present. `auth.users` went from 24 to 16 (−16 deleted, +8 for the new sandbox). Orphaned auth users: 0. |
 | Expired session, after cleanup | `/dashboard` → `/login`; `/api/leads` → **401** |
 
+**First scheduled cleanup (2026-12-04): strong indirect evidence; the cron request itself was not observed.** The evidence below comes from the Supabase edge logs (Auth Admin API calls made by the app, user ids masked) and from database state.
+
+| Time (UTC) | Supabase Auth Admin API calls | Interpretation |
+|---|---|---|
+| 2026-12-03 20:29 | 32 user deletions, then 8 user creations | a sandbox was launched; it cleaned up 4 expired sandboxes first |
+| 2026-12-03 20:32 | 16 user creations | 2 sandboxes launched |
+| 2026-12-03 22:58 | 16 deletions, then 8 creations | a sandbox was launched; it cleaned up 2 expired sandboxes first |
+| **2026-12-04 03:41:04–03:41:07** | **32 deletions, no creations** | **4 expired sandboxes cleaned up with no sandbox launch.** The only other caller of the cleanup is `/api/internal/scheduler`, which requires `CRON_SECRET`, and the cron is scheduled at 03:17 (Hobby: any time in the 03:00 hour). No n8n or other scheduler was configured. |
+
+Database at 09:59 UTC: 0 organizations, 0 `demo_sessions`, 0 `auth.users`, 0 orphaned users. No jobs remain from the 03:00 hour: the scheduler enqueues jobs for the existing organizations before it runs cleanup, so those jobs were deleted with the expired organizations.
+
+**Not verified:** the Vercel request log line for the cron call. Hobby keeps runtime logs for 1 hour, and the logs were only queried at about 10:00 UTC. Recording the date and outcome of every scheduled run would need log retention beyond 1 hour, or a persisted scheduler-run record.
+
 ## 7. Screenshots (`docs/screenshots/hosted/`, production, 2× scale)
 
 | File | Shows |
@@ -150,7 +163,7 @@ Run with Playwright (Chromium) against the production URL on 2026-12-03 at about
 3. **Preview deployments.**
    - Sensitive variables are set for **Production only**, so preview deployments cannot run the database paths.
    - Preview URLs are behind Vercel Authentication (standard protection); the production `*.vercel.app` domain is public.
-4. **Scheduler cron.** It is registered daily at 03:17 UTC (Hobby allows at most daily). **Its first scheduled run has not been observed yet.** Expired sandboxes are also removed on every new sandbox creation (verified, §6).
+4. **Scheduler cron.** It is registered daily at 03:17 UTC (Hobby allows at most daily, at any time within the hour). On 2026-12-04, a cleanup with no sandbox launch ran at **03:41 UTC**, which strongly indicates the first cron run (§6). The Vercel request log for that run was not retained (Hobby keeps 1 hour), so the cron call itself was not directly observed. Expired sandboxes are also removed on every new sandbox creation (verified, §6).
 5. **Supabase Auth email sign-up and password recovery** are not live-tested. The built-in Supabase mailer only reaches team addresses, about 2 per hour. Demo sandboxes use the app's own session and were fully tested.
 6. **External integrations** (WhatsApp, email, calendar, external CRM, Instagram/Facebook, n8n, OpenAI) are **simulated or mock only**; no message leaves the platform.
 7. **Free-tier behaviour.**

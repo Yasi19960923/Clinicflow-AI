@@ -48,7 +48,7 @@ This page lists what ClinicFlow AI actually demonstrates and how each item was v
 |---|---|---|
 | Transactional outbox and durable job queue (SKIP LOCKED, leases, backoff with jitter, dead-letter, manual retry) | ✅ Live · ✅ Tested | Live QA #11: reminder SUCCEEDED; injected failure retried to SUCCEEDED |
 | 12 workflows (confirmation, reminders, follow-ups, no-show, failure recovery, daily summary…) on the built-in executor | ✅ Live (on demand) · ✅ Tested | Automations page, screenshot `11-automations.png` |
-| Scheduled daily scheduler tick (Vercel Cron, `CRON_SECRET`) | Configured; the first run is pending observation | [`hosted-preview-evidence.md`](hosted-preview-evidence.md) §8. Expired sandboxes are also cleaned on every new sandbox (verified) |
+| Scheduled daily scheduler tick (Vercel Cron, `CRON_SECRET`) | Strong indirect evidence of the first run: expired sandboxes were cleaned at 03:41 UTC on 2026-12-04 without a sandbox launch. The cron request log was not retained. | [`hosted-preview-evidence.md`](hosted-preview-evidence.md) §6. Expired sandboxes are also cleaned on every new sandbox (verified) |
 | 12 importable n8n workflows calling signed internal APIs | ✅ Verified against a local n8n 2.49.9 · not hosted | [`n8n/README.md`](../n8n/README.md) |
 
 ## Channels and integrations

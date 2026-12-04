@@ -75,7 +75,7 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 Portfolio presentation: README, [case study](docs/portfolio-case-study.md), [capabilities and evidence](docs/capabilities.md) and [architecture](docs/architecture.md) were updated for the deployed preview (docs only).
 
 Open items:
-1. 🟡 Observe the first daily scheduler cron run (03:17 UTC on 2026-12-04).
+1. 🟡 First daily scheduler cron run: expired sandboxes were cleaned at 03:41 UTC on 2026-12-04 with no sandbox launch, which strongly indicates the cron ran (evidence §6). The Vercel request log was not retained (Hobby, 1 h), so the call itself was not directly observed.
 2. 🟡 Live-test Supabase Auth email sign-up and password recovery with a team address (guide §7.2 step 6).
 3. 🟡 Node.js 26.x runtime via `engines: >=22` (accepted limitation; pin `22.x` if a problem appears).
 4. 🟡 Move `vector`, `btree_gist` and `pg_trgm` out of `public` (Supabase advisor WARN).
