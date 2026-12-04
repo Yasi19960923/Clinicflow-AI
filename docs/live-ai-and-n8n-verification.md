@@ -32,7 +32,7 @@ This page records what was verified for the live OpenAI showcase and the n8n dem
 | Knowledge index rebuild and retrieval quality | ✅ Mock space (`kb:verify` ok) · ⏳ OpenAI space blocked on the key | §2.3 |
 | Showcase organization | ⏳ Blocked on the owner's account registration | §3.2 |
 | **Live AI enabled** | ❌ **No.** It waits for the key, the checks above and the owner's explicit activation. | — |
-| n8n: all 12 workflows imported and run against ClinicFlow | ✅ Local n8n 2.49.9 (pinned npm), 2026-12-04 | §4 |
+| n8n: all 12 workflows imported and run against ClinicFlow | ✅ Local n8n 2.49.9 (pinned npm), 2026-12-04: contract 35/35, n8n 25/25 | §4 |
 | n8n connected to the hosted preview | ❌ Not done. It needs the secret rotation in §5 and a separate decision. | §5 |
 | Direct evidence of each scheduled cleanup run | Proposal only, no migration | §6 |
 
@@ -164,7 +164,7 @@ The fastest way to get a complete synthetic dataset is to convert a freshly crea
 ### 4.1 Setup
 - **n8n:** Community Edition **2.49.9**, the version pinned in `docker-compose.yml`.
   - Installed with npm (`npm install n8n@2.49.9`) under Node 24, because this environment has no Docker daemon. `docker compose up n8n` is the equivalent on a machine with Docker.
-  - Data lived in a throwaway user folder that was deleted afterwards. Port 5678 was bound locally only.
+  - Data lived in a throwaway user folder that was deleted afterwards. Port 5678 was reachable only inside this environment.
 - **ClinicFlow:** a local production build (`pnpm build && pnpm start`) against the local PostgreSQL database with the synthetic seed (Nova and Crescent).
 - **Credentials:** `INTERNAL_API_SECRET`, `CRON_SECRET` and `N8N_ENCRYPTION_KEY` were freshly generated test values for this run, and the WF01 header credential was generated per run. They were never printed, committed or reused, and none of them is a production secret.
 - **Workflows:** all 12 files in `n8n/workflows/` were imported unchanged, apart from a new id and the generated WF01 credential, and **published (active)**. Every execution below was started by n8n's own schedule or webhook triggers.
@@ -192,7 +192,61 @@ The fastest way to get a complete synthetic dataset is to convert a freshly crea
 n8n never holds business rules, message bodies or patient data. It receives only ids and non-sensitive job fields, which the claim response checks. Every outbound message still goes through ClinicFlow's `sendOutbound` and is simulated.
 
 ### 4.3 Results
-N8N_RESULTS_PLACEHOLDER
+Two runs on 2026-12-04, each against a freshly imported set of workflows. Run 2 used the committed `scripts/n8n-e2e-verify.mjs`; its results are in [`screenshots/n8n/results.json`](screenshots/n8n/results.json).
+
+| Stage | Run 1 | Run 2 |
+|---|---|---|
+| `contract`: n8n stopped, signed calls made directly | **35/35** | **35/35** |
+| `n8n`: all 12 workflows published, real triggers | **21/21** | **25/25** (adds the built-in-side checks and the WF06/WF09 runs) |
+
+**What was checked**
+
+| Area | Result |
+|---|---|
+| Machine authentication | `/api/internal/jobs/claim` answers **401** to each of these: unsigned, signed with a wrong secret, a 10-minute-old timestamp, a tampered body. `/api/internal/scheduler` answers **401** with a wrong or missing bearer. The WF01 webhook answers **403** with a wrong or missing header. Rejected requests created no data. |
+| Execution ownership | WF01, WF04, WF06, WF09 and WF10 cannot be switched to n8n (**422**). Nova's 7 job-executor workflows were switched; all of Crescent's stayed `BUILT_IN`. Across **every** execution record in the database, **0** jobs ran on an executor other than their own. Crescent's jobs were run by the built-in worker, triggered by n8n's WF04/WF10 scheduler ticks. |
+| Claim and lease | Worker B could neither claim nor execute a job leased to worker A (**409**). |
+| Idempotency and duplicate delivery | A second `execute` of a finished job was refused (**409**). A late `complete` was refused (**409**, `STALE`). Each job has exactly one successful execution record. A WF01 replay of the same external id stored **1** inbound message. |
+| Retries | A transient failure set the job to `FAILED`, with the next attempt about 28 s later. It was not re-claimable before then. n8n's own poll later claimed it and it succeeded on **attempt 2**. A non-retryable failure set `DEAD_LETTER` and created **1** staff notification. |
+| Tenant isolation | Claims returned only n8n-owned Nova jobs, never Crescent's built-in jobs. The claim payload has exactly the keys `id, organizationId, jobType, workflowKey, payload, attempt, correlationId, leaseExpiresAt`. |
+| Real n8n executions | Each of these job types was claimed by its n8n workflow's own schedule and executed in ClinicFlow (`SUCCEEDED`, executor `N8N`): `website_lead_capture`, `appointment_confirmation`, `appointment_cancelled`, `appointment_rescheduled`, `no_show_recovery`, `handover_notify`, `opt_out_cleanup`, `knowledge_index`. |
+| WF01 end to end | A clinical question sent through the n8n webhook returned `aiOutcome=HANDOVER`; "STOP" was processed as an opt-out. |
+
+**n8n's own execution log (run 2, [`screenshots/n8n/n8n-executions.json`](screenshots/n8n/n8n-executions.json))**
+
+| Workflow | How it started | Successful executions |
+|---|---|---|
+| 01 Incoming message | webhook | 3 |
+| 02, 03, 05, 07, 08, 11, 12 (job executors) | own schedule (every minute) | 9 each |
+| 04 Appointment reminder | own schedule (every 5 min) | 2 |
+| 10 Integration failure recovery | own schedule (every 10 min) | 1 |
+| 06 Lead follow-up (hourly), 09 Daily summary (03:00) | `n8n execute` CLI, once each: their schedules did not fall inside the test window | 1 each |
+
+No execution failed in n8n.
+
+**How the events were produced**
+- Through the staff API as the Nova owner: create a lead, confirm, cancel and reschedule appointments, mark a no-show, publish a knowledge document.
+- Through the WF01 webhook: the clinical question and "STOP".
+- One local fixture: the seed has no past confirmed appointment, and a no-show needs a start time in the past. The script therefore moves one future Nova appointment into the past in the **local** database before marking it a no-show. It refuses to run against a non-local database.
+
+**Finding (pre-existing, not fixed here).** In run 2, two `knowledge_index` jobs for the **same document version** ran concurrently:
+- one came from the `knowledge.published` event;
+- one came from the scheduler's stale-document re-index scan, triggered by WF04 three seconds later.
+
+The second hit the unique constraint on `knowledge_chunks` (`23505`), was retried with backoff and succeeded on attempt 2. The final index was consistent: one active chunk set, `INDEXED`. This only happens with a concurrent executor; the built-in worker runs jobs sequentially. A per-document lock in the indexer is the proposed fix (separate task).
+
+**Notes on the evidence**
+- The committed workflows set `saveDataSuccessExecution: "none"`, so n8n does not keep every one-minute poll. Run 2 imported copies with successful executions kept (`N8N_SAVE_SUCCESS=1`), only so that n8n's execution list could be photographed. Run 1 used the files unchanged and passed the same checks.
+- The **Insights** tiles at the top of n8n's overview stayed at 0. They come from n8n's separate insights aggregation, not from the execution list.
+- ClinicFlow's badge "n8n: base URL configured (connectivity not verified)" only reflects that `N8N_BASE_URL` is set; it was set for the local screenshot. The page's **Failed** and **Dead letter** entries at 14:25 and 14:33 Dubai time are the deliberate contract-stage failures (`VERIFY_TRANSIENT`, `VERIFY_PERMANENT`, `VERIFY_RELEASE`).
+
+**Screenshots** (local n8n 2.49.9 and local ClinicFlow, synthetic data):
+- [`01-n8n-12-workflows-published.png`](screenshots/n8n/01-n8n-12-workflows-published.png): all 12 imported and published.
+- [`02-n8n-executions-scheduled.png`](screenshots/n8n/02-n8n-executions-scheduled.png): successful schedule-triggered executions.
+- [`03-n8n-wf02-claim-execute.png`](screenshots/n8n/03-n8n-wf02-claim-execute.png): WF02 claimed 3 jobs and executed each in ClinicFlow.
+- [`04-n8n-wf08-handover-job.png`](screenshots/n8n/04-n8n-wf08-handover-job.png): WF08 executed a handover job.
+- [`05-n8n-wf01-webhook.png`](screenshots/n8n/05-n8n-wf01-webhook.png): WF01 webhook → ClinicFlow.
+- [`06-clinicflow-automations-n8n-history.png`](screenshots/n8n/06-clinicflow-automations-n8n-history.png): the ClinicFlow Automation center, with Nova's job workflows on n8n and the execution history labelled `n8n`.
 
 ### 4.4 Built-in executor stays the default
 - Every workflow of every organization starts on `BUILT_IN`; only the local Nova tenant was switched for this test.

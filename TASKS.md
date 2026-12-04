@@ -45,12 +45,13 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 ## Automation & integrations
 - ✅ Outbox, leased job queue, backoff, dead-letter, manual retry, execution history, 15 handlers
 - ✅ Retention purge job
-- ✅ 12 n8n workflows: validated, imported and published in a local n8n 2.49.9, and all 12 executed against a local ClinicFlow (2026-12-04: contract 35/35, n8n stage, [`docs/live-ai-and-n8n-verification.md`](docs/live-ai-and-n8n-verification.md) §4)
+- ✅ 12 n8n workflows: validated, imported and published in a local n8n 2.49.9, and all 12 executed against a local ClinicFlow (2026-12-04: contract 35/35, n8n 25/25, [`docs/live-ai-and-n8n-verification.md`](docs/live-ai-and-n8n-verification.md) §4)
 - ✅ WF01 n8n executed end to end against the app with a local demo credential (8/8 checks)
 - ✅ n8n schedule profiles (standard/preview/minimal) with executions-per-month budget check
 - ✅ Authoritative executor policy: scheduler-trigger (WF04/06/09/10, retention) and inbound-webhook (WF01) workflows are built-in only (API guard, DB trigger, enqueue stamping, UI); n8n executor only for WF02/03/05/07/08/11/12
 - 🟡 Executor-policy remediation on the hosted database not run (detection query documented in `n8n/README.md`; needs operator authorization)
-- 🟡 Docker Compose n8n stack not run (no Docker daemon); no hosted n8n
+- 🟡 Docker Compose n8n stack not run (no Docker daemon; the same pinned 2.49.9 was run from npm); no hosted n8n
+- ⬜ Concurrent `knowledge_index` jobs for the same document collide once (`23505`) and succeed on retry; per-document lock proposed (found in the n8n run, pre-existing)
 - 🟡 WhatsApp Cloud API live sending/webhooks, Resend, Google Calendar adapter, social webhooks, REST CRM (not live-tested)
 - ⬜ Google Calendar OAuth connect flow; HubSpot/Zoho connectors
 
