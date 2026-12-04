@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { withService } from "@/lib/db";
 import { AppError } from "@/lib/api/errors";
 import { env } from "@/lib/env";
+import { isLiveAiOrganization } from "@/features/ai-agent/live-access";
 import { randomToken, sha256Hex } from "@/lib/security/crypto";
 
 export const WIDGET_SESSION_TTL_MIN = 120;
@@ -24,7 +25,7 @@ export function assertWidgetOrigin(req: NextRequest) {
  * check does not reveal which organizations are live.
  */
 export function isWidgetBlockedForLiveAi(orgId: string): boolean {
-  return env().LIVE_AI_ORGANIZATION_IDS.includes(orgId.toLowerCase());
+  return isLiveAiOrganization(orgId);
 }
 
 export async function createWidgetSession(orgSlug: string, locale: "en" | "ar", origin: string | null) {

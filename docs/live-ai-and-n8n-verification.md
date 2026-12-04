@@ -26,14 +26,14 @@ This page records what was verified for the live OpenAI showcase and the n8n dem
 |---|---|---|
 | Official model pricing | ✅ Verified 2026-12-04 | §2.1 |
 | Spend controls: atomic reservation, concurrency, daily cap | ✅ Verified with a fake provider · ⏳ live check blocked on the key | §2.2 |
-| Anonymous visitors cannot reach or spend a live organization | ✅ Fixed and tested (website widget guard, this PR) · ⏳ hosted check after activation | §3 |
+| Anonymous visitors cannot reach or spend a live organization | ✅ Security review of every route into the AI; widget and body-supplied organization ids refused for live organizations; tested · ⏳ hosted check after activation | §3.1 |
 | Public sandboxes stay on the mock | ✅ Verified on production 2026-12-04 | above |
 | Tool calling, booking confirmation, human handover | ✅ Mock evals 63/63 · ⏳ live evals blocked on the key | §2.3 |
 | Knowledge index rebuild and retrieval quality | ✅ Mock space (`kb:verify` ok) · ⏳ OpenAI space blocked on the key | §2.3 |
-| Showcase organization | ⏳ Blocked on the owner's account registration | §3.2 |
+| Showcase organization | ✅ Conversion procedure rehearsed locally (lifecycle and access, 11/11) · ⏳ blocked on the owner's account and approval to run it | §3.2 |
 | **Live AI enabled** | ❌ **No.** It waits for the key, the checks above and the owner's explicit activation. | — |
-| n8n: all 12 workflows imported and run against ClinicFlow | ✅ Local n8n 2.49.9 (pinned npm), 2026-12-04: contract 35/35, n8n 25/25 | §4 |
-| n8n connected to the hosted preview | ❌ Not done. It needs the secret rotation in §5 and a separate decision. | §5 |
+| n8n: all 12 workflows imported and run against ClinicFlow | ✅ Local n8n 2.49.9 (pinned npm), final run 2026-12-04: contract **35/35**, n8n **39/39**, each of the 12 with a successful completed execution in n8n's own log | §4 |
+| n8n connected to the hosted preview | ❌ Not done, by decision: n8n stays local and free. A future hosted connection needs dedicated, narrowly scoped credentials first (§5). | §5 |
 | Direct evidence of each scheduled cleanup run | Proposal only, no migration | §6 |
 
 ## 2. OpenAI
@@ -56,7 +56,7 @@ Regional (data-residency) endpoints cost 10 % more for `gpt-5.4-mini`. The app u
 | Check | Result |
 |---|---|
 | `pnpm ai:spend-check --fake`: 8 concurrent requests under a $0.005 cap | ok: 3 sent, 5 refused, 8/8 checks true |
-| Integration: `ai-spend-cap`, `ai-spend-concurrency`, `live-spend-check`, `live-ai-access`, `knowledge-embedding-space` | all pass (the widget guard adds 3 cases, 8/8 in `live-ai-access`) |
+| Integration: `ai-spend-cap`, `ai-spend-concurrency`, `live-spend-check`, `live-ai-access`, `knowledge-embedding-space` | all pass (the widget and machine-endpoint guards add 7 cases: 12/12 in `live-ai-access`) |
 
 **Still to run with the real key** (hosted-preview guide §10.2, under $0.05):
 - `LIVE_SPEND_CHECK_CONFIRM=yes pnpm ai:spend-check`: 8 parallel live requests, of which only 3 may reach OpenAI.
@@ -96,54 +96,56 @@ Adding the key to Vercel on its own changes nothing: without `LIVE_AI_ORGANIZATI
 
 ## 3. Private showcase organization
 
-### 3.1 Access-control design
+### 3.1 Access-control design and security review (2026-12-04)
 Live AI is admitted only if **all** of these hold:
 1. an API key is configured;
 2. the organization is listed in `LIVE_AI_ORGANIZATION_IDS`;
 3. the organization is not a demo sandbox (`is_demo = false`).
 
-How each route into the AI is closed to anonymous visitors:
+In this deployment an organization on that list is a **private showcase**. Every entry point that names its organization itself, instead of taking it from a verified membership, refuses it, with the same answer as for an unknown organization (`isLiveAiOrganization`, `features/ai-agent/live-access.ts`).
 
-| Route into the AI | Who can use it for a live organization |
+The review went through every code path that reaches a model or an embedding call (`runAgentTurn`, `processInboundMessage`, `searchKnowledge` and the knowledge indexer).
+
+| Route into the AI | Who can use it for a live organization | Evidence |
+|---|---|---|
+| Dashboard: AI playground, inbox draft, channel simulator, knowledge search | Signed-in **members** only. The organization comes from a membership verified under RLS; a forged `cf_org` cookie is ignored (`lib/auth/context.ts`). Members are added only by the owner's invitation, sent to a confirmed email. | code review |
+| Public sandboxes (`/api/demo/session`) | Each visitor gets a separate sandbox (`is_demo = true`), which is always refused live AI. Visitors cannot create permanent organizations (`/api/onboarding`). | `live-ai-access.test.ts`; production check |
+| **Website chat widget** (`/api/chat/session`, `/api/chat/message`, `/api/chat/messages`) | **Refused.** The slug and `Origin` are not secrets, so a live organization answers `404 Clinic not found`, like an unknown slug. A session opened before the organization was listed stops working (401). | `live-ai-access.test.ts` (3 cases) |
+| **`/api/internal/messages`, `/api/internal/events`** (HMAC with `INTERNAL_API_SECRET`) | **Refused for live organizations** (new in this review). Both take `organizationId` from the request body. n8n WF01 forwards that id from its own webhook caller, so a WF01 credential would otherwise let its holder aim live AI, or live re-embedding, at the showcase. The answer is `404 Organization not found`, the same as for a forged or unknown id. | `live-ai-access.test.ts` (4 cases; both fail without the fix) |
+| `/api/internal/jobs/*` | Jobs are created by the app itself. A live organization's workflows stay on the built-in executor unless the owner switches them. | executor-policy tests |
+| WhatsApp, social and email webhooks | Fail closed without a provider secret. The preview has none (`WHATSAPP_APP_SECRET`, `SOCIAL_APP_SECRET` and `EMAIL_WEBHOOK_SECRET` are unset, checked in Vercel 2026-12-04), and has **no LIVE integration connection** (hosted read-only query). Never connect a live channel to the showcase. | code review; Vercel env names; SQL |
+| `/api/internal/scheduler` | Needs `CRON_SECRET`. It runs no AI turn; it only re-indexes stale documents of organizations whose members published them. | code review |
+
+On top of that, every live request reserves its worst-case cost against the deployment-wide **$0.50/day** cap before it is sent. The OpenAI project budget is the outer backstop.
+
+### 3.2 Creating it (procedure, rehearsed locally; not yet run on the preview)
+The showcase is a **freshly created public sandbox, converted** into a permanent private organization owned by you. This is the only route that gives it the full synthetic Nova dataset (services, providers, availability and the knowledge base that `kb:verify` checks). Nothing is copied from another tenant.
+
+The conversion is one guarded, all-or-nothing SQL block: [`scripts/sql/showcase-conversion.sql`](../scripts/sql/showcase-conversion.sql). **It is never run on the preview without your explicit approval for that run.**
+
+**Lifecycle and access verification.** `tests/integration/showcase-conversion.test.ts` runs that exact SQL against a local database, 11/11 passing. It shows:
+
+| Concern | Verified |
 |---|---|
-| Dashboard: AI playground, inbox draft, channel simulator | Signed-in **members** of that organization only (`authed`, with membership resolved under RLS). The showcase has exactly one member, the owner. |
-| Public sandboxes | Each visitor gets their own sandbox with `is_demo = true`, which is always refused live AI. |
-| **Website chat widget** (`/api/chat/session`, `/api/chat/message`) | **Refused** (new). The widget used to accept any non-demo organization by slug, and slugs and `Origin` headers are not secrets. It now answers `404 Clinic not found` for an organization in `LIVE_AI_ORGANIZATION_IDS`, the same answer as for an unknown slug. A chat session opened before the organization was authorized stops working. See `features/conversations/widget.ts` and `tests/integration/live-ai-access.test.ts`. |
-| WhatsApp, social and email webhooks | Need the provider app secrets or `EMAIL_WEBHOOK_SECRET`. None are set on the preview, so they answer 401/503. |
-| `/api/internal/messages`, `/events`, `/jobs/*` | Need `INTERNAL_API_SECRET` (HMAC). See §5. |
-| `/api/internal/scheduler` | Needs `CRON_SECRET`. It runs no AI turns. |
+| Guards: unknown or unconfirmed owner, a demo visitor as owner, an invalid slug, a non-sandbox organization, a sandbox expiring within 30 minutes, a second run | each **refused, nothing changed** |
+| Expired-sandbox cleanup | the showcase **survives** (`is_demo = false`, no expiry) with its services and knowledge base intact; a real expired sandbox in the same run is still removed |
+| Sandbox reset | refused, both for the former visitor and for the owner |
+| Former visitor | membership, `demo_sessions` row and every app session removed. Cannot see the organization under RLS. |
+| Owner | the only `OWNER`. Every other member is a passwordless synthetic staff identity (`@staff.clinicflow.example`) that cannot sign in. |
+| Live gate | stays on the mock until listed. Once listed: live for the owner, `UNKNOWN_ORGANIZATION` (mock) for the former visitor, widget answers `404`. |
 
-On top of that, every live request reserves its worst-case cost against the deployment-wide **$0.50/day** cap before it is sent, and the OpenAI project budget is the outer backstop.
-
-### 3.2 Creating it (needs the owner's account first)
-The fastest way to get a complete synthetic dataset is to convert a freshly created public sandbox, which is seeded with the fictional Nova clinic (services, providers, availability, knowledge base), into a private organization owned by you. Nothing is copied from another tenant.
-
-1. **Owner:** sign up on the preview with **your own** email at `/register`, and confirm the email. Supabase's built-in mailer delivers only to project team members, which includes you. **Do not complete onboarding** if it is offered. This also live-tests Supabase email sign-up, which is not yet verified.
+**Steps**
+1. **Owner:** sign up on the preview with **your own** email at `/register`, and confirm it. Supabase's built-in mailer delivers only to project team members, which includes you. Do not create an organization in onboarding. This also live-tests Supabase email sign-up, which is not yet verified.
 2. **Owner:** tell Claude the account exists. Do not share the password.
-3. **Claude** creates a fresh sandbox, then runs one transaction on the hosted database, read-checked first. It changes only that sandbox's rows and the new membership:
-   ```sql
-   begin;
-   update organizations
-      set is_demo = false, demo_expires_at = null,
-          name = 'Showcase Aesthetic Clinic (synthetic)', legal_name = 'Showcase Aesthetic Clinic (fictional)',
-          slug = 'showcase-<random>'
-    where id = '<sandbox id>' and is_demo and demo_expires_at > now();
-   delete from organization_memberships where organization_id = '<sandbox id>';
-   insert into organization_memberships (organization_id, user_id, role)
-     select '<sandbox id>', u.id, 'OWNER' from auth.users u where u.email = '<owner email>';
-   delete from demo_sessions where organization_id = '<sandbox id>';
-   commit;
-   ```
-   - The first delete removes the passwordless sandbox visitor.
-   - The `auth.users` table is only **read**; the Supabase-managed `auth` schema is never written.
-   - Optional: delete the orphaned `visitor-…` user afterwards in **Supabase → Authentication → Users**.
-4. **Checks before activation** (Claude, read-only or anonymous):
-   - the organization is not a demo and has exactly one member, the owner;
-   - an anonymous `POST /api/chat/session` with its slug returns 404 once it is listed in `LIVE_AI_ORGANIZATION_IDS`;
+3. **Claude** opens a fresh public sandbox. Read-only checks follow: the sandbox has more than 30 minutes left, and your account exists with a confirmed email and is not a demo visitor. Claude then shows you the filled-in conversion block. Only after you approve it is the block run on the hosted database, once. The Supabase-managed `auth` schema is only read.
+4. **Checks after conversion** (Claude, read-only or anonymous):
+   - `is_demo = false`, and the only `OWNER` is your account;
+   - an anonymous `POST /api/chat/session` with the new slug still works (mock) **until** the organization is listed, and returns 404 afterwards;
    - a new public sandbox still reports `provider: mock`.
+5. **Optional (owner):** delete the orphaned `visitor-…@demo.clinicflow.example` identity in **Supabase → Authentication → Users**. It has no membership and no session left.
 
 ### 3.3 Activation (only after your explicit confirmation)
-1. Make sure the widget-guard PR is merged and deployed. Without it, the widget is an anonymous route into a live organization.
+1. Make sure PR #8 (widget and machine-endpoint guards) is merged and deployed. Without it, the widget and the body-supplied organization ids are routes into a live organization.
 2. In Vercel, set `LIVE_AI_ORGANIZATION_IDS=<showcase id>`, keep `OPENAI_DAILY_SPEND_CAP_USD=0.5`, and **Redeploy**.
 3. Sign in to the showcase. Then:
    - **AI agent** must show Provider: OpenAI (`gpt-5.4-mini`).
@@ -192,12 +194,35 @@ The fastest way to get a complete synthetic dataset is to convert a freshly crea
 n8n never holds business rules, message bodies or patient data. It receives only ids and non-sensitive job fields, which the claim response checks. Every outbound message still goes through ClinicFlow's `sendOutbound` and is simulated.
 
 ### 4.3 Results
-Two runs on 2026-12-04, each against a freshly imported set of workflows. Run 2 used the committed `scripts/n8n-e2e-verify.mjs`; its results are in [`screenshots/n8n/results.json`](screenshots/n8n/results.json).
+Three verification runs on 2026-12-04, each against a freshly imported set of workflows. The **final run** used the corrected `scripts/n8n-e2e-verify.mjs`, after the review fixes below, on a freshly reset local database. Its results are in [`screenshots/n8n/results.json`](screenshots/n8n/results.json).
 
-| Stage | Run 1 | Run 2 |
-|---|---|---|
-| `contract`: n8n stopped, signed calls made directly | **35/35** | **35/35** |
-| `n8n`: all 12 workflows published, real triggers | **21/21** | **25/25** (adds the built-in-side checks and the WF06/WF09 runs) |
+| Stage | Run 1 | Run 2 | **Final run** |
+|---|---|---|---|
+| `contract`: n8n stopped, signed calls made directly | 35/35 | 35/35 | **35/35** |
+| `n8n`: all 12 workflows published, real triggers | 21/21 | 25/25 | **39/39** |
+
+The final run's 39 checks add 12 per-workflow evidence checks (one per workflow, from n8n's own execution log) and the two cleanup checks: the process group stopped, and no imported workflow left published.
+
+**Review fixes (Codex P2 findings on PR #8)**
+- **Cleanup on every path.** n8n now runs as its own process group. In `finally`, and also on SIGINT, SIGTERM or SIGHUP, the group is stopped (SIGTERM, then SIGKILL after 45 s) and the script waits until no process of it is left. Every workflow imported by the run is then unpublished, and the stage fails unless both are confirmed. The folder holding the generated WF01 test credential is deleted.
+- **Execution evidence.** A workflow counts as verified only if n8n recorded, inside the run window, a successful **finished** execution in an expected mode (schedule trigger, webhook, or CLI for WF06/WF09) that finished within 120 s, which is the job lease. Any failed, crashed, cancelled, unfinished or over-deadline execution fails the workflow, and so does a missing one. WF04 and WF10 are checked explicitly. A stage also fails if a required check never ran because it aborted, and an empty report never passes.
+- **Regression tests:** 22 unit tests in `tests/unit/n8n-verify-evidence.test.ts` and `tests/unit/n8n-process.test.ts`. They cover:
+  - a missing WF04 or WF10;
+  - WF10 failing while WF04 succeeds, which is the case the old check let through;
+  - error, crashed, cancelled, unfinished and over-deadline executions;
+  - an aborted stage and an empty report;
+  - process trees that ignore SIGTERM, and a CLI timeout.
+
+  One more test ties the evidence list to the committed workflow directory. It was added after the first final attempt aborted on a mistyped file name: that attempt failed closed and cleaned up as designed.
+
+**Fault injection against the real n8n.** Each fault was run separately; processes were counted by process name (n8n renames itself `n8n start`) and the port was probed.
+
+| Fault | Stage | n8n process group | Imported workflows | Left afterwards |
+|---|---|---|---|---|
+| Startup deadline 3 s (`N8N_START_TIMEOUT_MS=3000`) | failed | stopped (graceful) | 12 unpublished | 0 processes, port 5678 closed |
+| Exception right after n8n is up (`N8N_VERIFY_FAULT=after-start`) | failed | stopped (graceful) | 12 unpublished | 0 processes, port closed |
+| SIGINT while waiting for executions (2 n8n processes running) | failed (`interrupted`) | stopped (graceful) | 12 unpublished | 0 processes, port closed |
+| Mistyped workflow file name (first final attempt) | failed (12 required checks missing) | stopped | 12 unpublished | 0 processes, port closed |
 
 **What was checked**
 
@@ -212,38 +237,38 @@ Two runs on 2026-12-04, each against a freshly imported set of workflows. Run 2 
 | Real n8n executions | Each of these job types was claimed by its n8n workflow's own schedule and executed in ClinicFlow (`SUCCEEDED`, executor `N8N`): `website_lead_capture`, `appointment_confirmation`, `appointment_cancelled`, `appointment_rescheduled`, `no_show_recovery`, `handover_notify`, `opt_out_cleanup`, `knowledge_index`. |
 | WF01 end to end | A clinical question sent through the n8n webhook returned `aiOutcome=HANDOVER`; "STOP" was processed as an opt-out. |
 
-**n8n's own execution log (run 2, [`screenshots/n8n/n8n-executions.json`](screenshots/n8n/n8n-executions.json))**
+**n8n's own execution log (final run, [`screenshots/n8n/n8n-executions.json`](screenshots/n8n/n8n-executions.json))**
 
-| Workflow | How it started | Successful executions |
-|---|---|---|
-| 01 Incoming message | webhook | 3 |
-| 02, 03, 05, 07, 08, 11, 12 (job executors) | own schedule (every minute) | 9 each |
-| 04 Appointment reminder | own schedule (every 5 min) | 2 |
-| 10 Integration failure recovery | own schedule (every 10 min) | 1 |
-| 06 Lead follow-up (hourly), 09 Daily summary (03:00) | `n8n execute` CLI, once each: their schedules did not fall inside the test window | 1 each |
+| Workflow | How it started | Successful executions | Failed |
+|---|---|---|---|
+| 01 Incoming message | webhook | 3 | 0 |
+| 02, 03, 05, 07, 08, 11, 12 (job executors) | own schedule (every minute) | 10 each | 0 |
+| 04 Appointment reminder | own schedule (every 5 min) | 2 | 0 |
+| 10 Integration failure recovery | own schedule (every 10 min) | 1 | 0 |
+| 06 Lead follow-up (hourly), 09 Daily summary (03:00) | `n8n execute` CLI, once each: their schedules did not fall inside the test window | 1 each | 0 |
 
-No execution failed in n8n.
+No execution failed, crashed or stayed unfinished in n8n.
 
 **How the events were produced**
 - Through the staff API as the Nova owner: create a lead, confirm, cancel and reschedule appointments, mark a no-show, publish a knowledge document.
 - Through the WF01 webhook: the clinical question and "STOP".
 - One local fixture: the seed has no past confirmed appointment, and a no-show needs a start time in the past. The script therefore moves one future Nova appointment into the past in the **local** database before marking it a no-show. It refuses to run against a non-local database.
 
-**Finding (pre-existing, not fixed here).** In run 2, two `knowledge_index` jobs for the **same document version** ran concurrently:
+**Finding (pre-existing; fixed in a separate PR).** In run 2, two `knowledge_index` jobs for the **same document version** ran concurrently:
 - one came from the `knowledge.published` event;
 - one came from the scheduler's stale-document re-index scan, triggered by WF04 three seconds later.
 
-The second hit the unique constraint on `knowledge_chunks` (`23505`), was retried with backoff and succeeded on attempt 2. The final index was consistent: one active chunk set, `INDEXED`. This only happens with a concurrent executor; the built-in worker runs jobs sequentially. A per-document lock in the indexer is the proposed fix (separate task).
+The second hit the unique constraint on `knowledge_chunks` (`23505`), was retried with backoff and succeeded on attempt 2. The final index was consistent: one active chunk set, `INDEXED`. This only happens with a concurrent executor; the built-in worker runs jobs sequentially. In the final run the two jobs did not overlap, and `knowledge_index` succeeded on attempt 1. The indexer fix (a per-document lock) is a separate, focused PR.
 
 **Notes on the evidence**
-- The committed workflows set `saveDataSuccessExecution: "none"`, so n8n does not keep every one-minute poll. Run 2 imported copies with successful executions kept (`N8N_SAVE_SUCCESS=1`), only so that n8n's execution list could be photographed. Run 1 used the files unchanged and passed the same checks.
+- The committed workflows set `saveDataSuccessExecution: "none"`, so n8n does not keep every one-minute poll in its UI. It still writes each execution row (soft-deleted), which the evidence check reads, with pruning disabled for the run. Run 2 and the final run imported copies with successful executions kept (`N8N_SAVE_SUCCESS=1`), only so that n8n's execution list could be photographed. Run 1 used the files unchanged.
 - The **Insights** tiles at the top of n8n's overview stayed at 0. They come from n8n's separate insights aggregation, not from the execution list.
-- ClinicFlow's badge "n8n: base URL configured (connectivity not verified)" only reflects that `N8N_BASE_URL` is set; it was set for the local screenshot. The page's **Failed** and **Dead letter** entries at 14:25 and 14:33 Dubai time are the deliberate contract-stage failures (`VERIFY_TRANSIENT`, `VERIFY_PERMANENT`, `VERIFY_RELEASE`).
+- ClinicFlow's badge "n8n: base URL configured (connectivity not verified)" only reflects that `N8N_BASE_URL` is set; it was set for the local screenshot. Its **Failed** and **Dead letter** entries are the deliberate contract-stage failures (`VERIFY_TRANSIENT`, `VERIFY_PERMANENT`, `VERIFY_RELEASE`).
 
-**Screenshots** (local n8n 2.49.9 and local ClinicFlow, synthetic data):
+**Screenshots** (final run; local n8n 2.49.9 and local ClinicFlow, synthetic data):
 - [`01-n8n-12-workflows-published.png`](screenshots/n8n/01-n8n-12-workflows-published.png): all 12 imported and published.
 - [`02-n8n-executions-scheduled.png`](screenshots/n8n/02-n8n-executions-scheduled.png): successful schedule-triggered executions.
-- [`03-n8n-wf02-claim-execute.png`](screenshots/n8n/03-n8n-wf02-claim-execute.png): WF02 claimed 3 jobs and executed each in ClinicFlow.
+- [`03-n8n-wf02-claim-execute.png`](screenshots/n8n/03-n8n-wf02-claim-execute.png): WF02 claimed jobs and executed each in ClinicFlow.
 - [`04-n8n-wf08-handover-job.png`](screenshots/n8n/04-n8n-wf08-handover-job.png): WF08 executed a handover job.
 - [`05-n8n-wf01-webhook.png`](screenshots/n8n/05-n8n-wf01-webhook.png): WF01 webhook → ClinicFlow.
 - [`06-clinicflow-automations-n8n-history.png`](screenshots/n8n/06-clinicflow-automations-n8n-history.png): the ClinicFlow Automation center, with Nova's job workflows on n8n and the execution history labelled `n8n`.
@@ -274,16 +299,18 @@ n8n shares two secrets with ClinicFlow. Both are stored on Vercel as **Sensitive
 4. Check: an unsigned claim returns 401 and a signed claim returns 200, and the next cron run leaves fresh sandbox-cleanup traffic in the Supabase edge logs.
 5. Rolling back is the same edit in reverse. Never print the values in logs or chat.
 
-**Why dedicated, narrower credentials are recommended first.** This is a proposal only; no code was changed. Today `INTERNAL_API_SECRET` is one key with tenant-wide reach. A connected n8n could:
-- ingest messages into any organization, including a live-AI one, and so spend its budget;
-- claim `N8N` jobs of any organization. A sandbox visitor (owner of their own sandbox) can switch a workflow to n8n.
+**Owner decisions (2026-12-04).**
+- n8n stays **local and free**; it is not connected to the preview.
+- The production `CRON_SECRET` is **never shared with n8n**.
+- No production secret is rotated unnecessarily: neither is rotated now.
 
-A minimal follow-up would add:
+**Before any future hosted connection, dedicated and narrowly scoped credentials come first.** Today `INTERNAL_API_SECRET` is one key with tenant-wide reach. Already done in PR #8: `/api/internal/messages` and `/api/internal/events` refuse live-AI organizations (§3.1), so this key can no longer reach the showcase's budget. Still a proposal, needing its own approval:
 1. a separate `N8N_EXECUTOR_SECRET`, accepted only by `/api/internal/jobs/*`;
-2. an `N8N_ORGANIZATION_IDS` allowlist enforced in `claimJobs` and `/execute`;
-3. a refusal of `/api/internal/messages` for organizations in `LIVE_AI_ORGANIZATION_IDS`.
+2. an `N8N_ORGANIZATION_IDS` allowlist enforced in `claimJobs` and `/execute`, because a sandbox visitor, who owns their own sandbox, can switch a workflow to n8n;
+3. n8n's scheduler-trigger workflows (WF04, WF06, WF09, WF10) **not** imported in a hosted setup: Vercel Cron keeps the scheduler, so `CRON_SECRET` never has to leave Vercel;
+4. only then, a new `INTERNAL_API_SECRET` value for n8n, or none at all if WF01 is not used.
 
-It needs its own approval. Until then, the safest demonstration is the one in §4: local n8n against a local ClinicFlow.
+Until then, the safest demonstration is the one in §4: local n8n against a local ClinicFlow.
 
 ## 6. Scheduled cleanup: proposal for direct evidence (not implemented)
 The first scheduled cleanup (2026-12-04 03:41 UTC) is supported by indirect evidence: Supabase edge logs and the absence of expired sandboxes. See [`hosted-preview-evidence.md`](hosted-preview-evidence.md) §6. Vercel Hobby keeps runtime logs for 1 hour, and the jobs that tick creates are deleted with the sandboxes they belong to. No paid log retention is proposed.
@@ -324,8 +351,8 @@ alter table private.scheduler_runs enable row level security; -- no policies: se
    - set the project budget, alert and allowed models;
    - create the restricted key.
 2. **Key entry** (§2.5): into the secure form for `api.openai.com` in this environment (for the local live checks), and later into Vercel as a Sensitive Production variable. Never in chat.
-3. **Review and merge** the widget-guard PR.
-4. **Register your own account** on the preview, without completing onboarding, and tell Claude, so the showcase organization can be created (§3.2).
-5. **Confirm activation** after the live checks pass (§3.3). Until then live AI stays off.
-6. **Optional, separate decision:** connecting n8n to the preview, which needs the secret rotation in §5 and preferably the narrower credentials first.
-7. **Optional, separate approval:** the scheduler-run migration (§6).
+3. **Approve and merge PR #8** at its final commit.
+4. **Register your own account** on the preview and confirm the email, without creating an organization, and tell Claude (§3.2).
+5. **Approve the conversion run** (§3.2 step 3), after reviewing the filled-in block.
+6. **Confirm activation** after the live checks pass (§3.3). Until then live AI stays off.
+7. **Deferred, by decision:** hosted n8n (dedicated credentials first, §5) and the scheduler-run migration (§6).

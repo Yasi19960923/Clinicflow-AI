@@ -30,7 +30,7 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 
 ## Conversations & AI
 - ✅ Omnichannel inbox, notes, templates, AI drafts, assignment, resolve/reopen, handover lifecycle, ownership lock
-- ✅ Website widget (iframe + embed script, scoped tokens, origin allowlist, rate limits); refused for live-AI organizations, so anonymous visitors cannot spend a live budget
+- ✅ Website widget (iframe + embed script, scoped tokens, origin allowlist, rate limits); refused for live-AI organizations, so anonymous visitors cannot spend a live budget. The machine-ingestion endpoints refuse body-supplied live-AI organization ids too (security review 2026-12-04).
 - ✅ WhatsApp/email/social simulators through the real pipeline
 - ✅ Flow Assistant: safety policy, tools, pending-action confirmation, mock provider; 63/63 evals
 - 🟡 OpenAI Responses API provider + embeddings (not live-tested)
@@ -45,7 +45,7 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 ## Automation & integrations
 - ✅ Outbox, leased job queue, backoff, dead-letter, manual retry, execution history, 15 handlers
 - ✅ Retention purge job
-- ✅ 12 n8n workflows: validated, imported and published in a local n8n 2.49.9, and all 12 executed against a local ClinicFlow (2026-12-04: contract 35/35, n8n 25/25, [`docs/live-ai-and-n8n-verification.md`](docs/live-ai-and-n8n-verification.md) §4)
+- ✅ 12 n8n workflows: validated, imported and published in a local n8n 2.49.9, and all 12 executed against a local ClinicFlow (2026-12-04 final run: contract 35/35, n8n 39/39 with per-workflow execution evidence; cleanup verified under fault injection, [`docs/live-ai-and-n8n-verification.md`](docs/live-ai-and-n8n-verification.md) §4)
 - ✅ WF01 n8n executed end to end against the app with a local demo credential (8/8 checks)
 - ✅ n8n schedule profiles (standard/preview/minimal) with executions-per-month budget check
 - ✅ Authoritative executor policy: scheduler-trigger (WF04/06/09/10, retention) and inbound-webhook (WF01) workflows are built-in only (API guard, DB trigger, enqueue stamping, UI); n8n executor only for WF02/03/05/07/08/11/12
@@ -82,8 +82,8 @@ Open items:
 4. 🟡 Move `vector`, `btree_gist` and `pg_trgm` out of `public` (Supabase advisor WARN).
 5. ⬜ Live AI. Readiness is recorded in [`docs/live-ai-and-n8n-verification.md`](docs/live-ai-and-n8n-verification.md). Verified so far: pricing, the offline spend controls, mock evals 63/63, and production sandboxes on the mock. Still blocked on the owner's manual steps:
    - the OpenAI key;
-   - merging the widget guard;
-   - registering the owner's account for the private showcase organization;
+   - merging PR #8 (widget and machine-endpoint guards);
+   - registering the owner's account, then approving the rehearsed showcase conversion (`scripts/sql/showcase-conversion.sql`);
    - explicit activation.
-6. ⬜ n8n against the hosted preview: needs rotation of `INTERNAL_API_SECRET` and `CRON_SECRET` (§5 of that document), preferably with narrower n8n credentials first. Separate decision.
-7. ⬜ Direct scheduler-run evidence: `private.scheduler_runs` proposal (§6). Needs separate approval for a migration.
+6. ⏸ n8n against the hosted preview: deferred by decision (n8n stays local and free; the production `CRON_SECRET` is never shared with n8n). A future connection needs dedicated, narrowly scoped credentials first (§5 of that document).
+7. ⏸ Direct scheduler-run evidence: `private.scheduler_runs` proposal (§6), deferred by decision; needs separate approval for a migration.

@@ -12,6 +12,13 @@
  *             API and the WF01 webhook, and waits for n8n's own schedule triggers to claim and execute every job.
  *             WF04/WF10 scheduler ticks are awaited too. While `<OUT>/n8n-ui-ready.flag` exists n8n stays up (for
  *             screenshots, max 15 min); delete the flag to finish. Execution summary → <OUT>/n8n-executions.json.
+ *             Every one of the 12 workflows must then show a successful, finished execution in n8n's own execution
+ *             log inside the run window, with no failed, crashed, unfinished or over-deadline execution
+ *             (scripts/n8n-verify-evidence.mjs); a workflow with no execution fails the stage.
+ *
+ * Cleanup is unconditional: n8n runs as its own process group and is stopped (and awaited) in `finally`, on SIGINT /
+ * SIGTERM, after a startup timeout or any exception; every workflow imported by this run is then unpublished and the
+ * stage fails unless no process of the group is left and none of the imported workflows is still published.
  *
  * LOCAL DATABASE ONLY: the n8n stage moves one future Nova appointment into the past (a no-show needs a past start
  * time and the seed has none). The script refuses a non-local DATABASE_URL. Run `pnpm db:reset` first.
@@ -25,14 +32,18 @@
  *   OUT                        evidence folder (results.json, state.json, n8n-executions.json)
  *
  *   N8N_SAVE_SUCCESS=1         keep successful executions in the imported copies (evidence screenshots only)
+ *   N8N_START_TIMEOUT_MS       n8n startup deadline (default 180000); N8N_EXECUTION_WAIT_MS execution deadline
+ *                              for the scheduled/webhook workflows (default 660000)
+ *   N8N_VERIFY_FAULT=after-start  test hook: throw right after n8n is up, to prove the cleanup path
  *
  * Usage: node scripts/n8n-e2e-verify.mjs contract && node scripts/n8n-e2e-verify.mjs n8n
  */
 import { createRequire } from "node:module";
-import { spawn, execFileSync } from "node:child_process";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { LIVE_WORKFLOW_FILES, WORKFLOW_FILES, evaluateWorkflowExecutions, finalVerdict, workflowCheckName } from "./n8n-verify-evidence.mjs";
+import { runProcessGroup, startProcessGroup, stopProcessGroup } from "./n8n-process.mjs";
 
 const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const req = createRequire(path.join(REPO, "package.json"));
@@ -90,11 +101,60 @@ const n8nEnv = () => ({
   ...process.env, N8N_PORT: String(PORT), N8N_LISTEN_ADDRESS: "0.0.0.0", N8N_DIAGNOSTICS_ENABLED: "false", N8N_PERSONALIZATION_ENABLED: "false",
   N8N_SECURE_COOKIE: "false", NODE_FUNCTION_ALLOW_BUILTIN: "crypto", N8N_BLOCK_ENV_ACCESS_IN_NODE: "false", N8N_ENCRYPTION_KEY: secrets.N8N_ENCRYPTION_KEY,
   GENERIC_TIMEZONE: "UTC", CLINICFLOW_BASE_URL: BASE, CLINICFLOW_INTERNAL_API_SECRET: secrets.INTERNAL_API_SECRET, CLINICFLOW_CRON_SECRET: secrets.CRON_SECRET,
+  // Keep every execution row (including the soft-deleted rows of "saveDataSuccessExecution: none") until the
+  // evidence has been read; the data folder is throwaway.
+  EXECUTIONS_DATA_PRUNE: "false",
 });
-const n8n = (...args) => {
-  try { return execFileSync(N8N_BIN, args, { env: n8nEnv(), stdio: ["ignore", "pipe", "pipe"], timeout: 300_000 }).toString(); }
-  catch (err) { throw new Error(`n8n ${args[0]} failed (exit ${err.status ?? "?"}):\n${`${err.stdout ?? ""}${err.stderr ?? ""}`.trim().split("\n").slice(-8).join("\n")}`); }
+// Each CLI call runs in its own process group and is stopped (with anything it spawned) on timeout.
+const n8n = async (...args) => {
+  try { return await runProcessGroup(N8N_BIN, args, { env: n8nEnv(), timeoutMs: 300_000 }); }
+  catch (err) { throw new Error(`n8n ${args[0]} failed: ${err.message}\n${String(err.output ?? "").trim().split("\n").slice(-8).join("\n")}`); }
 };
+const n8nDbPath = () => path.join(process.env.N8N_USER_FOLDER ?? "", ".n8n", "database.sqlite");
+const withN8nDb = async (fn) => { const sqlite = await import("node:sqlite"); const db = new sqlite.DatabaseSync(n8nDbPath(), { readOnly: true }); try { return fn(db); } finally { db.close(); } };
+const readExecutions = (ids) => { const known = ids.filter(Boolean); return known.length ? withN8nDb((db) => db.prepare(`select workflowId, mode, status, finished, startedAt, stoppedAt from execution_entity where workflowId in (${known.map(() => "?").join(",")})`).all(...known)) : []; };
+
+// ---------- unconditional cleanup ----------
+let server = null; // the `n8n start` process group, while running
+const importedIds = []; // workflows imported (and possibly published) by THIS run
+async function stopServer() {
+  if (!server) return;
+  const child = server; server = null;
+  const r = await stopProcessGroup(child, { graceMs: 45_000, killMs: 10_000 });
+  check("n8n process group stopped (no leftover processes)", r.stopped, r.stopped ? (r.forced ? "stopped with SIGKILL after the grace period" : "graceful shutdown") : `still running: ${r.remaining.join(",")}`);
+}
+async function cleanup() {
+  await stopServer();
+  if (importedIds.length) {
+    const failed = [];
+    for (const id of importedIds) { try { await n8n("unpublish:workflow", `--id=${id}`); } catch { failed.push(id); } }
+    let published = [];
+    try { published = await withN8nDb((db) => db.prepare(`select id from workflow_entity where id in (${importedIds.map(() => "?").join(",")}) and (active = 1 or activeVersionId is not null)`).all(...importedIds).map((r) => r.id)); }
+    catch (err) { published = [`unreadable: ${err.message}`]; }
+    check("imported test workflows unpublished (no active schedules left)", failed.length === 0 && published.length === 0, failed.length || published.length ? `unpublish failed: ${failed.join(",") || "-"}; still published: ${published.join(",") || "-"}` : `${importedIds.length} unpublished`);
+  }
+  for (const f of ["n8n-ready.flag", "n8n-ui-ready.flag"]) rmSync(path.join(OUT, f), { force: true });
+  rmSync(path.join(OUT, "import"), { recursive: true, force: true }); // holds the generated WF01 test credential
+}
+const REQUIRED = { contract: [], n8n: [...WORKFLOW_FILES.map(workflowCheckName), "n8n process group stopped (no leftover processes)", "imported test workflows unpublished (no active schedules left)"] };
+let finishing = null;
+function finish(exitCodeIfOk = 0) {
+  finishing ??= (async () => {
+    try { await cleanup(); } catch (err) { check("cleanup", false, err instanceof Error ? err.message : String(err)); }
+    await sql.end({ timeout: 5 }).catch(() => {});
+    const verdict = finalVerdict(results, REQUIRED[stage] ?? []);
+    for (const name of verdict.missing) check(name, false, "required check never ran (stage aborted before it)");
+    let prior = [];
+    try { prior = JSON.parse(readFileSync(path.join(OUT, "results.json"), "utf8")); } catch {}
+    writeFileSync(path.join(OUT, "results.json"), JSON.stringify([...prior.filter((r) => r.stage !== stage), ...results], null, 2));
+    const failed = results.filter((r) => !r.ok);
+    console.log(`\n[${stage}] ${results.length - failed.length}/${results.length} checks passed${verdict.ok ? "" : " — STAGE FAILED"}`);
+    process.exit(verdict.ok ? exitCodeIfOk : 1);
+  })();
+  return finishing;
+}
+for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.once(sig, () => { check(`stage ${stage} interrupted`, false, sig); void finish(1); });
+if (!REQUIRED[stage]) throw new Error(`Unknown stage "${stage}" (expected "contract" or "n8n")`);
 
 const state = (() => { try { return JSON.parse(readFileSync(path.join(OUT, "state.json"), "utf8")); } catch { return {}; } })();
 const saveState = () => writeFileSync(path.join(OUT, "state.json"), JSON.stringify(state, null, 2));
@@ -197,7 +257,7 @@ try {
     const headerName = "x-clinicflow-n8n-key";
     const headerValue = randomBytes(24).toString("base64url");
     writeFileSync(path.join(tmp, "cred.json"), JSON.stringify([{ id: credId, name: "ClinicFlow WF01 header (local test)", type: "httpHeaderAuth", data: { name: headerName, value: headerValue } }]));
-    n8n("import:credentials", `--input=${path.join(tmp, "cred.json")}`);
+    await n8n("import:credentials", `--input=${path.join(tmp, "cred.json")}`);
     const wfDir = path.join(REPO, "n8n/workflows");
     const files = readdirSync(wfDir).filter((f) => f.endsWith(".json")).sort();
     state.n8nWorkflows = {};
@@ -209,22 +269,29 @@ try {
       if (process.env.N8N_SAVE_SUCCESS === "1") wf.settings = { ...wf.settings, saveDataSuccessExecution: "all" };
       for (const node of wf.nodes) if (node.type === "n8n-nodes-base.webhook") node.credentials = { httpHeaderAuth: { id: credId, name: "ClinicFlow WF01 header (local test)" } };
       writeFileSync(path.join(tmp, f), JSON.stringify(wf));
-      n8n("import:workflow", `--input=${path.join(tmp, f)}`);
-      n8n("publish:workflow", `--id=${wf.id}`);
+      importedIds.push(wf.id); // registered before import, so a failure part-way still gets unpublished
+      await n8n("import:workflow", `--input=${path.join(tmp, f)}`);
+      await n8n("publish:workflow", `--id=${wf.id}`);
       state.n8nWorkflows[f] = wf.id;
     }
-    check("all 12 workflow definitions imported and published", Object.keys(state.n8nWorkflows).length === 12, Object.keys(state.n8nWorkflows).length + " workflows");
+    const importedFiles = Object.keys(state.n8nWorkflows).sort();
+    check("all 12 workflow definitions imported and published", importedFiles.join() === [...WORKFLOW_FILES].sort().join(), `${importedFiles.length} workflows`);
     saveState();
 
-    const server = spawn(N8N_BIN, ["start"], { env: n8nEnv(), stdio: ["ignore", "pipe", "pipe"] });
+    const serverStartedAt = new Date(Date.now() - 1000);
+    server = startProcessGroup(N8N_BIN, ["start"], { env: n8nEnv(), stdio: ["ignore", "pipe", "pipe"] });
+    state.n8nPid = server.pid; saveState();
     let log = "";
     server.stdout.on("data", (d) => { log += d; }); server.stderr.on("data", (d) => { log += d; });
-    const deadline = Date.now() + 180_000;
+    const startup = server;
+    const deadline = Date.now() + Number(process.env.N8N_START_TIMEOUT_MS ?? 180_000);
     for (;;) {
+      if (startup.exitCode !== null || startup.signalCode !== null) throw new Error(`n8n exited during startup (${startup.exitCode ?? startup.signalCode}):\n${log.slice(-2000)}`);
       try { if ((await fetch(`${N8N_URL}/healthz`)).ok && /Editor is now accessible|n8n ready/i.test(log)) break; } catch {}
-      if (Date.now() > deadline) throw new Error(`n8n did not start:\n${log.slice(-2000)}`);
+      if (Date.now() > deadline) throw new Error(`n8n did not start within the startup deadline:\n${log.slice(-2000)}`);
       await sleep(1000);
     }
+    if (process.env.N8N_VERIFY_FAULT === "after-start") throw new Error("injected fault after n8n start (N8N_VERIFY_FAULT=after-start)");
     const hook = `${N8N_URL}/webhook/clinicflow-incoming-message`;
     for (;;) {
       const probe = await fetch(hook, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
@@ -306,16 +373,14 @@ try {
     state.crescentJobStatusBeforeBuiltIn = cj; saveState();
     check("Crescent (built-in) job was never claimed by n8n", cj.executor === "BUILT_IN" && (cj.status === "PENDING" || cj.status === "SUCCEEDED"), `${cj.executor}/${cj.status}`);
 
-    // Wait for scheduler-trigger workflows WF04 (*/5) and WF10 (*/10) to fire at least once.
-    const sqlite = await import("node:sqlite");
-    const n8nDb = () => new sqlite.DatabaseSync(path.join(process.env.N8N_USER_FOLDER, ".n8n", "database.sqlite"), { readOnly: true });
-    const until2 = Date.now() + 11 * 60_000;
-    const wanted = [state.n8nWorkflows["04-appointment-reminder.json"], state.n8nWorkflows["10-integration-failure-recovery.json"]];
+    // Wait until every workflow that runs on its own inside n8n (schedule triggers incl. WF04 */5 and WF10 */10, and the
+    // WF01 webhook) has a successful finished execution, or the execution deadline passes. The verdict is taken below.
+    const liveIds = Object.fromEntries(LIVE_WORKFLOW_FILES.map((f) => [f, state.n8nWorkflows[f]]));
+    const until2 = Date.now() + Number(process.env.N8N_EXECUTION_WAIT_MS ?? 11 * 60_000);
     for (;;) {
-      const db = n8nDb();
-      const rows = db.prepare(`select distinct workflowId from execution_entity where workflowId in (${wanted.map(() => "?").join(",")})`).all(...wanted);
-      db.close();
-      if (rows.length === wanted.length || Date.now() > until2) break;
+      const rows = await readExecutions(Object.values(liveIds));
+      const pendingLive = evaluateWorkflowExecutions({ workflowIds: liveIds, executions: rows, since: serverStartedAt, files: LIVE_WORKFLOW_FILES }).filter((r) => r.successes === 0);
+      if (!pendingLive.length || Date.now() > until2) break;
       await sleep(15_000);
     }
     // n8n's WF04/WF10 scheduler ticks run the BUILT_IN worker: Crescent's jobs must have run there, never on n8n.
@@ -331,32 +396,24 @@ try {
       try { readFileSync(path.join(OUT, "n8n-ui-ready.flag")); } catch { break; }
       await sleep(3000);
     }
-    server.kill("SIGTERM");
-    await sleep(4000);
+    await stopServer();
     // WF06 (hourly) and WF09 (daily 03:00) rarely fire inside the test window: run each once through the n8n CLI.
     for (const f of ["06-lead-follow-up.json", "09-daily-operations-summary.json"]) {
       let ok = false; let detail = "";
-      try { const outp = n8n("execute", `--id=${state.n8nWorkflows[f]}`).trim(); ok = /"status":\s*"success",\s*"finished":\s*true\s*}$/.test(outp); detail = `lastNodeExecuted=${/"lastNodeExecuted":\s*"([^"]+)"/.exec(outp)?.[1] ?? "?"}`; }
+      try { const outp = (await n8n("execute", `--id=${state.n8nWorkflows[f]}`)).trim(); ok = /"status":\s*"success",\s*"finished":\s*true\s*}$/.test(outp); detail = `lastNodeExecuted=${/"lastNodeExecuted":\s*"([^"]+)"/.exec(outp)?.[1] ?? "?"}`; }
       catch (err) { detail = err instanceof Error ? err.message.split("\n")[0] : String(err); }
       check(`${f} executed once via n8n CLI (scheduler tick)`, ok, detail.slice(0, 120));
     }
-    for (const id of Object.values(state.n8nWorkflows)) { try { n8n("unpublish:workflow", `--id=${id}`); } catch {} }
 
-    const db = n8nDb();
-    // Includes soft-deleted rows: n8n marks successful runs of "saveDataSuccessExecution: none" workflows for deletion.
-    const summary = db.prepare(`select w.name as workflow, e.mode, e.status, count(*) as n, min(e.startedAt) as first, max(e.stoppedAt) as last from execution_entity e join workflow_entity w on w.id = e.workflowId group by w.name, e.mode, e.status order by w.name`).all();
-    db.close();
+    // Verdict per workflow from n8n's own execution log (soft-deleted rows of "saveDataSuccessExecution: none" included).
+    const evaluated = evaluateWorkflowExecutions({ workflowIds: state.n8nWorkflows, executions: await readExecutions(Object.values(state.n8nWorkflows)), since: serverStartedAt });
+    for (const r of evaluated) check(r.name, r.ok, r.detail);
+    const summary = await withN8nDb((db) => db.prepare(`select w.name as workflow, e.mode, e.status, count(*) as n, min(e.startedAt) as first, max(e.stoppedAt) as last from execution_entity e join workflow_entity w on w.id = e.workflowId group by w.name, e.mode, e.status order by w.name`).all());
     writeFileSync(path.join(OUT, "n8n-executions.json"), JSON.stringify(summary, null, 2));
     console.log(JSON.stringify(summary, null, 2));
   }
 } catch (err) {
   check(`stage ${stage}`, false, err instanceof Error ? err.message : String(err));
 } finally {
-  await sql.end();
-  let prior = [];
-  try { prior = JSON.parse(readFileSync(path.join(OUT, "results.json"), "utf8")); } catch {}
-  writeFileSync(path.join(OUT, "results.json"), JSON.stringify([...prior.filter((r) => r.stage !== stage), ...results], null, 2));
-  const failed = results.filter((r) => !r.ok);
-  console.log(`\n[${stage}] ${results.length - failed.length}/${results.length} checks passed`);
-  process.exit(failed.length ? 1 : 0);
+  await finish(0);
 }

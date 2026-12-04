@@ -141,7 +141,7 @@
     "stage": "contract",
     "name": "claim never returns another tenant's built-in job",
     "ok": true,
-    "detail": "1579698c-1608-423a-ae5a-de366b977a24"
+    "detail": "298e5959-3f59-40cc-8266-5fc30f49a8a6"
   },
   {
     "stage": "contract",
@@ -189,7 +189,7 @@
     "stage": "contract",
     "name": "retryable failure → FAILED with backoff",
     "ok": true,
-    "detail": "state=FAILED attempts=1 next run in ~28s"
+    "detail": "state=FAILED attempts=1 next run in ~36s"
   },
   {
     "stage": "contract",
@@ -315,7 +315,7 @@
     "stage": "n8n",
     "name": "n8n executed knowledge_index",
     "ok": true,
-    "detail": "wf12_knowledge_sync SUCCEEDED attempts=2"
+    "detail": "wf12_knowledge_sync SUCCEEDED attempts=1"
   },
   {
     "stage": "n8n",
@@ -327,13 +327,13 @@
     "stage": "n8n",
     "name": "every n8n-owned job ran only under the N8N executor",
     "ok": true,
-    "detail": "15 execution records"
+    "detail": "13 execution records"
   },
   {
     "stage": "n8n",
     "name": "Crescent (built-in) job was never claimed by n8n",
     "ok": true,
-    "detail": "BUILT_IN/SUCCEEDED"
+    "detail": "BUILT_IN/PENDING"
   },
   {
     "stage": "n8n",
@@ -349,6 +349,12 @@
   },
   {
     "stage": "n8n",
+    "name": "n8n process group stopped (no leftover processes)",
+    "ok": true,
+    "detail": "graceful shutdown"
+  },
+  {
+    "stage": "n8n",
     "name": "06-lead-follow-up.json executed once via n8n CLI (scheduler tick)",
     "ok": true,
     "detail": "lastNodeExecuted=Done"
@@ -358,5 +364,83 @@
     "name": "09-daily-operations-summary.json executed once via n8n CLI (scheduler tick)",
     "ok": true,
     "detail": "lastNodeExecuted=Done"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 01 (incoming-whatsapp-message): successful completed execution",
+    "ok": true,
+    "detail": "3 successful webhook execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 02 (website-lead-capture): successful completed execution",
+    "ok": true,
+    "detail": "10 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 03 (appointment-booking-confirmation): successful completed execution",
+    "ok": true,
+    "detail": "10 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 04 (appointment-reminder): successful completed execution",
+    "ok": true,
+    "detail": "2 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 05 (appointment-rescheduling): successful completed execution",
+    "ok": true,
+    "detail": "10 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 06 (lead-follow-up): successful completed execution",
+    "ok": true,
+    "detail": "1 successful cli/trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 07 (no-show-recovery): successful completed execution",
+    "ok": true,
+    "detail": "10 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 08 (ai-human-handover): successful completed execution",
+    "ok": true,
+    "detail": "10 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 09 (daily-operations-summary): successful completed execution",
+    "ok": true,
+    "detail": "1 successful cli/trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 10 (integration-failure-recovery): successful completed execution",
+    "ok": true,
+    "detail": "1 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 11 (contact-opt-out): successful completed execution",
+    "ok": true,
+    "detail": "10 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 12 (knowledge-base-sync): successful completed execution",
+    "ok": true,
+    "detail": "10 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "imported test workflows unpublished (no active schedules left)",
+    "ok": true,
+    "detail": "12 unpublished"
   }
 ]
