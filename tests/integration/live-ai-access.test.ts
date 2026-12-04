@@ -10,6 +10,8 @@ import { liveAccessFor } from "@/features/ai-agent/live-access";
 import { getAgentProvider, runAgentTurn } from "@/features/ai-agent/agent";
 import { getEmbeddingProvider } from "@/features/knowledge-base/openai-embeddings";
 import { createDemoWorkspace } from "@/features/demo/session";
+import { createWidgetSession, resolveWidgetSession } from "@/features/conversations/widget";
+import { NextRequest } from "next/server";
 import { orgBySlug, userByEmail } from "../support/fixtures";
 
 const saved = { key: process.env.OPENAI_API_KEY, ids: process.env.LIVE_AI_ORGANIZATION_IDS };
@@ -63,6 +65,34 @@ describe("live AI access with an API key configured", () => {
     expect(r.outcome).toBe("REPLIED");
     const [n] = await withService((tx) => tx<{ n: number }[]>`select count(*)::int as n from private.ai_spend_reservations where organization_id = ${demo}`);
     expect(n!.n).toBe(0);
+  });
+});
+
+describe("anonymous website widget and live-AI organizations", () => {
+  const widgetRequest = (token: string) => new NextRequest("http://localhost/api/chat/message", { method: "POST", headers: { authorization: `Bearer ${token}` } });
+
+  it("refuses to open an anonymous chat with a live-AI organization, with the same answer as an unknown clinic", async () => {
+    await expect(createWidgetSession("nova-aesthetic-clinic", "en", null)).rejects.toMatchObject({ code: "NOT_FOUND", message: "Clinic not found." });
+    await expect(createWidgetSession("no-such-clinic", "en", null)).rejects.toMatchObject({ code: "NOT_FOUND", message: "Clinic not found." });
+    const [n] = await withService((tx) => tx<{ n: number }[]>`select count(*)::int as n from widget_sessions where organization_id = ${nova}`);
+    expect(n!.n).toBe(0);
+  });
+
+  it("still serves organizations that are not live (they stay on the mock)", async () => {
+    const s = await createWidgetSession("crescent-dental-studio", "en", null);
+    expect((await resolveWidgetSession(widgetRequest(s.token))).organization_id).toBe(crescent);
+  });
+
+  it("stops a chat session opened before its organization was authorized for live AI", async () => {
+    const s = await createWidgetSession("crescent-dental-studio", "en", null);
+    process.env.LIVE_AI_ORGANIZATION_IDS = `${nova},${crescent}`;
+    resetEnvCache();
+    try {
+      await expect(resolveWidgetSession(widgetRequest(s.token))).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    } finally {
+      process.env.LIVE_AI_ORGANIZATION_IDS = `${nova},${demo}`;
+      resetEnvCache();
+    }
   });
 });
 

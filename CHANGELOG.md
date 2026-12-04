@@ -2,6 +2,23 @@
 
 All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Dubai.
 
+## [Unreleased] — live AI showcase guard and n8n verification
+### Security
+- The anonymous website chat widget is refused for organizations listed in `LIVE_AI_ORGANIZATION_IDS`. Before this, `/api/chat/session` accepted any non-demo organization by slug (slugs and the `Origin` header are not secrets), so an anonymous visitor could have consumed a live organization's AI budget once live AI is enabled.
+  - Opening a session answers `404 Clinic not found`, the same answer as for an unknown clinic.
+  - A chat session opened before the organization was authorized stops working (`401`).
+  - Implemented in `features/conversations/widget.ts`; tested by three new cases in `tests/integration/live-ai-access.test.ts`.
+  - Live AI was never enabled on the preview, so this gap was never exploitable there.
+### Added
+- `scripts/n8n-e2e-verify.mjs`: local, isolated verification of all 12 n8n workflows against a local ClinicFlow. It covers machine authentication, executor ownership, the claim/execute/complete contract, retries, dead-letter, idempotency, duplicate delivery, tenant isolation, and real n8n-triggered executions. It refuses a non-local database.
+- `docs/live-ai-and-n8n-verification.md`: what was verified on 2026-12-04, plus:
+  - OpenAI dashboard and key-handling steps;
+  - the private showcase-organization design;
+  - the n8n results;
+  - the plan for rotating the two machine secrets;
+  - a scheduler-run record proposal (not implemented);
+  - the owner's remaining manual steps.
+
 ## [Unreleased] — authoritative automation executors
 ### Fixed
 - A workflow whose n8n counterpart never claims jobs could be switched to the `N8N` executor, which left its jobs `PENDING` forever. `N8N` is now allowed only for the job-claiming workflows (WF02, WF03, WF05, WF07, WF08, WF11, WF12). The scheduler-trigger workflows (WF04, WF06, WF09, WF10, internal `system_retention`) and the inbound-webhook workflow WF01 are built-in only.

@@ -41,7 +41,7 @@ This page lists what ClinicFlow AI actually demonstrates and how each item was v
 | Mock provider for every public visitor | ✅ Live | Live QA #19: `aiProvider=mock`, provider badge on the AI agent page |
 | OpenAI Responses API provider and embeddings (`gpt-5.4-mini`, `text-embedding-3-small`) | ⚪ | `features/ai-agent/providers/openai.ts`. No API key configured; never run against OpenAI |
 | Spend control: atomic worst-case reservation against a daily cap; unpriced or deprecated models refused | ✅ Tested (fake provider) · ⚪ live | `tests/integration/ai-spend-*.test.ts`, `tests/unit/ai-budget.test.ts` |
-| Live-AI allowlist gate (never for demo sandboxes) | ✅ Tested | `tests/unit/live-access.test.ts`, `tests/integration/live-ai-access.test.ts` |
+| Live-AI allowlist gate (never for demo sandboxes; anonymous website widget refused for live organizations) | ✅ Tested | `tests/unit/live-access.test.ts`, `tests/integration/live-ai-access.test.ts` |
 
 ## Automation
 | Capability | Status | Evidence |
@@ -49,7 +49,7 @@ This page lists what ClinicFlow AI actually demonstrates and how each item was v
 | Transactional outbox and durable job queue (SKIP LOCKED, leases, backoff with jitter, dead-letter, manual retry) | ✅ Live · ✅ Tested | Live QA #11: reminder SUCCEEDED; injected failure retried to SUCCEEDED |
 | 12 workflows (confirmation, reminders, follow-ups, no-show, failure recovery, daily summary…) on the built-in executor | ✅ Live (on demand) · ✅ Tested | Automations page, screenshot `11-automations.png` |
 | Scheduled daily scheduler tick (Vercel Cron, `CRON_SECRET`) | Strong indirect evidence of the first run: expired sandboxes were cleaned at 03:41 UTC on 2026-12-04 without a sandbox launch. The cron request log was not retained. | [`hosted-preview-evidence.md`](hosted-preview-evidence.md) §6. Expired sandboxes are also cleaned on every new sandbox (verified) |
-| 12 importable n8n workflows calling signed internal APIs | ✅ Verified against a local n8n 2.49.9 · not hosted | [`n8n/README.md`](../n8n/README.md) |
+| 12 importable n8n workflows calling signed internal APIs | ✅ All 12 executed by a local n8n 2.49.9 against a local ClinicFlow (2026-12-04) · not hosted | [`live-ai-and-n8n-verification.md`](live-ai-and-n8n-verification.md) §4, [`n8n/README.md`](../n8n/README.md) |
 
 ## Channels and integrations
 | Integration | Status on the preview | Notes |
