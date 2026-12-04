@@ -56,6 +56,19 @@ export async function stopProcessGroup(child, { graceMs = 30_000, killMs = 10_00
   return { stopped, forced: true, remaining: liveGroupMembers(pgid) };
 }
 
+const pendingStops = new WeakMap();
+/**
+ * stopProcessGroup, shared per child: every caller (e.g. the stage's own shutdown and a signal-triggered cleanup that
+ * arrives meanwhile) awaits the same shutdown, including its SIGKILL escalation, instead of treating a shutdown that is
+ * still in progress as done. The first caller's options apply.
+ */
+export function stopProcessGroupOnce(child, options) {
+  if (!child) return stopProcessGroup(child, options);
+  let pending = pendingStops.get(child);
+  if (!pending) { pending = stopProcessGroup(child, options); pendingStops.set(child, pending); }
+  return pending;
+}
+
 /**
  * Runs a short-lived command in its own process group, collecting output. On timeout the whole group is stopped and
  * the promise rejects; the group is always gone when this settles. With `track` (a Set), the running child is in the

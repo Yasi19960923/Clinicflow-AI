@@ -43,7 +43,7 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { LIVE_WORKFLOW_FILES, WORKFLOW_FILES, evaluateWorkflowExecutions, finalVerdict, workflowCheckName } from "./n8n-verify-evidence.mjs";
-import { runProcessGroup, startProcessGroup, stopProcessGroup } from "./n8n-process.mjs";
+import { runProcessGroup, startProcessGroup, stopProcessGroup, stopProcessGroupOnce } from "./n8n-process.mjs";
 
 const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const req = createRequire(path.join(REPO, "package.json"));
@@ -122,11 +122,15 @@ const readExecutions = (ids) => { const known = ids.filter(Boolean); return know
 // ---------- unconditional cleanup ----------
 let server = null; // the `n8n start` process group, while running
 const importedIds = []; // workflows imported (and possibly published) by THIS run
-async function stopServer() {
-  if (!server) return;
-  const child = server; server = null;
-  const r = await stopProcessGroup(child, { graceMs: 45_000, killMs: 10_000 });
-  check("n8n process group stopped (no leftover processes)", r.stopped, r.stopped ? (r.forced ? "stopped with SIGKILL after the grace period" : "graceful shutdown") : `still running: ${r.remaining.join(",")}`);
+// One shared shutdown: a signal that arrives while the stage is already stopping n8n makes cleanup await that same
+// shutdown (and its SIGKILL escalation) instead of treating the pending stop as done. The check is recorded once.
+let serverStop = null;
+function stopServer() {
+  if (!server) return Promise.resolve();
+  serverStop ??= stopProcessGroupOnce(server, { graceMs: 45_000, killMs: 10_000 }).then((r) => {
+    check("n8n process group stopped (no leftover processes)", r.stopped, r.stopped ? (r.forced ? "stopped with SIGKILL after the grace period" : "graceful shutdown") : `still running: ${r.remaining.join(",")}`);
+  });
+  return serverStop;
 }
 async function stopCliGroups() {
   const groups = [...cliGroups];

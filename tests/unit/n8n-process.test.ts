@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { liveGroupMembers, runProcessGroup, startProcessGroup, stopProcessGroup } from "../../scripts/n8n-process.mjs";
+import { liveGroupMembers, runProcessGroup, startProcessGroup, stopProcessGroup, stopProcessGroupOnce } from "../../scripts/n8n-process.mjs";
 
 // Real processes: a stand-in for `n8n start` that spawns a long-lived subprocess (like n8n's task runner) and reports
 // both pids, optionally ignoring SIGTERM (a hung shutdown). `childIgnoresTerm` alone models a leader that exits on
@@ -65,6 +65,16 @@ describe("n8n process-group lifecycle", () => {
     }
     // ~30 ticks fit in the grace period when the wait yields; a busy loop after the leader's exit allows none.
     expect(ticks).toBeGreaterThanOrEqual(10);
+    expect(alive(pids.child)).toBe(false);
+  });
+
+  it("a second stop while the first is still pending waits for that same shutdown (signal during shutdown)", async () => {
+    const { p, pids } = await startTree(true); // ignores SIGTERM: only the SIGKILL after the grace period stops it
+    const first = stopProcessGroupOnce(p, { graceMs: 500, killMs: 5_000 });
+    const second = stopProcessGroupOnce(p, { graceMs: 500, killMs: 5_000 }); // e.g. cleanup on SIGINT
+    expect(second).toBe(first);
+    expect(await second).toMatchObject({ stopped: true, forced: true, remaining: [] });
+    expect(alive(pids.parent)).toBe(false);
     expect(alive(pids.child)).toBe(false);
   });
 
