@@ -6,4 +6,4 @@ export declare function stopProcessGroup(
   child: ChildProcess | null | undefined,
   options?: { graceMs?: number; killMs?: number },
 ): Promise<{ stopped: boolean; forced: boolean; remaining: number[] }>;
-export declare function runProcessGroup(bin: string, args: string[], options?: { env?: NodeJS.ProcessEnv; timeoutMs?: number; stopGraceMs?: number }): Promise<string>;
+export declare function runProcessGroup(bin: string, args: string[], options?: { env?: NodeJS.ProcessEnv; timeoutMs?: number; stopGraceMs?: number; track?: Set<ChildProcess> }): Promise<string>;

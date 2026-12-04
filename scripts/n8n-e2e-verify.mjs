@@ -105,11 +105,16 @@ const n8nEnv = () => ({
   // evidence has been read; the data folder is throwaway.
   EXECUTIONS_DATA_PRUNE: "false",
 });
-// Each CLI call runs in its own process group and is stopped (with anything it spawned) on timeout.
-const n8n = async (...args) => {
-  try { return await runProcessGroup(N8N_BIN, args, { env: n8nEnv(), timeoutMs: 300_000 }); }
+// Each CLI call runs in its own process group and is stopped (with anything it spawned) on timeout. Running groups are
+// tracked so cleanup can stop them too (a signal can arrive mid-import or mid-execute). Once cleanup has started, the
+// stage may start no further CLI call, so nothing is imported or published while cleanup unpublishes.
+const cliGroups = new Set();
+let cleaningUp = false;
+const runN8n = async (args) => {
+  try { return await runProcessGroup(N8N_BIN, args, { env: n8nEnv(), timeoutMs: 300_000, track: cliGroups }); }
   catch (err) { throw new Error(`n8n ${args[0]} failed: ${err.message}\n${String(err.output ?? "").trim().split("\n").slice(-8).join("\n")}`); }
 };
+const n8n = (...args) => (cleaningUp ? Promise.reject(new Error(`n8n ${args[0]} not started: cleanup is running`)) : runN8n(args));
 const n8nDbPath = () => path.join(process.env.N8N_USER_FOLDER ?? "", ".n8n", "database.sqlite");
 const withN8nDb = async (fn) => { const sqlite = await import("node:sqlite"); const db = new sqlite.DatabaseSync(n8nDbPath(), { readOnly: true }); try { return fn(db); } finally { db.close(); } };
 const readExecutions = (ids) => { const known = ids.filter(Boolean); return known.length ? withN8nDb((db) => db.prepare(`select workflowId, mode, status, finished, startedAt, stoppedAt from execution_entity where workflowId in (${known.map(() => "?").join(",")})`).all(...known)) : []; };
@@ -123,11 +128,19 @@ async function stopServer() {
   const r = await stopProcessGroup(child, { graceMs: 45_000, killMs: 10_000 });
   check("n8n process group stopped (no leftover processes)", r.stopped, r.stopped ? (r.forced ? "stopped with SIGKILL after the grace period" : "graceful shutdown") : `still running: ${r.remaining.join(",")}`);
 }
+async function stopCliGroups() {
+  const groups = [...cliGroups];
+  const stopped = await Promise.all(groups.map((c) => stopProcessGroup(c, { graceMs: 10_000, killMs: 10_000 })));
+  const left = stopped.flatMap((r) => r.remaining);
+  check("n8n CLI process groups stopped (no leftover processes)", stopped.every((r) => r.stopped), left.length ? `still running: ${left.join(",")}` : groups.length ? `${groups.length} in-flight CLI command(s) stopped` : "none in flight");
+}
 async function cleanup() {
+  cleaningUp = true;
   await stopServer();
+  await stopCliGroups();
   if (importedIds.length) {
     const failed = [];
-    for (const id of importedIds) { try { await n8n("unpublish:workflow", `--id=${id}`); } catch { failed.push(id); } }
+    for (const id of importedIds) { try { await runN8n(["unpublish:workflow", `--id=${id}`]); } catch { failed.push(id); } }
     let published = [];
     try { published = await withN8nDb((db) => db.prepare(`select id from workflow_entity where id in (${importedIds.map(() => "?").join(",")}) and (active = 1 or activeVersionId is not null)`).all(...importedIds).map((r) => r.id)); }
     catch (err) { published = [`unreadable: ${err.message}`]; }
@@ -136,7 +149,7 @@ async function cleanup() {
   for (const f of ["n8n-ready.flag", "n8n-ui-ready.flag"]) rmSync(path.join(OUT, f), { force: true });
   rmSync(path.join(OUT, "import"), { recursive: true, force: true }); // holds the generated WF01 test credential
 }
-const REQUIRED = { contract: [], n8n: [...WORKFLOW_FILES.map(workflowCheckName), "n8n process group stopped (no leftover processes)", "imported test workflows unpublished (no active schedules left)"] };
+const REQUIRED = { contract: [], n8n: [...WORKFLOW_FILES.map(workflowCheckName), "n8n process group stopped (no leftover processes)", "n8n CLI process groups stopped (no leftover processes)", "imported test workflows unpublished (no active schedules left)"] };
 let finishing = null;
 function finish(exitCodeIfOk = 0) {
   finishing ??= (async () => {

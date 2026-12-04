@@ -84,6 +84,19 @@ describe("n8n process-group lifecycle", () => {
     expect(alive(pids.child)).toBe(false);
   });
 
+  it("tracks a running CLI group so an outside cleanup (e.g. on SIGINT) can stop it and everything it spawned", async () => {
+    const track = new Set<ChildProcess>();
+    const run = runProcessGroup(process.execPath, ["-e", parentScript(false)], { track, timeoutMs: 60_000, stopGraceMs: 300 }).catch((e: Error) => e);
+    expect(track.size).toBe(1);
+    const [child] = [...track];
+    for (let i = 0; i < 300 && liveGroupMembers(child!.pid!).length < 2; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(liveGroupMembers(child!.pid!)).toHaveLength(2); // the CLI and its subprocess
+    expect(await stopProcessGroup(child, { graceMs: 5_000 })).toMatchObject({ stopped: true, remaining: [] });
+    expect(await run).toBeInstanceOf(Error); // the interrupted call rejects; the stage cannot mistake it for success
+    expect(track.size).toBe(0);
+    expect(liveGroupMembers(child!.pid!)).toEqual([]);
+  });
+
   it("a failing CLI call rejects with its exit code; a successful one returns its output", async () => {
     await expect(runProcessGroup(process.execPath, ["-e", "process.exit(3)"])).rejects.toMatchObject({ code: 3 });
     await expect(runProcessGroup(process.execPath, ["-e", "console.log('ok')"])).resolves.toBe("ok\n");

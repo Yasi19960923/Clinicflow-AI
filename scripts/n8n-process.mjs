@@ -58,19 +58,26 @@ export async function stopProcessGroup(child, { graceMs = 30_000, killMs = 10_00
 
 /**
  * Runs a short-lived command in its own process group, collecting output. On timeout the whole group is stopped and
- * the promise rejects; the group is always gone when this settles.
+ * the promise rejects; the group is always gone when this settles. With `track` (a Set), the running child is in the
+ * set until then, so a caller's cleanup (e.g. on SIGINT) can stop groups that are still in flight.
  */
-export async function runProcessGroup(bin, args, { env, timeoutMs = 300_000, stopGraceMs = 5_000 } = {}) {
+export async function runProcessGroup(bin, args, { env, timeoutMs = 300_000, stopGraceMs = 5_000, track } = {}) {
   const child = startProcessGroup(bin, args, { env, stdio: ["ignore", "pipe", "pipe"] });
+  track?.add(child);
   let out = "";
   child.stdout.on("data", (d) => { out += d; });
   child.stderr.on("data", (d) => { out += d; });
-  const result = await new Promise((resolve) => {
-    const timer = setTimeout(() => resolve({ timedOut: true }), timeoutMs);
-    child.once("error", (error) => { clearTimeout(timer); resolve({ error }); });
-    child.once("exit", (code, signal) => { clearTimeout(timer); resolve({ code, signal }); });
-  });
-  await stopProcessGroup(child, { graceMs: stopGraceMs });
+  let result;
+  try {
+    result = await new Promise((resolve) => {
+      const timer = setTimeout(() => resolve({ timedOut: true }), timeoutMs);
+      child.once("error", (error) => { clearTimeout(timer); resolve({ error }); });
+      child.once("exit", (code, signal) => { clearTimeout(timer); resolve({ code, signal }); });
+    });
+    await stopProcessGroup(child, { graceMs: stopGraceMs });
+  } finally {
+    track?.delete(child);
+  }
   if (result.error) throw result.error;
   if (result.timedOut) throw Object.assign(new Error(`${args[0] ?? bin} timed out after ${timeoutMs} ms`), { output: out });
   if (result.code !== 0) throw Object.assign(new Error(`${args[0] ?? bin} failed (exit ${result.code ?? result.signal})`), { output: out, code: result.code });
