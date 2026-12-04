@@ -51,7 +51,7 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ Authoritative executor policy: scheduler-trigger (WF04/06/09/10, retention) and inbound-webhook (WF01) workflows are built-in only (API guard, DB trigger, enqueue stamping, UI); n8n executor only for WF02/03/05/07/08/11/12
 - 🟡 Executor-policy remediation on the hosted database not run (detection query documented in `n8n/README.md`; needs operator authorization)
 - 🟡 Docker Compose n8n stack not run (no Docker daemon; the same pinned 2.49.9 was run from npm); no hosted n8n
-- ⬜ Concurrent `knowledge_index` jobs for the same document collide once (`23505`) and succeed on retry; per-document lock proposed (found in the n8n run, pre-existing)
+- 🔄 Concurrent `knowledge_index` jobs for the same document collide once (`23505`) and succeed on retry (found in the n8n run, pre-existing). Fix in a separate PR: [Yasi19960923/Clinicflow-AI#9](https://github.com/Yasi19960923/Clinicflow-AI/pull/9) (document row lock, re-check under the lock, no re-embedding of a current index; 9 integration tests). Open until that PR is merged.
 - 🟡 WhatsApp Cloud API live sending/webhooks, Resend, Google Calendar adapter, social webhooks, REST CRM (not live-tested)
 - ⬜ Google Calendar OAuth connect flow; HubSpot/Zoho connectors
 

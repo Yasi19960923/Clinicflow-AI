@@ -254,11 +254,11 @@ No execution failed, crashed or stayed unfinished in n8n.
 - Through the WF01 webhook: the clinical question and "STOP".
 - One local fixture: the seed has no past confirmed appointment, and a no-show needs a start time in the past. The script therefore moves one future Nova appointment into the past in the **local** database before marking it a no-show. It refuses to run against a non-local database.
 
-**Finding (pre-existing; fixed in a separate PR).** In run 2, two `knowledge_index` jobs for the **same document version** ran concurrently:
+**Finding (pre-existing; fix proposed in [Yasi19960923/Clinicflow-AI#9](https://github.com/Yasi19960923/Clinicflow-AI/pull/9), not yet merged).** In run 2, two `knowledge_index` jobs for the **same document version** ran concurrently:
 - one came from the `knowledge.published` event;
 - one came from the scheduler's stale-document re-index scan, triggered by WF04 three seconds later.
 
-The second hit the unique constraint on `knowledge_chunks` (`23505`), was retried with backoff and succeeded on attempt 2. The final index was consistent: one active chunk set, `INDEXED`. This only happens with a concurrent executor; the built-in worker runs jobs sequentially. In the final run the two jobs did not overlap, and `knowledge_index` succeeded on attempt 1. The indexer fix (a per-document lock) is a separate, focused PR.
+The second hit the unique constraint on `knowledge_chunks` (`23505`), was retried with backoff and succeeded on attempt 2. The final index was consistent: one active chunk set, `INDEXED`. This only happens with a concurrent executor; the built-in worker runs jobs sequentially. In the final run the two jobs did not overlap, and `knowledge_index` succeeded on attempt 1. The indexer fix is the separate, focused PR #9. It serializes writers under the document row lock, re-reads the document under that lock, and skips re-embedding a current index. It adds 9 integration tests covering concurrent jobs, retries and edits during embedding, 7 of which fail without the fix.
 
 **Notes on the evidence**
 - The committed workflows set `saveDataSuccessExecution: "none"`, so n8n does not keep every one-minute poll in its UI. It still writes each execution row (soft-deleted), which the evidence check reads, with pruning disabled for the run. Run 2 and the final run imported copies with successful executions kept (`N8N_SAVE_SUCCESS=1`), only so that n8n's execution list could be photographed. Run 1 used the files unchanged.
