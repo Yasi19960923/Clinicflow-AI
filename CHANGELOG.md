@@ -47,6 +47,28 @@ All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Du
 - `supabase/tests/05_automation_executor_policy.sql`: trigger behaviour for service role and an OWNER under RLS.
 - `n8n/README.md`: the four n8n roles and a remediation procedure for workflows already set to n8n.
 
+## [Unreleased] — knowledge-base indexing under concurrency
+### Fixed
+- `knowledge_index` (`features/knowledge-base/indexing.ts`) is now safe under concurrent jobs, retries and edits. Before, two jobs for one document collided on `knowledge_chunks` (`23505`), and a document edited or unpublished while it was being embedded was written back from stale content and marked `INDEXED`. The two jobs come from the publish event and the scheduler's stale scan, run at the same time by a concurrent executor such as n8n; the collision was found in the local n8n verification.
+  - Embedding runs without a lock. The write runs under the document's row lock (`select … for update`, the lock the editor already takes), so the writers of one document are serialized.
+  - Under the lock the document is read again:
+    - unpublished meanwhile → all chunks deactivated, `NOT_INDEXED`;
+    - content or version changed → stale vectors discarded and the new content embedded, at most 3 times, then the job fails and retries with the previous index untouched;
+    - index already current → nothing is rewritten.
+  - A retry that finds the index current makes no embedding call, so no duplicate paid embedding. A paid embedding whose vectors are discarded is still recorded in `ai_usage_events`.
+  - Every write is one transaction, so a failure leaves the previous index, never a partial one.
+  - No migration, no schema change.
+### Added
+- `tests/integration/knowledge-index-concurrency.test.ts` (9 cases). Before the fix, 7 of them failed, the first with `23505`. They cover:
+  - 8 concurrent jobs released at the same moment;
+  - an idempotent retry with no re-embedding;
+  - an edit and re-publish during embedding;
+  - a move to draft or an archive during embedding;
+  - repeated edits (give up, previous index untouched, retry converges);
+  - a provider failure;
+  - a write that fails halfway (rolled back);
+  - 5 rounds of interleaved jobs and edits, where the index is always one version's complete chunk set and converges once the edits stop.
+
 ## [Unreleased] — portfolio presentation (documentation only)
 ### Added
 - `docs/capabilities.md`: every demonstrated capability with its evidence level: live on the preview, CI-tested, simulated, or implemented but not live-tested.
