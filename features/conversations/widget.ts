@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { withService } from "@/lib/db";
 import { AppError } from "@/lib/api/errors";
 import { env } from "@/lib/env";
+import { isLiveAiOrganization } from "@/features/ai-agent/live-access";
 import { randomToken, sha256Hex } from "@/lib/security/crypto";
 
 export const WIDGET_SESSION_TTL_MIN = 120;
@@ -16,11 +17,22 @@ export function assertWidgetOrigin(req: NextRequest) {
   if (!allowed.has(origin)) throw new AppError("FORBIDDEN", "Origin not allowed for this widget.");
 }
 
+/**
+ * Organizations authorized for LIVE (paid) AI are private showcases: the anonymous website widget is refused for them,
+ * so no anonymous visitor can open a chat with, or spend the AI budget of, a live organization (the slug and the
+ * Origin header are not secrets). Such an organization is reachable only by its own signed-in members (AI playground,
+ * channel simulator) and by machine-authenticated webhooks. The answer is the same as for an unknown clinic, so the
+ * check does not reveal which organizations are live.
+ */
+export function isWidgetBlockedForLiveAi(orgId: string): boolean {
+  return isLiveAiOrganization(orgId);
+}
+
 export async function createWidgetSession(orgSlug: string, locale: "en" | "ar", origin: string | null) {
   const token = randomToken();
   const org = await withService(async (tx) => {
     const [o] = await tx<{ id: string; name: string }[]>`select id, name from organizations where slug = ${orgSlug} and archived_at is null and (not is_demo or demo_expires_at > now())`;
-    if (!o) throw new AppError("NOT_FOUND", "Clinic not found.");
+    if (!o || isWidgetBlockedForLiveAi(o.id)) throw new AppError("NOT_FOUND", "Clinic not found.");
     await tx`insert into widget_sessions (organization_id, token_hash, origin, locale, expires_at) values (${o.id}, ${sha256Hex(token)}, ${origin}, ${locale}, now() + make_interval(mins => ${WIDGET_SESSION_TTL_MIN}))`;
     return o;
   });
@@ -35,6 +47,7 @@ export async function resolveWidgetSession(req: NextRequest): Promise<WidgetSess
   if (!token) throw new AppError("UNAUTHENTICATED", "Chat session missing.");
   const [s] = await withService((tx) => tx<WidgetSession[]>`
     select id, organization_id, contact_id, conversation_id, locale, message_count from widget_sessions where token_hash = ${sha256Hex(token)} and expires_at > now()`);
-  if (!s) throw new AppError("UNAUTHENTICATED", "Chat session expired. Please refresh to start a new chat.");
+  // A session opened before its organization was authorized for live AI stops working too.
+  if (!s || isWidgetBlockedForLiveAi(s.organization_id)) throw new AppError("UNAUTHENTICATED", "Chat session expired. Please refresh to start a new chat.");
   return s;
 }

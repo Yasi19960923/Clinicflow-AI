@@ -30,7 +30,7 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 
 ## Conversations & AI
 - ✅ Omnichannel inbox, notes, templates, AI drafts, assignment, resolve/reopen, handover lifecycle, ownership lock
-- ✅ Website widget (iframe + embed script, scoped tokens, origin allowlist, rate limits)
+- ✅ Website widget (iframe + embed script, scoped tokens, origin allowlist, rate limits); refused for live-AI organizations, so anonymous visitors cannot spend a live budget. The machine-ingestion endpoints refuse body-supplied live-AI organization ids too (security review 2026-12-04).
 - ✅ WhatsApp/email/social simulators through the real pipeline
 - ✅ Flow Assistant: safety policy, tools, pending-action confirmation, mock provider; 63/63 evals
 - 🟡 OpenAI Responses API provider + embeddings (not live-tested)
@@ -45,12 +45,13 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 ## Automation & integrations
 - ✅ Outbox, leased job queue, backoff, dead-letter, manual retry, execution history, 15 handlers
 - ✅ Retention purge job
-- ✅ 12 n8n workflows: validated, imported into n8n 2.49.9, 11 executed against the app
+- ✅ 12 n8n workflows: validated, imported and published in a local n8n 2.49.9, and all 12 executed against a local ClinicFlow (2026-12-04 final run: contract 36/36, n8n 40/40 with per-workflow execution evidence; cleanup verified under fault injection, [`docs/live-ai-and-n8n-verification.md`](docs/live-ai-and-n8n-verification.md) §4)
 - ✅ WF01 n8n executed end to end against the app with a local demo credential (8/8 checks)
 - ✅ n8n schedule profiles (standard/preview/minimal) with executions-per-month budget check
 - ✅ Authoritative executor policy: scheduler-trigger (WF04/06/09/10, retention) and inbound-webhook (WF01) workflows are built-in only (API guard, DB trigger, enqueue stamping, UI); n8n executor only for WF02/03/05/07/08/11/12
 - 🟡 Executor-policy remediation on the hosted database not run (detection query documented in `n8n/README.md`; needs operator authorization)
-- 🟡 Docker Compose n8n stack not run (no Docker daemon); no hosted n8n
+- 🟡 Docker Compose n8n stack not run (no Docker daemon; the same pinned 2.49.9 was run from npm); no hosted n8n
+- ✅ Concurrent `knowledge_index` jobs for the same document collided once (`23505`) and succeeded on retry (found in the n8n run, pre-existing). Fixed by [Yasi19960923/Clinicflow-AI#9](https://github.com/Yasi19960923/Clinicflow-AI/pull/9), merged 2026-12-04 (document row lock, re-check under the lock, no re-embedding of a current index; 9 integration tests).
 - 🟡 WhatsApp Cloud API live sending/webhooks, Resend, Google Calendar adapter, social webhooks, REST CRM (not live-tested)
 - ⬜ Google Calendar OAuth connect flow; HubSpot/Zoho connectors
 
@@ -79,4 +80,10 @@ Open items:
 2. 🟡 Live-test Supabase Auth email sign-up and password recovery with a team address (guide §7.2 step 6).
 3. 🟡 Node.js 26.x runtime via `engines: >=22` (accepted limitation; pin `22.x` if a problem appears).
 4. 🟡 Move `vector`, `btree_gist` and `pg_trgm` out of `public` (Supabase advisor WARN).
-5. ⬜ Live AI (guide §10) — only after the owner configures OpenAI and authorizes an organization.
+5. ⬜ Live AI. Readiness is recorded in [`docs/live-ai-and-n8n-verification.md`](docs/live-ai-and-n8n-verification.md). Verified so far: pricing, the offline spend controls, mock evals 63/63, and production sandboxes on the mock. Still blocked on the owner's manual steps:
+   - the OpenAI key;
+   - merging PR #8 (widget and machine-endpoint guards);
+   - registering the owner's account, then approving the rehearsed showcase conversion (`scripts/sql/showcase-conversion.sql`);
+   - explicit activation.
+6. ⏸ n8n against the hosted preview: deferred by decision (n8n stays local and free; the production `CRON_SECRET` is never shared with n8n). A future connection needs dedicated, narrowly scoped credentials first (§5 of that document).
+7. ⏸ Direct scheduler-run evidence: `private.scheduler_runs` proposal (§6), deferred by decision; needs separate approval for a migration.

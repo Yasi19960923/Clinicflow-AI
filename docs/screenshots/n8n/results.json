@@ -1,0 +1,458 @@
+[
+  {
+    "stage": "contract",
+    "name": "claim without signature rejected",
+    "ok": true,
+    "detail": "HTTP 401"
+  },
+  {
+    "stage": "contract",
+    "name": "claim signed with a wrong secret rejected",
+    "ok": true,
+    "detail": "HTTP 401"
+  },
+  {
+    "stage": "contract",
+    "name": "claim with a 10-minute-old timestamp rejected (replay window)",
+    "ok": true,
+    "detail": "HTTP 401"
+  },
+  {
+    "stage": "contract",
+    "name": "claim with a tampered body rejected",
+    "ok": true,
+    "detail": "HTTP 401"
+  },
+  {
+    "stage": "contract",
+    "name": "scheduler with a wrong bearer rejected",
+    "ok": true,
+    "detail": "HTTP 401"
+  },
+  {
+    "stage": "contract",
+    "name": "scheduler without credentials rejected",
+    "ok": true,
+    "detail": "HTTP 401"
+  },
+  {
+    "stage": "contract",
+    "name": "wf01_incoming_whatsapp cannot be switched to n8n (built-in only)",
+    "ok": true,
+    "detail": "HTTP 422 VALIDATION_FAILED"
+  },
+  {
+    "stage": "contract",
+    "name": "wf04_appointment_reminder cannot be switched to n8n (built-in only)",
+    "ok": true,
+    "detail": "HTTP 422 VALIDATION_FAILED"
+  },
+  {
+    "stage": "contract",
+    "name": "wf06_lead_follow_up cannot be switched to n8n (built-in only)",
+    "ok": true,
+    "detail": "HTTP 422 VALIDATION_FAILED"
+  },
+  {
+    "stage": "contract",
+    "name": "wf09_daily_operations_summary cannot be switched to n8n (built-in only)",
+    "ok": true,
+    "detail": "HTTP 422 VALIDATION_FAILED"
+  },
+  {
+    "stage": "contract",
+    "name": "wf10_integration_failure_recovery cannot be switched to n8n (built-in only)",
+    "ok": true,
+    "detail": "HTTP 422 VALIDATION_FAILED"
+  },
+  {
+    "stage": "contract",
+    "name": "Nova wf02_website_lead_capture switched to n8n executor",
+    "ok": true,
+    "detail": "HTTP 200"
+  },
+  {
+    "stage": "contract",
+    "name": "Nova wf03_booking_confirmation switched to n8n executor",
+    "ok": true,
+    "detail": "HTTP 200"
+  },
+  {
+    "stage": "contract",
+    "name": "Nova wf05_appointment_rescheduling switched to n8n executor",
+    "ok": true,
+    "detail": "HTTP 200"
+  },
+  {
+    "stage": "contract",
+    "name": "Nova wf07_no_show_recovery switched to n8n executor",
+    "ok": true,
+    "detail": "HTTP 200"
+  },
+  {
+    "stage": "contract",
+    "name": "Nova wf08_ai_human_handover switched to n8n executor",
+    "ok": true,
+    "detail": "HTTP 200"
+  },
+  {
+    "stage": "contract",
+    "name": "Nova wf11_contact_opt_out switched to n8n executor",
+    "ok": true,
+    "detail": "HTTP 200"
+  },
+  {
+    "stage": "contract",
+    "name": "Nova wf12_knowledge_sync switched to n8n executor",
+    "ok": true,
+    "detail": "HTTP 200"
+  },
+  {
+    "stage": "contract",
+    "name": "Crescent workflows all remain on the built-in executor",
+    "ok": true,
+    "detail": "BUILT_IN,BUILT_IN,BUILT_IN,BUILT_IN,BUILT_IN,BUILT_IN,BUILT_IN,BUILT_IN,BUILT_IN,BUILT_IN,BUILT_IN,BUILT_IN"
+  },
+  {
+    "stage": "contract",
+    "name": "Nova: exactly the 7 job-executor workflows on n8n",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "stage": "contract",
+    "name": "Nova lead job stamped executor N8N",
+    "ok": true,
+    "detail": "N8N/PENDING"
+  },
+  {
+    "stage": "contract",
+    "name": "Crescent lead job stamped executor BUILT_IN",
+    "ok": true,
+    "detail": "BUILT_IN/PENDING"
+  },
+  {
+    "stage": "contract",
+    "name": "worker A claims the Nova job",
+    "ok": true,
+    "detail": "1 job(s)"
+  },
+  {
+    "stage": "contract",
+    "name": "claim never returns another tenant's built-in job",
+    "ok": true,
+    "detail": "c06e7b4e-3bfa-4662-9466-653fba899c1f"
+  },
+  {
+    "stage": "contract",
+    "name": "claim response carries ids and non-sensitive fields only",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "stage": "contract",
+    "name": "worker B cannot claim a job leased to A",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "stage": "contract",
+    "name": "worker B cannot execute A's job (lease owner check)",
+    "ok": true,
+    "detail": "HTTP 409"
+  },
+  {
+    "stage": "contract",
+    "name": "worker A executes the job in ClinicFlow",
+    "ok": true,
+    "detail": "HTTP 200 outcome=\"succeeded\""
+  },
+  {
+    "stage": "contract",
+    "name": "duplicate execute delivery is refused (no second run)",
+    "ok": true,
+    "detail": "HTTP 409"
+  },
+  {
+    "stage": "contract",
+    "name": "late completion of a finished job is refused (STALE)",
+    "ok": true,
+    "detail": "HTTP 409"
+  },
+  {
+    "stage": "contract",
+    "name": "job SUCCEEDED once, one N8N execution record",
+    "ok": true,
+    "detail": "SUCCEEDED attempts=1 executions=1 (N8N)"
+  },
+  {
+    "stage": "contract",
+    "name": "retryable failure → FAILED with backoff",
+    "ok": true,
+    "detail": "state=FAILED attempts=1 next run in ~27s"
+  },
+  {
+    "stage": "contract",
+    "name": "job is not re-claimed before its backoff expires",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "stage": "contract",
+    "name": "non-retryable failure → DEAD_LETTER + staff notification",
+    "ok": true,
+    "detail": "state=DEAD_LETTER notifications=1"
+  },
+  {
+    "stage": "contract",
+    "name": "Crescent job untouched by the n8n claims",
+    "ok": true,
+    "detail": "PENDING/BUILT_IN attempts=0"
+  },
+  {
+    "stage": "contract",
+    "name": "n8n CLI process groups stopped (no leftover processes)",
+    "ok": true,
+    "detail": "none in flight"
+  },
+  {
+    "stage": "n8n",
+    "name": "all 12 workflow definitions imported and published",
+    "ok": true,
+    "detail": "12 workflows"
+  },
+  {
+    "stage": "n8n",
+    "name": "Nova appointment confirmed (staff API)",
+    "ok": true,
+    "detail": "HTTP 200"
+  },
+  {
+    "stage": "n8n",
+    "name": "Nova appointment cancelled (staff API)",
+    "ok": true,
+    "detail": "HTTP 200"
+  },
+  {
+    "stage": "n8n",
+    "name": "Nova appointment rescheduled to a free slot (staff API)",
+    "ok": true,
+    "detail": "HTTP 200"
+  },
+  {
+    "stage": "n8n",
+    "name": "Nova appointment marked no-show (staff API; start time moved to the past as a local fixture)",
+    "ok": true,
+    "detail": "HTTP 200 "
+  },
+  {
+    "stage": "n8n",
+    "name": "Nova knowledge document published",
+    "ok": true,
+    "detail": "create 201, publish 200"
+  },
+  {
+    "stage": "n8n",
+    "name": "WF01 rejects a wrong or missing header",
+    "ok": true,
+    "detail": "HTTP 403/403"
+  },
+  {
+    "stage": "n8n",
+    "name": "WF01 clinical question processed by ClinicFlow",
+    "ok": true,
+    "detail": "HTTP 200 aiOutcome=HANDOVER"
+  },
+  {
+    "stage": "n8n",
+    "name": "WF01 duplicate delivery de-duplicated",
+    "ok": true,
+    "detail": "inbound rows=1"
+  },
+  {
+    "stage": "n8n",
+    "name": "WF01 opt-out message processed",
+    "ok": true,
+    "detail": "HTTP 200"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n executed website_lead_capture",
+    "ok": true,
+    "detail": "wf02_website_lead_capture SUCCEEDED attempts=1"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n executed appointment_confirmation",
+    "ok": true,
+    "detail": "wf03_booking_confirmation SUCCEEDED attempts=1"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n executed appointment_cancelled",
+    "ok": true,
+    "detail": "wf05_appointment_rescheduling SUCCEEDED attempts=1"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n executed appointment_rescheduled",
+    "ok": true,
+    "detail": "wf05_appointment_rescheduling SUCCEEDED attempts=1"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n executed no_show_recovery",
+    "ok": true,
+    "detail": "wf07_no_show_recovery SUCCEEDED attempts=1"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n executed handover_notify",
+    "ok": true,
+    "detail": "wf08_ai_human_handover SUCCEEDED attempts=1"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n executed opt_out_cleanup",
+    "ok": true,
+    "detail": "wf11_contact_opt_out SUCCEEDED attempts=1"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n executed knowledge_index",
+    "ok": true,
+    "detail": "wf12_knowledge_sync SUCCEEDED attempts=1"
+  },
+  {
+    "stage": "n8n",
+    "name": "job that failed earlier was retried by n8n after backoff and succeeded",
+    "ok": true,
+    "detail": "SUCCEEDED attempts=2"
+  },
+  {
+    "stage": "n8n",
+    "name": "every n8n-owned job ran only under the N8N executor",
+    "ok": true,
+    "detail": "13 execution records"
+  },
+  {
+    "stage": "n8n",
+    "name": "Crescent (built-in) job was never claimed by n8n",
+    "ok": true,
+    "detail": "BUILT_IN/SUCCEEDED"
+  },
+  {
+    "stage": "n8n",
+    "name": "Crescent jobs executed by the built-in worker (scheduler tick from n8n WF04/WF10)",
+    "ok": true,
+    "detail": "SUCCEEDED/BUILT_IN"
+  },
+  {
+    "stage": "n8n",
+    "name": "no job ever ran on an executor other than its own",
+    "ok": true,
+    "detail": "0 cross-executor runs"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n process group stopped (no leftover processes)",
+    "ok": true,
+    "detail": "graceful shutdown"
+  },
+  {
+    "stage": "n8n",
+    "name": "06-lead-follow-up.json executed once via n8n CLI (scheduler tick)",
+    "ok": true,
+    "detail": "lastNodeExecuted=Done"
+  },
+  {
+    "stage": "n8n",
+    "name": "09-daily-operations-summary.json executed once via n8n CLI (scheduler tick)",
+    "ok": true,
+    "detail": "lastNodeExecuted=Done"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 01 (incoming-whatsapp-message): successful completed execution",
+    "ok": true,
+    "detail": "3 successful webhook execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 02 (website-lead-capture): successful completed execution",
+    "ok": true,
+    "detail": "7 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 03 (appointment-booking-confirmation): successful completed execution",
+    "ok": true,
+    "detail": "7 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 04 (appointment-reminder): successful completed execution",
+    "ok": true,
+    "detail": "2 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 05 (appointment-rescheduling): successful completed execution",
+    "ok": true,
+    "detail": "7 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 06 (lead-follow-up): successful completed execution",
+    "ok": true,
+    "detail": "1 successful cli/trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 07 (no-show-recovery): successful completed execution",
+    "ok": true,
+    "detail": "7 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 08 (ai-human-handover): successful completed execution",
+    "ok": true,
+    "detail": "7 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 09 (daily-operations-summary): successful completed execution",
+    "ok": true,
+    "detail": "1 successful cli/trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 10 (integration-failure-recovery): successful completed execution",
+    "ok": true,
+    "detail": "1 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 11 (contact-opt-out): successful completed execution",
+    "ok": true,
+    "detail": "7 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n workflow 12 (knowledge-base-sync): successful completed execution",
+    "ok": true,
+    "detail": "7 successful trigger execution(s)"
+  },
+  {
+    "stage": "n8n",
+    "name": "n8n CLI process groups stopped (no leftover processes)",
+    "ok": true,
+    "detail": "none in flight"
+  },
+  {
+    "stage": "n8n",
+    "name": "imported test workflows unpublished (no active schedules left)",
+    "ok": true,
+    "detail": "12 unpublished"
+  }
+]

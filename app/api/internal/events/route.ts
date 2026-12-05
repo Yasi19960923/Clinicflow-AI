@@ -4,6 +4,7 @@ import { AppError } from "@/lib/api/errors";
 import { verifyMachineRequest } from "@/lib/security/machine-auth";
 import { env } from "@/lib/env";
 import { withService } from "@/lib/db";
+import { isLiveAiOrganization } from "@/features/ai-agent/live-access";
 import { emitEvent } from "@/features/automations/outbox";
 
 const schema = z.object({
@@ -25,7 +26,8 @@ export const POST = publicHandler(async (req) => {
   const e = parsed.data;
   const id = await withService(async (tx) => {
     const [org] = await tx`select 1 from organizations where id = ${e.organizationId} and archived_at is null`;
-    if (!org) throw new AppError("NOT_FOUND", "Organization not found.");
+    // Private live-AI showcases are never addressable by a body-supplied organization id (features/ai-agent/live-access.ts).
+    if (!org || isLiveAiOrganization(e.organizationId)) throw new AppError("NOT_FOUND", "Organization not found.");
     return emitEvent(tx, { orgId: e.organizationId, type: e.type, aggregateType: e.aggregateType, aggregateId: e.aggregateId, payload: { ...e.payload, [`${e.aggregateType}Id`]: e.aggregateId, documentId: e.aggregateType === "knowledge_document" ? e.aggregateId : undefined }, idempotencyKey: e.idempotencyKey });
   });
   return ok({ eventId: id, duplicate: id === null }, { status: id ? 201 : 200 });

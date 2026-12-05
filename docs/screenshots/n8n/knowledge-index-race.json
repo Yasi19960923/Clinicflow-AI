@@ -1,0 +1,61 @@
+{
+    "run": "2026-12-04, local n8n 2.49.9 + local ClinicFlow built from 52d090d (this branch merged with main, PR #9), synthetic data",
+    "setup": "When the verifier published its Nova knowledge document, 3 duplicate knowledge_index jobs for the same document version were inserted into the local database next to the original, so that n8n WF12 claims and executes 4 jobs for one document in the same poll.",
+    "jobs": [
+        {
+            "job": "85882378",
+            "executor": "N8N",
+            "status": "SUCCEEDED",
+            "attempts": 1,
+            "lastErrorCode": null,
+            "executionStartedAt": "2026-12-04T16:55:00.455+00:00",
+            "executionFinishedAt": "2026-12-04T16:55:00.521+00:00",
+            "executionStatus": "SUCCEEDED",
+            "executionErrorCode": null
+        },
+        {
+            "job": "bed6449c",
+            "executor": "N8N",
+            "status": "SUCCEEDED",
+            "attempts": 1,
+            "lastErrorCode": null,
+            "executionStartedAt": "2026-12-04T16:55:00.455+00:00",
+            "executionFinishedAt": "2026-12-04T16:55:00.527+00:00",
+            "executionStatus": "SUCCEEDED",
+            "executionErrorCode": null
+        },
+        {
+            "job": "5994fd9d",
+            "executor": "N8N",
+            "status": "SUCCEEDED",
+            "attempts": 1,
+            "lastErrorCode": null,
+            "executionStartedAt": "2026-12-04T16:55:00.455+00:00",
+            "executionFinishedAt": "2026-12-04T16:55:00.515+00:00",
+            "executionStatus": "SUCCEEDED",
+            "executionErrorCode": null
+        },
+        {
+            "job": "4b1390be",
+            "executor": "N8N",
+            "status": "SUCCEEDED",
+            "attempts": 1,
+            "lastErrorCode": null,
+            "executionStartedAt": "2026-12-04T16:55:00.461+00:00",
+            "executionFinishedAt": "2026-12-04T16:55:00.532+00:00",
+            "executionStatus": "SUCCEEDED",
+            "executionErrorCode": null
+        }
+    ],
+    "document": {
+        "currentVersion": 1,
+        "status": "PUBLISHED",
+        "indexStatus": "INDEXED"
+    },
+    "activeChunks": {
+        "count": 1,
+        "versions": 1,
+        "contiguousFromZero": true
+    },
+    "duplicateChunkKeys": 0
+}

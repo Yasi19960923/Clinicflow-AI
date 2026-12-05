@@ -1,0 +1,98 @@
+[
+  {
+    "workflow": "ClinicFlow 01 — Incoming WhatsApp Message",
+    "mode": "webhook",
+    "status": "success",
+    "n": 3,
+    "first": "2026-12-04 16:43:28.607",
+    "last": "2026-12-04 16:43:28.923"
+  },
+  {
+    "workflow": "ClinicFlow 02 — Website Lead Capture",
+    "mode": "trigger",
+    "status": "success",
+    "n": 7,
+    "first": "2026-12-04 16:44:00.045",
+    "last": "2026-12-04 16:50:00.214"
+  },
+  {
+    "workflow": "ClinicFlow 03 — Appointment Booking Confirmation",
+    "mode": "trigger",
+    "status": "success",
+    "n": 7,
+    "first": "2026-12-04 16:44:00.041",
+    "last": "2026-12-04 16:50:00.177"
+  },
+  {
+    "workflow": "ClinicFlow 04 — Appointment Reminder",
+    "mode": "trigger",
+    "status": "success",
+    "n": 2,
+    "first": "2026-12-04 16:45:00.062",
+    "last": "2026-12-04 16:50:00.301"
+  },
+  {
+    "workflow": "ClinicFlow 05 — Appointment Rescheduling",
+    "mode": "trigger",
+    "status": "success",
+    "n": 7,
+    "first": "2026-12-04 16:44:00.049",
+    "last": "2026-12-04 16:50:00.179"
+  },
+  {
+    "workflow": "ClinicFlow 06 — Lead Follow-Up",
+    "mode": "cli",
+    "status": "success",
+    "n": 1,
+    "first": "2026-12-04 16:50:57.971",
+    "last": "2026-12-04 16:50:58.416"
+  },
+  {
+    "workflow": "ClinicFlow 07 — No-Show Recovery",
+    "mode": "trigger",
+    "status": "success",
+    "n": 7,
+    "first": "2026-12-04 16:44:00.056",
+    "last": "2026-12-04 16:50:00.271"
+  },
+  {
+    "workflow": "ClinicFlow 08 — AI Human Handover",
+    "mode": "trigger",
+    "status": "success",
+    "n": 7,
+    "first": "2026-12-04 16:44:00.052",
+    "last": "2026-12-04 16:50:00.234"
+  },
+  {
+    "workflow": "ClinicFlow 09 — Daily Operations Summary",
+    "mode": "cli",
+    "status": "success",
+    "n": 1,
+    "first": "2026-12-04 16:51:01.922",
+    "last": "2026-12-04 16:51:02.404"
+  },
+  {
+    "workflow": "ClinicFlow 10 — Integration Failure Recovery",
+    "mode": "trigger",
+    "status": "success",
+    "n": 1,
+    "first": "2026-12-04 16:50:00.071",
+    "last": "2026-12-04 16:50:00.294"
+  },
+  {
+    "workflow": "ClinicFlow 11 — Contact Opt-Out",
+    "mode": "trigger",
+    "status": "success",
+    "n": 7,
+    "first": "2026-12-04 16:44:00.061",
+    "last": "2026-12-04 16:50:00.309"
+  },
+  {
+    "workflow": "ClinicFlow 12 — Knowledge Base Synchronization",
+    "mode": "trigger",
+    "status": "success",
+    "n": 7,
+    "first": "2026-12-04 16:44:00.064",
+    "last": "2026-12-04 16:50:00.307"
+  }
+]

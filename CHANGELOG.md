@@ -2,6 +2,38 @@
 
 All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Dubai.
 
+## [Unreleased] — live AI showcase guard and n8n verification
+### Security
+- The anonymous website chat widget is refused for organizations listed in `LIVE_AI_ORGANIZATION_IDS`. Before this, `/api/chat/session` accepted any non-demo organization by slug (slugs and the `Origin` header are not secrets), so an anonymous visitor could have consumed a live organization's AI budget once live AI is enabled.
+  - Opening a session answers `404 Clinic not found`, the same answer as for an unknown clinic.
+  - A chat session opened before the organization was authorized stops working (`401`).
+  - Implemented in `features/conversations/widget.ts`; tested by three new cases in `tests/integration/live-ai-access.test.ts`.
+  - Live AI was never enabled on the preview, so this gap was never exploitable there.
+- `/api/internal/messages` and `/api/internal/events` refuse organizations in `LIVE_AI_ORGANIZATION_IDS` with `404 Organization not found`, the answer for an unknown or forged id. Both take the organization id from the signed body, and n8n WF01 forwards it from its own webhook caller. Without this, a holder of the shared integration secret, or of a WF01 webhook credential, could aim live AI or live re-embedding at a private showcase.
+  - Shared check `isLiveAiOrganization` in `features/ai-agent/live-access.ts`, also used by the widget.
+  - Four new cases in `tests/integration/live-ai-access.test.ts`; the two refusal cases fail without the fix.
+  - Found in a security review of every route into the AI (`docs/live-ai-and-n8n-verification.md` §3.1).
+### Fixed
+- `scripts/n8n-e2e-verify.mjs` (Codex review, two P2 findings):
+  - The spawned n8n is now stopped on every path: success, startup timeout, exception, and SIGINT/SIGTERM/SIGHUP. It runs as a process group that is awaited until empty, and every imported workflow is unpublished. The stage fails unless both are confirmed.
+  - A workflow counts as verified only with a successful finished execution in n8n's own log within the run window and the 120 s execution deadline, and with no failed, crashed, unfinished or over-deadline execution. WF04 and WF10 are checked explicitly, missing required checks fail the stage, and an empty report never passes.
+  - New `scripts/n8n-verify-evidence.mjs` (pure rules) and `scripts/n8n-process.mjs` (process-group lifecycle), with 25 unit tests.
+  - Codex re-review (P2): once the n8n leader had exited, the stop loop raced an already-resolved promise and busy-looped for the grace period, starving timers and signal handlers. It now sleeps between scans; a regression test with a real surviving subprocess checks that timers keep running.
+  - Codex re-review (P2): a signal during a CLI call (credential or workflow import, publish, `execute`) left that CLI process group running after the verifier exited. CLI groups are now tracked and stopped by cleanup (new required check *n8n CLI process groups stopped*). Once cleanup starts, the stage cannot start another CLI call, so nothing is imported or published while cleanup unpublishes. Reproduced with a hanging stand-in CLI and SIGINT: before the fix the CLI and its subprocess kept running; after it, both are gone.
+  - Codex re-review (P2): a signal during the stage's own final n8n shutdown made cleanup skip that pending shutdown, because the handle was already cleared, and could exit before its SIGKILL escalation. Every caller now awaits one shared shutdown per process group (`stopProcessGroupOnce`). In a reproduction with a SIGTERM-resistant tree, 2 processes were still alive when cleanup returned before the fix and 0 after it.
+  - Fault injection against the real n8n (startup timeout, exception after start, SIGINT) left no process and no published workflow.
+  - Final real run on the merged code (`52d090d`: the fully reviewed verifier plus the PR #9 indexer fix, freshly reset local database): contract 36/36, n8n 40/40, all 12 workflows with a successful finished execution in n8n's own log (57 in total, 0 failed), no process and no published workflow left.
+### Added
+- `scripts/n8n-e2e-verify.mjs`: local, isolated verification of all 12 n8n workflows against a local ClinicFlow. It covers machine authentication, executor ownership, the claim/execute/complete contract, retries, dead-letter, idempotency, duplicate delivery, tenant isolation, and real n8n-triggered executions. It refuses a non-local database.
+- `scripts/sql/showcase-conversion.sql`: guarded, all-or-nothing conversion of one fresh sandbox into the private showcase. `tests/integration/showcase-conversion.test.ts` (11 cases) rehearses it locally and checks the guards, survival of expired-sandbox cleanup, refusal of sandbox reset, removal of the visitor, the owner as the only OWNER, and the live-AI gate. Not run on the preview.
+- `docs/live-ai-and-n8n-verification.md`: what was verified on 2026-12-04, plus:
+  - OpenAI dashboard and key-handling steps;
+  - the private showcase-organization design;
+  - the n8n results;
+  - the plan for rotating the two machine secrets;
+  - a scheduler-run record proposal (not implemented);
+  - the owner's remaining manual steps.
+
 ## [Unreleased] — authoritative automation executors
 ### Fixed
 - A workflow whose n8n counterpart never claims jobs could be switched to the `N8N` executor, which left its jobs `PENDING` forever. `N8N` is now allowed only for the job-claiming workflows (WF02, WF03, WF05, WF07, WF08, WF11, WF12). The scheduler-trigger workflows (WF04, WF06, WF09, WF10, internal `system_retention`) and the inbound-webhook workflow WF01 are built-in only.

@@ -19,3 +19,4 @@ n8n/.data/
 tests/e2e/.auth/
 supabase/.temp/
 n8n/dist/
+.n8n-e2e/

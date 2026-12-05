@@ -23,6 +23,20 @@ export function decideLiveAccess(cfg: { apiKeyConfigured: boolean; allowedOrgIds
   return { live: true };
 }
 
+/**
+ * Whether an organization is on the live-AI allowlist (LIVE_AI_ORGANIZATION_IDS), independent of the key. In this
+ * deployment such organizations are PRIVATE showcases: every entry point that names its organization itself rather
+ * than taking it from a verified membership refuses them, so no anonymous visitor and no holder of a shared
+ * integration credential can spend their budget:
+ *  - the anonymous website widget (features/conversations/widget.ts), new and existing sessions;
+ *  - the machine-ingestion endpoints /api/internal/messages and /api/internal/events, which take the organization id
+ *    from the request body (n8n WF01 forwards it from its own webhook caller).
+ * Callers answer exactly as for an unknown organization, so the check does not reveal which organizations are live.
+ */
+export function isLiveAiOrganization(orgId: string): boolean {
+  return env().LIVE_AI_ORGANIZATION_IDS.includes(orgId.toLowerCase());
+}
+
 export async function liveAccessFor(tx: Tx, orgId: string): Promise<LiveAccess> {
   const e = env();
   if (!e.OPENAI_API_KEY) return { live: false, reason: "NO_API_KEY" };
