@@ -31,7 +31,7 @@ This page records what was verified for the live OpenAI showcase and the n8n dem
 | Public sandboxes stay on the mock | ✅ Verified on production 2026-12-04 | above |
 | Tool calling, booking confirmation, human handover | ✅ Mock evals 63/63 · ⏳ live evals blocked on the key | §2.3 |
 | Knowledge index rebuild and retrieval quality | ✅ Mock space (`kb:verify` ok) · ⏳ OpenAI space blocked on the key | §2.3 |
-| Showcase organization | ✅ Conversion procedure hardened and rehearsed locally (lifecycle and access, 17/17) · ⏳ blocked on the owner's account and approval to run it | §3.2 |
+| Showcase organization | ✅ Conversion procedure hardened and rehearsed locally (lifecycle, access and concurrency, 21/21) · ⏳ blocked on the owner's account and approval to run it | §3.2 |
 | **Live AI enabled** | ❌ **No.** It waits for the key, the checks above and the owner's explicit activation. | — |
 | n8n: all 12 workflows imported and run against ClinicFlow | ✅ Local n8n 2.49.9 (pinned npm), final run 2026-12-04 on the merged code (`52d090d`: this branch plus PR #9): contract **36/36**, n8n **40/40**, each of the 12 with a successful completed execution in n8n's own log | §4 |
 | n8n connected to the hosted preview | ❌ Not done, by decision: n8n stays local and free. A future hosted connection needs dedicated, narrowly scoped credentials first (§5). | §5 |
@@ -141,7 +141,7 @@ The conversion needs neither. It is one guarded SQL block, run once through the 
 
 The block is [`scripts/sql/showcase-conversion.sql`](../scripts/sql/showcase-conversion.sql). It is all-or-nothing, and **it is never run on the preview without your explicit approval for that run.**
 
-**Hardening and local rehearsal.** `tests/integration/showcase-conversion.test.ts` runs that exact SQL against a local database, 17/17 passing. Before converting, the test leaves behind what a sandbox can accumulate: a pending invitation, an open widget chat, and sessions for the visitor and for a staff identity.
+**Hardening and local rehearsal.** `tests/integration/showcase-conversion.test.ts` runs that exact SQL against a local database, 21/21 passing. Before converting, the test leaves behind what a sandbox can accumulate: a pending invitation, an open widget chat, and sessions for the visitor and for a staff identity.
 
 | Concern | Verified |
 |---|---|
@@ -156,6 +156,8 @@ The block is [`scripts/sql/showcase-conversion.sql`](../scripts/sql/showcase-con
 | Expired-sandbox cleanup | the showcase **survives** (`is_demo = false`, no expiry) with its services and knowledge base intact; a real expired sandbox in the same run is still removed |
 | Sandbox reset | refused, both for the former visitor and for the owner |
 | Live gate | stays on the mock until listed. Once listed: live for the owner only; `UNKNOWN_ORGANIZATION` (mock) for the former visitor and for the staff. |
+| Requests racing the conversion (the transaction is held open while the visitor acts) | an invitation the visitor creates during the conversion is refused; a staff membership it re-activates stays suspended; an invitation accepted during the conversion is refused. The first two **failed before the fix**: the block now locks `organization_memberships` and `organization_invitations` against writes (`SHARE ROW EXCLUSIVE`, at most 5 s wait) before its checks. |
+| Direct database access (the `authenticated` and `anon` roles the Supabase Data API uses) | the former visitor and the suspended staff cannot update the organization (flag, `is_demo`, expiry), re-activate memberships, insert invitations or memberships, or read widget sessions; `anon` has no privileges. |
 
 **Steps**
 1. **Owner:** sign up on the preview with **your own** email at `/register`, and confirm it. Supabase's built-in mailer delivers only to project team members, which includes you. Do not create an organization in onboarding. This also live-tests Supabase email sign-up, which is not yet verified.
@@ -411,4 +413,6 @@ Live AI stays **off** until step 7. Nothing below involves purchases by Claude, 
   2. a call whose chunk **write failed** and rolled back.
   In both, the clinic's page can under-report the deployment's real spend by one embedding request (a fraction of a cent at `text-embedding-3-small` prices). Compare spend with the ledger or the OpenAI dashboard, never with the per-clinic log. `tests/integration/embedding-spend-ledger.test.ts` (6 cases) checks that the ledger covers every billed call: concurrent duplicate jobs, results discarded after an edit or unpublish, a job that gives up after repeated edits, and both gaps.
 - **No standalone security review.** The Codex security review was requested three times on PR #8 and never ran (each request produced a code review). The authorization assessments in §3.1 were done by Claude, not by an independent reviewer, and must be repeated on the deployed commit before activation.
+- **The owner can change the showcase directly.** Through the app or the Supabase Data API, an ACTIVE `OWNER` or `ADMIN` may update its organization, which includes `settings.privateShowcase`, `is_demo` and `demo_expires_at`. Only you hold that role after the conversion, so only your own action could reopen the widget or make the organization eligible for sandbox cleanup. Blocking even that would need a database trigger, which means a new migration and your separate approval.
+- **The conversion briefly blocks membership and invitation writes for every tenant**, for the few milliseconds it runs (reads are not blocked). It gives up after 5 s rather than wait behind a long transaction; then it changes nothing and can be re-run.
 - **Live AI is unverified.** Every live path has been exercised only with a fake provider or the mock (§2.2, §2.3) until the key is configured.

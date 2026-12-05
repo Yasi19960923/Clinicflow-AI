@@ -8,6 +8,9 @@
 -- changes. `auth.users` is only READ (the Supabase-managed auth schema is never written).
 --
 -- What changes, and why it is safe for the sandbox lifecycle and for access:
+--  * Concurrency: the block first locks organization_memberships and organization_invitations against writes
+--    (SHARE ROW EXCLUSIVE, at most 5 s wait), so no request racing the conversion can add an invitation or
+--    re-activate a membership behind its checks.
 --  * organizations.is_demo := false, demo_expires_at := null. Cleanup (features/demo/session.ts cleanupExpiredDemos)
 --    deletes only `is_demo and demo_expires_at < now()`, and sandbox reset refuses non-demo organizations.
 --  * settings.privateShowcase := true. The anonymous website widget refuses the organization from now on
@@ -37,6 +40,14 @@ declare
   n int;
 begin
   if v_slug !~ '^[a-z0-9][a-z0-9-]{1,62}$' then raise exception 'invalid showcase slug'; end if;
+
+  -- Serialize with every in-flight membership or invitation write (any tenant, for the few milliseconds this block
+  -- runs). A request the visitor started just before could otherwise pass its RLS check against the old memberships
+  -- and commit after this block: a late invitation, or a re-activated staff membership. Writes already running
+  -- finish first and are seen by the guards below; later ones wait, then run against the converted state, where the
+  -- visitor is no longer a member. Reads are not blocked. Fails instead of waiting more than 5 s.
+  perform set_config('lock_timeout', '5s', true);
+  lock table public.organization_memberships, public.organization_invitations in share row exclusive mode;
 
   select id into v_owner from auth.users where lower(email) = lower(v_email) and email_confirmed_at is not null;
   if v_owner is null then raise exception 'owner account not found or email not confirmed'; end if;

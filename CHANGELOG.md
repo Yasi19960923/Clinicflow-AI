@@ -10,7 +10,8 @@ All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Du
   - suspends the retained synthetic staff memberships and deletes their app sessions, and deletes every widget session;
   - marks the organization `privateShowcase`, which closes the anonymous widget (`/widget/<slug>` and `/api/chat/*` answer 404) immediately, before live AI is activated;
   - checks as postconditions that the email-confirmed owner is the only ACTIVE member and that no invitation is pending.
-  - `tests/integration/showcase-conversion.test.ts` grows from 11 to 17 cases. Not run on the preview.
+  - locks `organization_memberships` and `organization_invitations` against writes before its checks. Without this, a request the visitor started just before could commit after the conversion: a new pending invitation, or a re-activated staff membership (both reproduced in a test).
+  - `tests/integration/showcase-conversion.test.ts` grows from 11 to 21 cases, including requests that race the conversion and direct database access through the Data API roles. Not run on the preview.
 - The anonymous website chat widget is refused for organizations listed in `LIVE_AI_ORGANIZATION_IDS`. Before this, `/api/chat/session` accepted any non-demo organization by slug (slugs and the `Origin` header are not secrets), so an anonymous visitor could have consumed a live organization's AI budget once live AI is enabled.
   - Opening a session answers `404 Clinic not found`, the same answer as for an unknown clinic.
   - A chat session opened before the organization was authorized stops working (`401`).

@@ -174,6 +174,26 @@ describe("converted showcase: lifecycle and access", () => {
     expect((await withService((tx) => tx<{ v: boolean }[]>`select (settings->>'privateShowcase')::boolean as v from organizations where id = ${showcase.orgId}`))[0]!.v).toBe(true);
   });
 
+  it("cannot be changed through direct database access (the Supabase Data API roles) by anyone but the owner", async () => {
+    const staff = (await withService((tx) => tx<{ user_id: string }[]>`select user_id from organization_memberships where organization_id = ${showcase.orgId} and status = 'SUSPENDED' limit 1`))[0]!.user_id;
+    // Former visitor and suspended staff, as `authenticated` with their own JWT claims (what PostgREST runs).
+    for (const u of [showcase.userId, staff]) {
+      expect(await withUser(u, (tx) => tx`update organizations set settings = settings - 'privateShowcase', is_demo = true, demo_expires_at = now() - interval '1 day' where id = ${showcase.orgId} returning id`)).toHaveLength(0);
+      expect(await withUser(u, (tx) => tx`update organization_memberships set status = 'ACTIVE' where organization_id = ${showcase.orgId} returning id`)).toHaveLength(0);
+      await expect(withUser(u, (tx) => tx`insert into organization_invitations (organization_id, email, role, token_hash, invited_by, expires_at)
+        values (${showcase.orgId}, ${`direct-${randomUUID().slice(0, 8)}@example.test`}, 'ADMIN', ${sha256Hex(randomUUID())}, ${u}, now() + interval '1 day')`)).rejects.toThrow(/row-level security/);
+      await expect(withUser(u, (tx) => tx`insert into organization_memberships (organization_id, user_id, role) values (${showcase.orgId}, ${u}, 'ADMIN')`)).rejects.toThrow(/row-level security/);
+      expect(await withUser(u, (tx) => tx`select id from widget_sessions`)).toHaveLength(0);
+    }
+    // Anonymous Data API callers have no privileges at all.
+    await expect(withService(async (tx) => {
+      await tx`select set_config('role', 'anon', true)`;
+      return tx`select id from organizations where id = ${showcase.orgId}`;
+    })).rejects.toThrow(/permission denied/);
+    expect(await orgRow(showcase.orgId)).toMatchObject({ is_demo: false, demo_expires_at: null });
+    expect((await withService((tx) => tx<{ v: boolean }[]>`select (settings->>'privateShowcase')::boolean as v from organizations where id = ${showcase.orgId}`))[0]!.v).toBe(true);
+  });
+
   it("survives expired-sandbox cleanup, which still removes real expired sandboxes", async () => {
     await withService((tx) => tx`update organizations set demo_expires_at = now() - interval '1 minute' where id = ${other.orgId}`);
     expect(await cleanupExpiredDemos(identity)).toBeGreaterThanOrEqual(1);
@@ -223,5 +243,74 @@ describe("converted showcase: lifecycle and access", () => {
       delete process.env.LIVE_AI_ORGANIZATION_IDS;
       resetEnvCache();
     }
+  });
+});
+
+/**
+ * Requests that race the conversion. The visitor is still the sandbox OWNER until the conversion commits, so a request
+ * it started just before can pass its RLS check against the old memberships. The conversion must still leave no
+ * pending invitation and no active member but the owner. The conversion transaction is held open here, so the
+ * concurrent request runs while it is in flight, exactly as a request arriving during the hosted run would.
+ */
+describe("requests racing the conversion", () => {
+  const deferred = () => {
+    let resolve!: () => void;
+    const p = new Promise<void>((r) => (resolve = r));
+    return { p, resolve };
+  };
+
+  type Sandbox = { orgId: string; userId: string };
+  async function race(concurrent: (sb: Sandbox) => Promise<unknown>, seed?: (sb: Sandbox) => Promise<unknown>) {
+    const sb = await createDemoWorkspace(`ip-hash-showcase-race-${randomUUID().slice(0, 6)}`);
+    await seed?.(sb);
+    const converted = deferred();
+    const commit = deferred();
+    const conv = withService(async (tx) => {
+      await tx.unsafe(conversionSql(sb.orgId, ownerEmail, `showcase-race-${randomUUID().slice(0, 10)}`));
+      converted.resolve();
+      await commit.p;
+    });
+    await Promise.race([converted.p, conv]);
+    const outcome = concurrent(sb).then(() => "completed", () => "refused");
+    await new Promise((r) => setTimeout(r, 300)); // the concurrent request is now waiting on the conversion
+    commit.resolve();
+    await conv;
+    const settled = await outcome;
+    const state = await withService(async (tx) => ({
+      pending: (await tx<{ n: number }[]>`select count(*)::int as n from organization_invitations where organization_id = ${sb.orgId} and status = 'PENDING'`)[0]!.n,
+      active: await tx<{ user_id: string }[]>`select user_id from organization_memberships where organization_id = ${sb.orgId} and status = 'ACTIVE'`,
+    }));
+    return { settled, ...state };
+  }
+
+  it("an invitation the visitor creates during the conversion never survives it", async () => {
+    const r = await race((sb) => withUser(sb.userId, (tx) => tx`insert into organization_invitations (organization_id, email, role, token_hash, invited_by, expires_at)
+      values (${sb.orgId}, ${`late-${randomUUID().slice(0, 8)}@example.test`}, 'ADMIN', ${sha256Hex(`late-${randomUUID()}`)}, ${sb.userId}, now() + interval '7 days')`));
+    expect(r.settled).toBe("refused"); // it waited for the conversion, then failed RLS: the visitor is no longer a member
+    expect(r.pending).toBe(0);
+    expect(r.active).toEqual([{ user_id: owner }]);
+  });
+
+  it("a staff membership the visitor re-activates during the conversion stays suspended", async () => {
+    const r = await race((sb) => withUser(sb.userId, (tx) => tx`update organization_memberships set status = 'ACTIVE', role = 'ADMIN'
+      where organization_id = ${sb.orgId} and user_id <> ${sb.userId}`));
+    expect(r.active).toEqual([{ user_id: owner }]);
+  });
+
+  it("an invitation accepted during the conversion is refused (the conversion has revoked it)", async () => {
+    const token = `race-accept-${randomUUID()}`;
+    const r = await race(
+      // The accept route's lookup (app/api/invitations/accept), run while the conversion is in flight.
+      (sb) => withService(async (tx) => {
+        const [inv] = await tx<{ id: string }[]>`select id from organization_invitations where organization_id = ${sb.orgId}
+          and token_hash = ${sha256Hex(token)} and status = 'PENDING' and expires_at > now() for update`;
+        if (!inv) throw new Error("This invitation is invalid or has expired.");
+      }),
+      (sb) => withService((tx) => tx`insert into organization_invitations (organization_id, email, role, token_hash, invited_by, expires_at)
+        values (${sb.orgId}, ${`early-${randomUUID().slice(0, 8)}@example.test`}, 'ADMIN', ${sha256Hex(token)}, ${sb.userId}, now() + interval '7 days')`),
+    );
+    expect(r.settled).toBe("refused");
+    expect(r.pending).toBe(0);
+    expect(r.active).toEqual([{ user_id: owner }]);
   });
 });

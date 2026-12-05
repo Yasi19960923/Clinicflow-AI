@@ -83,7 +83,7 @@ Open items:
 5. ⬜ Live AI. Readiness is recorded in [`docs/live-ai-and-n8n-verification.md`](docs/live-ai-and-n8n-verification.md). Verified so far: pricing, the offline spend controls, mock evals 63/63, and production sandboxes on the mock. Still blocked on the owner's manual steps:
    - the OpenAI key;
    - ✅ PR #8 (widget and machine-endpoint guards) merged and released 2026-12-05 (`5cd39a0`: CI green, production READY, smoke 12/12, sandboxes on the mock);
-   - merging the showcase-hardening PR (invitations revoked, staff suspended, sessions and widget tokens invalidated, widget closed before activation, routable channels refused);
+   - merging the showcase-hardening PR (invitations revoked, staff suspended, sessions and widget tokens invalidated, widget closed before activation, routable channels refused, concurrent membership and invitation writes serialized);
    - registering the owner's account, then approving the hardened showcase conversion (`scripts/sql/showcase-conversion.sql`);
    - repeating the authorization assessment on the deployed commit (no standalone Codex security review was performed);
    - explicit activation.
