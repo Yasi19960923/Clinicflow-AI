@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { withService } from "@/lib/db";
+import { findWidgetClinic } from "@/features/conversations/widget";
 import { ChatWidget } from "@/components/chatbot/widget";
 
 export const metadata = { title: "Chat", robots: { index: false } };
@@ -10,7 +11,7 @@ export default async function WidgetPage({ params, searchParams }: { params: Pro
   const { org } = await params;
   const { lang } = await searchParams;
   if (!/^[a-z0-9][a-z0-9-]{1,62}$/.test(org)) notFound();
-  const [o] = await withService((tx) => tx<{ name: string }[]>`select name from organizations where slug = ${org} and archived_at is null and (not is_demo or demo_expires_at > now())`);
+  const o = await withService((tx) => findWidgetClinic(tx, org));
   if (!o) notFound();
   return <ChatWidget org={org} clinicName={o.name} embedded initialLocale={lang === "ar" ? "ar" : "en"} />;
 }
