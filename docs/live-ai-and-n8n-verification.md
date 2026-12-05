@@ -7,6 +7,7 @@ This page records what was verified for the live OpenAI showcase and the n8n dem
 - Rechecked on 2026-12-04: a new public sandbox answered a playground question with `provider: mock`, `model: mock-flow-assistant`.
 - n8n is **not connected** to the preview. The built-in executor and the daily Vercel cron run everything.
 - Live messaging is off.
+- **Release of PR #8** (merge commit `5cd39a0`, 2026-12-05): post-merge CI succeeded, the production deployment is READY, the remote smoke suite passed 12/12, a new public sandbox still answers with `provider: mock`, and Vercel still has no `OPENAI_API_KEY` and no `LIVE_AI_ORGANIZATION_IDS`.
 
 **Approved configuration** (owner, 2026-12-04):
 
@@ -26,11 +27,11 @@ This page records what was verified for the live OpenAI showcase and the n8n dem
 |---|---|---|
 | Official model pricing | ✅ Verified 2026-12-04 | §2.1 |
 | Spend controls: atomic reservation, concurrency, daily cap | ✅ Verified with a fake provider · ⏳ live check blocked on the key | §2.2 |
-| Anonymous visitors cannot reach or spend a live organization | ✅ Security review of every route into the AI; widget and body-supplied organization ids refused for live organizations; tested · ⏳ hosted check after activation | §3.1 |
+| Anonymous visitors cannot reach or spend a live organization | ✅ Security review of every route into the AI; widget and body-supplied organization ids refused for live organizations; the widget is closed for a private showcase from the moment of conversion, before activation; tested · ⏳ hosted check after activation | §3.1 |
 | Public sandboxes stay on the mock | ✅ Verified on production 2026-12-04 | above |
 | Tool calling, booking confirmation, human handover | ✅ Mock evals 63/63 · ⏳ live evals blocked on the key | §2.3 |
 | Knowledge index rebuild and retrieval quality | ✅ Mock space (`kb:verify` ok) · ⏳ OpenAI space blocked on the key | §2.3 |
-| Showcase organization | ✅ Conversion procedure rehearsed locally (lifecycle and access, 11/11) · ⏳ blocked on the owner's account and approval to run it | §3.2 |
+| Showcase organization | ✅ Conversion procedure hardened and rehearsed locally (lifecycle and access, 17/17) · ⏳ blocked on the owner's account and approval to run it | §3.2 |
 | **Live AI enabled** | ❌ **No.** It waits for the key, the checks above and the owner's explicit activation. | — |
 | n8n: all 12 workflows imported and run against ClinicFlow | ✅ Local n8n 2.49.9 (pinned npm), final run 2026-12-04 on the merged code (`52d090d`: this branch plus PR #9): contract **36/36**, n8n **40/40**, each of the 12 with a successful completed execution in n8n's own log | §4 |
 | n8n connected to the hosted preview | ❌ Not done, by decision: n8n stays local and free. A future hosted connection needs dedicated, narrowly scoped credentials first (§5). | §5 |
@@ -110,7 +111,7 @@ The review went through every code path that reaches a model or an embedding cal
 |---|---|---|
 | Dashboard: AI playground, inbox draft, channel simulator, knowledge search | Signed-in **members** only. The organization comes from a membership verified under RLS; a forged `cf_org` cookie is ignored (`lib/auth/context.ts`). Members are added only by the owner's invitation, sent to a confirmed email. | code review |
 | Public sandboxes (`/api/demo/session`) | Each visitor gets a separate sandbox (`is_demo = true`), which is always refused live AI. Visitors cannot create permanent organizations (`/api/onboarding`). | `live-ai-access.test.ts`; production check |
-| **Website chat widget** (`/api/chat/session`, `/api/chat/message`, `/api/chat/messages`) | **Refused.** The slug and `Origin` are not secrets, so a live organization answers `404 Clinic not found`, like an unknown slug. A session opened before the organization was listed stops working (401). | `live-ai-access.test.ts` (3 cases) |
+| **Website chat widget** (`/widget/<slug>`, `/api/chat/session`, `/api/chat/message`, `/api/chat/messages`) | **Refused.** The slug and `Origin` are not secrets, so a live organization answers `404 Clinic not found`, like an unknown slug. A session opened before the organization was listed stops working (401). A **private showcase** (`settings.privateShowcase`, set by the conversion) is refused the same way **from the moment it is converted**, before live AI is activated, and the widget page answers 404 without showing its name. | `live-ai-access.test.ts` (3 cases); `showcase-conversion.test.ts` |
 | **`/api/internal/messages`, `/api/internal/events`** (HMAC with `INTERNAL_API_SECRET`) | **Refused for live organizations** (new in this review). Both take `organizationId` from the request body. n8n WF01 forwards that id from its own webhook caller, so a WF01 credential would otherwise let its holder aim live AI, or live re-embedding, at the showcase. The answer is `404 Organization not found`, the same as for a forged or unknown id. | `live-ai-access.test.ts` (4 cases; both fail without the fix) |
 | `/api/internal/jobs/*` | Jobs are created by the app itself. A live organization's workflows stay on the built-in executor unless the owner switches them. | executor-policy tests |
 | WhatsApp, social and email webhooks | Fail closed without a provider secret. The preview has none (`WHATSAPP_APP_SECRET`, `SOCIAL_APP_SECRET` and `EMAIL_WEBHOOK_SECRET` are unset, checked in Vercel 2026-12-04), and has **no LIVE integration connection** (hosted read-only query). Never connect a live channel to the showcase. | code review; Vercel env names; SQL |
@@ -118,40 +119,63 @@ The review went through every code path that reaches a model or an embedding cal
 
 On top of that, every live request reserves its worst-case cost against the deployment-wide **$0.50/day** cap before it is sent. The OpenAI project budget is the outer backstop.
 
-### 3.2 Creating it (procedure, rehearsed locally; not yet run on the preview)
-The showcase is a **freshly created public sandbox, converted** into a permanent private organization owned by you. This is the only route that gives it the full synthetic Nova dataset (services, providers, availability and the knowledge base that `kb:verify` checks). Nothing is copied from another tenant.
+**Authorization assessment on the final code (2026-12-05, main `5cd39a0` plus the showcase hardening).** Every route under `app/api` was classified by how it determines its organization:
+- **Member routes** (dashboard, AI playground, inbox draft, channel simulator, knowledge, settings, automations): all go through `authed()`, which takes the organization from an **ACTIVE** membership verified under RLS and checks the permission server-side. A suspended membership grants nothing.
+- **Public routes**: sign-in and registration (rate limited), `/api/demo/session` (creates a new, separate sandbox), the widget routes (refused for live organizations and private showcases), and invitation acceptance. Acceptance requires a signed-in account whose **confirmed** email matches the invitation, and only a `PENDING`, unexpired invitation.
+- **Machine routes** (`/api/internal/*`, `/api/webhooks/n8n`, `/api/webhooks/email`): HMAC with secrets the preview does not have, or `CRON_SECRET`. Body-supplied organization ids are refused for live organizations.
+- **Channel webhooks** (WhatsApp, social, email) route only through an `integration_connections` row: WhatsApp and social need `mode = 'LIVE'` and an `external_account_id`, and email needs a configured `inboundAddress`. Sandboxes are seeded with MOCK connections that have none of these, and the conversion now **refuses** a sandbox that has one.
+- **Sessions:** demo visitors and sign-ins get an app session (`private.auth_sessions`). Supabase Auth sessions exist only for accounts with a password or a confirmed mailbox, and the synthetic staff have neither. Membership is what grants access either way; deleting sessions is defence in depth.
 
-The conversion is one guarded, all-or-nothing SQL block: [`scripts/sql/showcase-conversion.sql`](../scripts/sql/showcase-conversion.sql). **It is never run on the preview without your explicit approval for that run.**
+Residual note: accepting an invitation re-activates an existing membership for that user. After conversion only the owner can invite, so this needs the owner's own action.
 
-**Lifecycle and access verification.** `tests/integration/showcase-conversion.test.ts` runs that exact SQL against a local database, 11/11 passing. It shows:
+**What this assessment is and is not.** It was done by Claude, in the same development sessions as the code (a focused sub-agent review on 2026-12-04 plus this pass). The **standalone Codex security review was not performed**: the three `@codex security review` requests on PR #8 each produced an ordinary Codex code review (zero findings at the final commit), not a security review. There has been no independent third-party review. Repeat this assessment on the exact commit that will be deployed **before** live activation (§3.3 step 1).
+
+### 3.2 Creating it (procedure, hardened and rehearsed locally; not yet run on the preview)
+The showcase is a **freshly opened public sandbox, converted** into a permanent private organization owned by you. Nothing is copied from another tenant.
+
+**Why conversion rather than creating a dedicated organization directly.** A direct creation would also be safe, but on the preview it needs one of two things:
+- running the TypeScript seeder (`seedOrganization`) with the hosted service-role database credentials and the Supabase Admin API, which Claude does not have and which you asked not to share; or
+- a new admin endpoint, which is new attack surface on a deployment that is meant to stay minimal.
+
+The conversion needs neither. It is one guarded SQL block, run once through the authorized Supabase connection after you approve it, and it yields the full synthetic Nova dataset (services, providers, availability and the knowledge base that `kb:verify` checks). Its risks come from the sandbox's past: a visitor, staff identities, invitations, widget chats and channel connections. They are removed by choosing a sandbox that **Claude opens itself immediately before the conversion**, so no third party has ever held it, and by the hardening below, which holds even if that assumption failed.
+
+The block is [`scripts/sql/showcase-conversion.sql`](../scripts/sql/showcase-conversion.sql). It is all-or-nothing, and **it is never run on the preview without your explicit approval for that run.**
+
+**Hardening and local rehearsal.** `tests/integration/showcase-conversion.test.ts` runs that exact SQL against a local database, 17/17 passing. Before converting, the test leaves behind what a sandbox can accumulate: a pending invitation, an open widget chat, and sessions for the visitor and for a staff identity.
 
 | Concern | Verified |
 |---|---|
 | Guards: unknown or unconfirmed owner, a demo visitor as owner, an invalid slug, a non-sandbox organization, a sandbox expiring within 30 minutes, a second run | each **refused, nothing changed** |
+| A member who is not the visitor or a passwordless synthetic staff identity (for example someone who accepted a sandbox invitation) | **refused, nothing changed** |
+| A channel connection a webhook could route to (LIVE, `external_account_id`, or an email `inboundAddress`) | **refused, nothing changed** |
+| Outstanding invitations | every `PENDING` invitation becomes `REVOKED`; the old link's token is not accepted |
+| Former visitor | membership, `demo_sessions` row and every app session removed. Cannot see the organization under RLS. |
+| Retained synthetic staff | kept, because the synthetic leads and conversations refer to them, but **SUSPENDED**, with their app sessions deleted. They have no password and an undeliverable `@staff.clinicflow.example` email. Under RLS they see nothing, and they stay on the mock even with a key and the showcase listed. |
+| Owner | the email-confirmed owner is the **only ACTIVE member**. The block checks this as a postcondition. |
+| Anonymous widget | closed **immediately**, before activation: opening a session answers 404, the widget page answers 404, and every existing widget session is deleted, so old tokens fail. The flag cannot be removed through the settings API, which only merges its own keys. |
 | Expired-sandbox cleanup | the showcase **survives** (`is_demo = false`, no expiry) with its services and knowledge base intact; a real expired sandbox in the same run is still removed |
 | Sandbox reset | refused, both for the former visitor and for the owner |
-| Former visitor | membership, `demo_sessions` row and every app session removed. Cannot see the organization under RLS. |
-| Owner | the only `OWNER`. Every other member is a passwordless synthetic staff identity (`@staff.clinicflow.example`) that cannot sign in. |
-| Live gate | stays on the mock until listed. Once listed: live for the owner, `UNKNOWN_ORGANIZATION` (mock) for the former visitor, widget answers `404`. |
+| Live gate | stays on the mock until listed. Once listed: live for the owner only; `UNKNOWN_ORGANIZATION` (mock) for the former visitor and for the staff. |
 
 **Steps**
 1. **Owner:** sign up on the preview with **your own** email at `/register`, and confirm it. Supabase's built-in mailer delivers only to project team members, which includes you. Do not create an organization in onboarding. This also live-tests Supabase email sign-up, which is not yet verified.
 2. **Owner:** tell Claude the account exists. Do not share the password.
-3. **Claude** opens a fresh public sandbox. Read-only checks follow: the sandbox has more than 30 minutes left, and your account exists with a confirmed email and is not a demo visitor. Claude then shows you the filled-in conversion block. Only after you approve it is the block run on the hosted database, once. The Supabase-managed `auth` schema is only read.
+3. **Claude** opens a fresh public sandbox and does **not** share its link. Read-only checks follow: the sandbox has more than 30 minutes left; it has no pending invitation, no widget session, no routable channel connection, and no member other than the visitor and the synthetic staff; and your account exists with a confirmed email and is not a demo visitor. Claude then shows you the filled-in block. Only after you approve it is the block run on the hosted database, once. The Supabase-managed `auth` schema is only read.
 4. **Checks after conversion** (Claude, read-only or anonymous):
-   - `is_demo = false`, and the only `OWNER` is your account;
-   - an anonymous `POST /api/chat/session` with the new slug still works (mock) **until** the organization is listed, and returns 404 afterwards;
+   - `is_demo = false`; exactly one ACTIVE member, your account, as `OWNER`; every other membership `SUSPENDED`;
+   - no `PENDING` invitation, no `widget_sessions` row, no app session for the former visitor or the staff;
+   - an anonymous `POST /api/chat/session` and `GET /widget/<slug>` answer **404**;
    - a new public sandbox still reports `provider: mock`.
 5. **Optional (owner):** delete the orphaned `visitor-…@demo.clinicflow.example` identity in **Supabase → Authentication → Users**. It has no membership and no session left.
 
 ### 3.3 Activation (only after your explicit confirmation)
-1. Make sure PR #8 (widget and machine-endpoint guards) is merged and deployed. Without it, the widget and the body-supplied organization ids are routes into a live organization.
+1. Make sure PR #8 (widget and machine-endpoint guards, merged 2026-12-05) and the showcase-hardening PR are merged and deployed, and that the authorization assessment (§3.1) has been repeated on that exact commit.
 2. In Vercel, set `LIVE_AI_ORGANIZATION_IDS=<showcase id>`, keep `OPENAI_DAILY_SPEND_CAP_USD=0.5`, and **Redeploy**.
 3. Sign in to the showcase. Then:
    - **AI agent** must show Provider: OpenAI (`gpt-5.4-mini`).
    - **Automations → Run due jobs now** re-indexes its knowledge in the OpenAI space.
    - In the channel simulator, ask a price question, book with "YES", and ask the pregnancy question, which must hand over.
-4. Run the anonymous checks again (§3.2 step 4). This ledger query must return 0:
+4. Run the anonymous checks again (§3.2 step 4); the widget must still answer 404. This ledger query must return 0:
    ```sql
    select count(*) from private.ai_spend_reservations r join organizations o on o.id = r.organization_id where o.is_demo;
    ```
@@ -362,14 +386,29 @@ alter table private.scheduler_runs enable row level security; -- no policies: se
 - **Tests:** an integration test that a tick writes exactly one row and that rows survive sandbox deletion; a SQL test that `authenticated` and `anon` cannot read the table.
 
 ## 7. Remaining manual steps (owner)
-1. **OpenAI** (§2.4):
-   - create the project;
-   - buy $5 of credits with auto recharge off;
-   - set the project budget, alert and allowed models;
-   - create the restricted key.
-2. **Key entry** (§2.5): into the secure form for `api.openai.com` in this environment (for the local live checks), and later into Vercel as a Sensitive Production variable. Never in chat.
-3. **Approve and merge PR #8** at its final commit.
-4. **Register your own account** on the preview and confirm the email, without creating an organization, and tell Claude (§3.2).
-5. **Approve the conversion run** (§3.2 step 3), after reviewing the filled-in block.
-6. **Confirm activation** after the live checks pass (§3.3). Until then live AI stays off.
-7. **Deferred, by decision:** hosted n8n (dedicated credentials first, §5) and the scheduler-run migration (§6).
+Live AI stays **off** until step 7. Nothing below involves purchases by Claude, secret rotation, external messaging or real patient data.
+
+1. **OpenAI project** (§2.4), at platform.openai.com:
+   - create the project `clinicflow-preview`;
+   - add **$5** of credit with **auto recharge off**;
+   - set the project budget ($5, alert at $3) and, if offered, allow only `gpt-5.4-mini` and `text-embedding-3-small`;
+   - create the **restricted**, project-owned key `clinicflow-preview-app` (Responses and Embeddings only), and store it in your password manager.
+2. **Local live checks** (optional but recommended): enter the key in the secure credential form for host `api.openai.com` that Claude opens in this environment. Claude then runs §2.2 and §2.3 against the **local** synthetic database (under $0.30 in total) and you compare the ledger with **OpenAI → Usage**. Remove the secret from the environment settings afterwards.
+3. **Vercel** (§2.5): **`clinicflow-ai` → Settings → Environment Variables**:
+   - add `OPENAI_API_KEY`, marked **Sensitive**, scoped to **Production** only;
+   - check that `OPENAI_MODEL=gpt-5.4-mini`, `OPENAI_EMBEDDING_MODEL=text-embedding-3-small` and `OPENAI_DAILY_SPEND_CAP_USD=0.5` are set (add any that are missing);
+   - **do not** set `LIVE_AI_ORGANIZATION_IDS` yet. Without it, adding the key changes nothing.
+   - Never paste the key into chat, a repository, an issue or a commit.
+4. **Approve and merge the showcase-hardening PR** at its final commit.
+5. **Register your own account** on the preview and confirm the email, without creating an organization, and tell Claude (§3.2).
+6. **Approve the conversion run** (§3.2 step 3), after reviewing the filled-in block.
+7. **Authorize activation** explicitly, after the repeated authorization assessment and the live checks (§3.3). Only then is `LIVE_AI_ORGANIZATION_IDS` set and the deployment redeployed.
+8. **Deferred, by decision:** hosted n8n (dedicated credentials first, §5) and the scheduler-run migration (§6). n8n stays local, free and optional.
+
+## 8. Known limitations
+- **Per-clinic AI usage log: two reporting gaps.** The authoritative spend ledger (`private.ai_spend_days`, `private.ai_spend_reservations`) records every paid embedding call: the reservation is made before the call and settled in its own transaction. The cap therefore always counts it. The per-clinic usage log (`ai_usage_events`, shown on the clinic's AI page) is written inside the indexing transaction and misses two cases:
+  1. a call whose knowledge document was **deleted** while the embedding ran;
+  2. a call whose chunk **write failed** and rolled back.
+  In both, the clinic's page can under-report the deployment's real spend by one embedding request (a fraction of a cent at `text-embedding-3-small` prices). Compare spend with the ledger or the OpenAI dashboard, never with the per-clinic log. `tests/integration/embedding-spend-ledger.test.ts` (6 cases) checks that the ledger covers every billed call: concurrent duplicate jobs, results discarded after an edit or unpublish, a job that gives up after repeated edits, and both gaps.
+- **No standalone security review.** The Codex security review was requested three times on PR #8 and never ran (each request produced a code review). The authorization assessments in §3.1 were done by Claude, not by an independent reviewer, and must be repeated on the deployed commit before activation.
+- **Live AI is unverified.** Every live path has been exercised only with a fake provider or the mock (§2.2, §2.3) until the key is configured.

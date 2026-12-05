@@ -82,8 +82,11 @@ Open items:
 4. 🟡 Move `vector`, `btree_gist` and `pg_trgm` out of `public` (Supabase advisor WARN).
 5. ⬜ Live AI. Readiness is recorded in [`docs/live-ai-and-n8n-verification.md`](docs/live-ai-and-n8n-verification.md). Verified so far: pricing, the offline spend controls, mock evals 63/63, and production sandboxes on the mock. Still blocked on the owner's manual steps:
    - the OpenAI key;
-   - merging PR #8 (widget and machine-endpoint guards);
-   - registering the owner's account, then approving the rehearsed showcase conversion (`scripts/sql/showcase-conversion.sql`);
+   - ✅ PR #8 (widget and machine-endpoint guards) merged and released 2026-12-05 (`5cd39a0`: CI green, production READY, smoke 12/12, sandboxes on the mock);
+   - merging the showcase-hardening PR (invitations revoked, staff suspended, sessions and widget tokens invalidated, widget closed before activation, routable channels refused);
+   - registering the owner's account, then approving the hardened showcase conversion (`scripts/sql/showcase-conversion.sql`);
+   - repeating the authorization assessment on the deployed commit (no standalone Codex security review was performed);
    - explicit activation.
+   - Known limitation: the per-clinic usage log misses two embedding cases (document deleted mid-call, failed chunk write); the authoritative spend ledger covers both (§8 of that document).
 6. ⏸ n8n against the hosted preview: deferred by decision (n8n stays local and free; the production `CRON_SECRET` is never shared with n8n). A future connection needs dedicated, narrowly scoped credentials first (§5 of that document).
 7. ⏸ Direct scheduler-run evidence: `private.scheduler_runs` proposal (§6), deferred by decision; needs separate approval for a migration.

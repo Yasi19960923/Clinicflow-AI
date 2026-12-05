@@ -11,7 +11,9 @@ import { resetEnvCache } from "@/lib/env";
 import { LocalShimIdentityAdmin, STAFF_EMAIL_DOMAIN } from "@/lib/auth/identity";
 import { cleanupExpiredDemos, createDemoWorkspace, resetDemoWorkspace } from "@/features/demo/session";
 import { liveAccessFor } from "@/features/ai-agent/live-access";
-import { createWidgetSession } from "@/features/conversations/widget";
+import { createWidgetSession, findWidgetClinic, resolveWidgetSession } from "@/features/conversations/widget";
+import { sha256Hex } from "@/lib/security/crypto";
+import type { NextRequest } from "next/server";
 
 const TEMPLATE = readFileSync("scripts/sql/showcase-conversion.sql", "utf8");
 const conversionSql = (sandboxId: string, ownerEmail: string, slug: string) => {
@@ -29,6 +31,13 @@ let owner = "";
 let showcase = { orgId: "", userId: "" };
 let other = { orgId: "", userId: "" };
 
+/** What the anonymous widget API sees for a bearer token. */
+const widgetRequest = (token: string) => ({ headers: new Headers({ authorization: `Bearer ${token}` }) }) as unknown as NextRequest;
+const invitationToken = `invite-${randomUUID()}`;
+let sandboxSlug = "";
+let oldWidgetToken = "";
+let staffWithSession = "";
+
 const orgRow = (id: string) => withService((tx) => tx<{ is_demo: boolean; demo_expires_at: Date | null; slug: string }[]>`select is_demo, demo_expires_at, slug from organizations where id = ${id}`).then((r) => r[0]);
 const count = (q: Promise<{ n: number }[]>) => q.then((r) => r[0]!.n);
 
@@ -38,6 +47,17 @@ beforeAll(async () => {
   other = await createDemoWorkspace("ip-hash-showcase-other");
   // The visitor's browser session (what the sandbox cookie points at).
   await withService((tx) => tx`insert into private.auth_sessions (user_id, expires_at) values (${showcase.userId}, now() + interval '4 hours')`);
+  // State the visitor can leave behind while it is still a sandbox: a pending invitation (OWNER has team:manage), an
+  // anonymous widget chat, and (defensively) an app session for one of the synthetic staff.
+  await withService(async (tx) => {
+    await tx`insert into organization_invitations (organization_id, email, role, token_hash, invited_by, expires_at)
+      values (${showcase.orgId}, ${`invitee-${randomUUID().slice(0, 8)}@example.test`}, 'ADMIN', ${sha256Hex(invitationToken)}, ${showcase.userId}, now() + interval '7 days')`;
+    sandboxSlug = (await tx<{ slug: string }[]>`select slug from organizations where id = ${showcase.orgId}`)[0]!.slug;
+    staffWithSession = (await tx<{ user_id: string }[]>`select user_id from organization_memberships where organization_id = ${showcase.orgId} and user_id <> ${showcase.userId} limit 1`)[0]!.user_id;
+    await tx`insert into private.auth_sessions (user_id, expires_at) values (${staffWithSession}, now() + interval '4 hours')`;
+  });
+  oldWidgetToken = (await createWidgetSession(sandboxSlug, "en", null)).token;
+  await resolveWidgetSession(widgetRequest(oldWidgetToken)); // works while it is a sandbox
 });
 afterAll(async () => {
   if (saved.key === undefined) delete process.env.OPENAI_API_KEY;
@@ -57,6 +77,23 @@ describe("showcase conversion guards (nothing changes when a guard fails)", () =
   ])("refuses %s", async (_label, run, message) => {
     await expect(run()).rejects.toThrow(message);
     expect(await orgRow(showcase.orgId)).toMatchObject({ is_demo: true });
+  });
+
+  it("refuses a sandbox with a member who is not synthetic staff (e.g. someone who accepted a sandbox invitation)", async () => {
+    const shared = await createDemoWorkspace("ip-hash-showcase-shared");
+    const invitee = await withService((tx) => identity.createUser(tx, { email: `invitee-${randomUUID().slice(0, 8)}@example.test`, password: `Synthetic-${randomUUID()}` }));
+    await withService((tx) => tx`insert into organization_memberships (organization_id, user_id, role) values (${shared.orgId}, ${invitee}, 'ADMIN')`);
+    await expect(convert(shared.orgId, ownerEmail, `${slug}-shared`)).rejects.toThrow(/members other than the visitor and synthetic staff/);
+    expect(await orgRow(shared.orgId)).toMatchObject({ is_demo: true });
+    expect(await count(withService((tx) => tx<{ n: number }[]>`select count(*)::int as n from organization_memberships where organization_id = ${shared.orgId} and status = 'ACTIVE'`))).toBeGreaterThan(1);
+  });
+
+  it("refuses a sandbox with a channel connection a webhook could route to", async () => {
+    const routed = await createDemoWorkspace("ip-hash-showcase-routed");
+    await withService((tx) => tx`update integration_connections set config = config || ${tx.json({ inboundAddress: `inbox-${randomUUID().slice(0, 8)}@example.test` })}
+      where organization_id = ${routed.orgId} and provider = 'EMAIL'`);
+    await expect(convert(routed.orgId, ownerEmail, `${slug}-routed`)).rejects.toThrow(/routable channel connection/);
+    expect(await orgRow(routed.orgId)).toMatchObject({ is_demo: true });
   });
 
   it("refuses a sandbox that expires within 30 minutes (cleanup could race the conversion)", async () => {
@@ -88,6 +125,55 @@ describe("converted showcase: lifecycle and access", () => {
     expect(await count(withService((tx) => tx<{ n: number }[]>`select count(*)::int as n from private.auth_sessions where user_id = ${showcase.userId}`))).toBe(0);
   });
 
+  it("leaves the email-confirmed owner as the only member with usable (ACTIVE) access", async () => {
+    const active = await withService((tx) => tx<{ user_id: string; confirmed: boolean }[]>`
+      select m.user_id, u.email_confirmed_at is not null as confirmed from organization_memberships m join auth.users u on u.id = m.user_id
+      where m.organization_id = ${showcase.orgId} and m.status = 'ACTIVE'`);
+    expect(active).toEqual([{ user_id: owner, confirmed: true }]);
+  });
+
+  it("suspends the retained synthetic staff: no password, no session, no access under RLS", async () => {
+    const staff = await withService((tx) => tx<{ user_id: string; status: string; email: string; has_password: boolean }[]>`
+      select m.user_id, m.status, u.email, coalesce(u.encrypted_password, '') <> '' as has_password
+      from organization_memberships m join auth.users u on u.id = m.user_id where m.organization_id = ${showcase.orgId} and m.user_id <> ${owner}`);
+    expect(staff.length).toBeGreaterThan(0);
+    // Even with a key configured and the showcase listed, a suspended staff identity cannot see it, so it stays on the mock.
+    process.env.OPENAI_API_KEY = "sk-placeholder-never-sent";
+    process.env.LIVE_AI_ORGANIZATION_IDS = showcase.orgId;
+    resetEnvCache();
+    for (const m of staff) {
+      expect(m).toMatchObject({ status: "SUSPENDED", has_password: false });
+      expect(m.email.endsWith(`@${STAFF_EMAIL_DOMAIN}`)).toBe(true);
+      expect(await withUser(m.user_id, (tx) => tx`select 1 from organizations where id = ${showcase.orgId}`)).toHaveLength(0);
+      expect(await withUser(m.user_id, (tx) => liveAccessFor(tx, showcase.orgId))).toEqual({ live: false, reason: "UNKNOWN_ORGANIZATION" });
+    }
+    if (saved.key === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = saved.key;
+    delete process.env.LIVE_AI_ORGANIZATION_IDS;
+    resetEnvCache();
+    expect(await count(withService((tx) => tx<{ n: number }[]>`select count(*)::int as n from private.auth_sessions where user_id = ${staffWithSession}`))).toBe(0);
+  });
+
+  it("revokes every pending invitation, so a link sent from the sandbox cannot be accepted", async () => {
+    const inv = await withService((tx) => tx<{ status: string }[]>`select status from organization_invitations where organization_id = ${showcase.orgId}`);
+    expect(inv.map((i) => i.status)).toEqual(["REVOKED"]);
+    // The lookup app/api/invitations/accept performs for the link's token.
+    const acceptable = await withService((tx) => tx`select id from organization_invitations where token_hash = ${sha256Hex(invitationToken)} and status = 'PENDING' and expires_at > now()`);
+    expect(acceptable).toHaveLength(0);
+  });
+
+  it("closes the anonymous widget immediately (before live AI is activated) and invalidates old widget tokens", async () => {
+    delete process.env.LIVE_AI_ORGANIZATION_IDS;
+    resetEnvCache();
+    await expect(resolveWidgetSession(widgetRequest(oldWidgetToken))).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    await expect(createWidgetSession(slug, "en", null)).rejects.toMatchObject({ code: "NOT_FOUND", message: "Clinic not found." });
+    await expect(createWidgetSession(sandboxSlug, "en", null)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await withService((tx) => findWidgetClinic(tx, slug))).toBeUndefined(); // the widget page answers 404 too
+    expect(await count(withService((tx) => tx<{ n: number }[]>`select count(*)::int as n from widget_sessions where organization_id = ${showcase.orgId}`))).toBe(0);
+    // The owner cannot reopen it through the organization settings API, which merges only its own keys.
+    expect((await withService((tx) => tx<{ v: boolean }[]>`select (settings->>'privateShowcase')::boolean as v from organizations where id = ${showcase.orgId}`))[0]!.v).toBe(true);
+  });
+
   it("survives expired-sandbox cleanup, which still removes real expired sandboxes", async () => {
     await withService((tx) => tx`update organizations set demo_expires_at = now() - interval '1 minute' where id = ${other.orgId}`);
     expect(await cleanupExpiredDemos(identity)).toBeGreaterThanOrEqual(1);
@@ -117,14 +203,13 @@ describe("converted showcase: lifecycle and access", () => {
     expect(asVisitor).toHaveLength(0);
   });
 
-  it("stays on the mock until listed; once listed it is live for members only and closed to the anonymous widget", async () => {
+  it("stays on the mock until listed; once listed it is live for the owner only and the widget stays closed", async () => {
     process.env.OPENAI_API_KEY = "sk-placeholder-never-sent";
     delete process.env.LIVE_AI_ORGANIZATION_IDS;
     resetEnvCache();
     try {
       expect(await withService((tx) => liveAccessFor(tx, showcase.orgId))).toEqual({ live: false, reason: "NOT_AUTHORIZED" });
-      const pre = await createWidgetSession(slug, "en", null); // not live yet: the widget still works (mock)
-      expect(pre.token).toBeTruthy();
+      await expect(createWidgetSession(slug, "en", null)).rejects.toMatchObject({ code: "NOT_FOUND" }); // closed before activation too
 
       process.env.LIVE_AI_ORGANIZATION_IDS = showcase.orgId;
       resetEnvCache();
