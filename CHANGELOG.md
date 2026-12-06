@@ -4,6 +4,14 @@ All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Du
 
 ## [Unreleased] — live AI showcase guard and n8n verification
 ### Security
+- Private showcase hardening (`scripts/sql/showcase-conversion.sql`, `features/conversations/widget.ts`). The conversion of a sandbox into the private showcase now:
+  - revokes every pending invitation of the sandbox;
+  - refuses to run if the sandbox has a member other than the visitor and the passwordless synthetic staff, or a channel connection a webhook could route to;
+  - suspends the retained synthetic staff memberships and deletes their app sessions, and deletes every widget session;
+  - marks the organization `privateShowcase`, which closes the anonymous widget (`/widget/<slug>` and `/api/chat/*` answer 404) immediately, before live AI is activated;
+  - checks as postconditions that the email-confirmed owner is the only ACTIVE member and that no invitation is pending.
+  - locks `organization_memberships` and `organization_invitations` against writes before its checks. Without this, a request the visitor started just before could commit after the conversion: a new pending invitation, or a re-activated staff membership (both reproduced in a test).
+  - `tests/integration/showcase-conversion.test.ts` grows from 11 to 21 cases, including requests that race the conversion and direct database access through the Data API roles. Not run on the preview.
 - The anonymous website chat widget is refused for organizations listed in `LIVE_AI_ORGANIZATION_IDS`. Before this, `/api/chat/session` accepted any non-demo organization by slug (slugs and the `Origin` header are not secrets), so an anonymous visitor could have consumed a live organization's AI budget once live AI is enabled.
   - Opening a session answers `404 Clinic not found`, the same answer as for an unknown clinic.
   - A chat session opened before the organization was authorized stops working (`401`).
@@ -24,6 +32,7 @@ All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Du
   - Fault injection against the real n8n (startup timeout, exception after start, SIGINT) left no process and no published workflow.
   - Final real run on the merged code (`52d090d`: the fully reviewed verifier plus the PR #9 indexer fix, freshly reset local database): contract 36/36, n8n 40/40, all 12 workflows with a successful finished execution in n8n's own log (57 in total, 0 failed), no process and no published workflow left.
 ### Added
+- `tests/integration/embedding-spend-ledger.test.ts` (6 cases): every billed knowledge-base embedding call is in the authoritative spend ledger, including concurrent duplicate jobs, results discarded after an edit or unpublish, a job that gives up, a document deleted mid-call and a failed chunk write. The last two are known gaps of the per-clinic usage log (`docs/live-ai-and-n8n-verification.md` §8).
 - `scripts/n8n-e2e-verify.mjs`: local, isolated verification of all 12 n8n workflows against a local ClinicFlow. It covers machine authentication, executor ownership, the claim/execute/complete contract, retries, dead-letter, idempotency, duplicate delivery, tenant isolation, and real n8n-triggered executions. It refuses a non-local database.
 - `scripts/sql/showcase-conversion.sql`: guarded, all-or-nothing conversion of one fresh sandbox into the private showcase. `tests/integration/showcase-conversion.test.ts` (11 cases) rehearses it locally and checks the guards, survival of expired-sandbox cleanup, refusal of sandbox reset, removal of the visitor, the owner as the only OWNER, and the live-AI gate. Not run on the preview.
 - `docs/live-ai-and-n8n-verification.md`: what was verified on 2026-12-04, plus:
