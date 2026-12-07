@@ -172,17 +172,23 @@ The block is [`scripts/sql/showcase-conversion.sql`](../scripts/sql/showcase-con
 
 ### 3.3 Activation (only after your explicit confirmation)
 1. Make sure PR #8 (widget and machine-endpoint guards, merged 2026-12-05) and the showcase-hardening PR are merged and deployed, and that the authorization assessment (§3.1) has been repeated on that exact commit.
-2. In Vercel, set `LIVE_AI_ORGANIZATION_IDS=<showcase id>`, keep `OPENAI_DAILY_SPEND_CAP_USD=0.5`, and **Redeploy**.
-3. Sign in to the showcase. Then:
-   - **AI agent** must show Provider: OpenAI (`gpt-5.4-mini`).
+2. Per-organization budgets (`docs/commercial-ai-billing.md`): the budget migration `20261207000100_ai_org_budgets` must be applied to the hosted database (separate approval). The showcase also needs a billing period with an allowance, for example $5 for the month. That is a hosted ledger write, also needing separate approval:
+   ```bash
+   CONFIRM_HOSTED_LEDGER_WRITE=<db host> pnpm ai:budget open --org <showcase id> --usd 5 --start <ISO start> --end <ISO end> --key showcase-<yyyy-mm> --reason "Showcase allowance"
+   ```
+   Without it, every paid request is refused (`NO_ALLOWANCE`) and conversations go to staff.
+3. In Vercel, set `LIVE_AI_ORGANIZATION_IDS=<showcase id>`, keep `OPENAI_DAILY_SPEND_CAP_USD=0.5`, and **Redeploy**.
+4. Sign in to the showcase. Then:
+   - **AI agent** must show Provider: OpenAI (`gpt-5.4-mini`) and the **AI allowance** card.
    - **Automations → Run due jobs now** re-indexes its knowledge in the OpenAI space.
    - In the channel simulator, ask a price question, book with "YES", and ask the pregnancy question, which must hand over.
-4. Run the anonymous checks again (§3.2 step 4); the widget must still answer 404. This ledger query must return 0:
+5. Run the anonymous checks again (§3.2 step 4); the widget must still answer 404. This ledger query must return 0:
    ```sql
    select count(*) from private.ai_spend_reservations r join organizations o on o.id = r.organization_id where o.is_demo;
    ```
 
 **Switching live AI off:** use any one of these.
+- `pnpm ai:budget platform-pause --reason "…"` (immediate, no redeploy; hosted needs `CONFIRM_HOSTED_LEDGER_WRITE`), or pause only the showcase's period with `pnpm ai:budget pause`.
 - Set `OPENAI_DAILY_SPEND_CAP_USD=0` and redeploy.
 - Remove `LIVE_AI_ORGANIZATION_IDS` and redeploy.
 - Revoke the key in OpenAI.
@@ -408,7 +414,7 @@ Live AI stays **off** until step 7. Nothing below involves purchases by Claude, 
 8. **Deferred, by decision:** hosted n8n (dedicated credentials first, §5) and the scheduler-run migration (§6). n8n stays local, free and optional.
 
 ## 8. Known limitations
-- **Per-clinic AI usage log: two reporting gaps.** The authoritative spend ledger (`private.ai_spend_days`, `private.ai_spend_reservations`) records every paid embedding call: the reservation is made before the call and settled in its own transaction. The cap therefore always counts it. The per-clinic usage log (`ai_usage_events`, shown on the clinic's AI page) is written inside the indexing transaction and misses two cases:
+- **Per-clinic AI usage: the two reporting gaps are closed for money** (per-clinic budgets PR, `docs/commercial-ai-billing.md`). Per-clinic cost (AI page, analytics, allowance card, `pnpm ai:budget status`) now reads the ledger and its billing periods, which include both cases below. `ai_usage_events` remains a token **activity** log and still misses them. Original note, kept for history: the authoritative spend ledger (`private.ai_spend_days`, `private.ai_spend_reservations`) records every paid embedding call: the reservation is made before the call and settled in its own transaction. The cap therefore always counts it. The per-clinic usage log (`ai_usage_events`, shown on the clinic's AI page) is written inside the indexing transaction and misses two cases:
   1. a call whose knowledge document was **deleted** while the embedding ran;
   2. a call whose chunk **write failed** and rolled back.
   In both, the clinic's page can under-report the deployment's real spend by one embedding request (a fraction of a cent at `text-embedding-3-small` prices). Compare spend with the ledger or the OpenAI dashboard, never with the per-clinic log. `tests/integration/embedding-spend-ledger.test.ts` (6 cases) checks that the ledger covers every billed call: concurrent duplicate jobs, results discarded after an edit or unpublish, a job that gives up after repeated edits, and both gaps.

@@ -42,7 +42,7 @@ export async function runSpendCheck(o: SpendCheckOptions) {
   const reported: ReportedUsage[] = [];
   const outcomes = await Promise.allSettled(
     Array.from({ length: o.parallel }, () =>
-      guardedLiveCall({ orgId: null, correlationId }, req, async () => {
+      guardedLiveCall({ orgId: null, operatorCheck: true, correlationId }, req, async () => {
         const usage = await o.call(body);
         if (usage) reported.push(usage);
         return { value: usage, usage };

@@ -11,6 +11,7 @@ import { runAgentTurn } from "@/features/ai-agent/agent";
 import { MockAgentProvider } from "@/features/ai-agent/providers/mock";
 import type { AgentProvider, ProviderInput } from "@/features/ai-agent/providers/types";
 import { orgBySlug } from "../support/fixtures";
+import { clearAllowances, grantLiveAllowance } from "../support/ai-allowance";
 
 afterAll(closeDb);
 
@@ -29,8 +30,17 @@ async function resetLedger() {
     }
   });
 }
-beforeEach(resetLedger);
-afterEach(resetLedger);
+// Both seeded clinics are live with an allowance far above the deployment-wide cap, so the cap is what binds here
+// (per-organization budgets: tests/integration/ai-org-budget.test.ts).
+beforeEach(async () => {
+  await resetLedger();
+  await clearAllowances();
+  await grantLiveAllowance([await orgBySlug("crescent-dental-studio"), await orgBySlug("nova-aesthetic-clinic")]);
+});
+afterEach(async () => {
+  await resetLedger();
+  await clearAllowances();
+});
 
 /** Reports itself as live, sleeps like a network call, and goes through the spend guard when the agent provides one. */
 function slowFakeLive() {

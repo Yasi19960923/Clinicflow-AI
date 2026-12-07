@@ -38,6 +38,8 @@ Status legend: ✅ done & verified · 🟡 implemented, not live-tested / partia
 - ✅ Live evals reserve a conservative per-case upper bound before every case (first included); fail-closed paths verified offline; default eval budget $1
 - ✅ v0.5.0 model migration: default `gpt-5.4-mini` + `text-embedding-3-small` with a verified pricing registry (dates + official sources); deprecated `gpt-5-mini` and unpriced models fail closed; uncached input pricing, reasoning tokens counted once, retries reserved per attempt; daily cap default $0.50 (regression- and concurrency-tested offline; **gpt-5.4-mini not live-tested**)
 - ✅ Live AI only for organizations in `LIVE_AI_ORGANIZATION_IDS`, never for demo sandboxes; mock fully functional without a key
+- 🟡 Per-clinic AI budgets (commercial billing PR 1, `docs/commercial-ai-billing.md`): billing periods, allowance + day cap in one atomic reservation, kill switch, per-clinic pause and rate limit, idempotent audited adjustments, 80/90/100 % notices, ledger-based per-clinic reporting, allowance card (EN/AR). Tested locally with a fake provider; migration **not applied to the hosted DB**; live AI still off
+- ⬜ Commercial billing PR 2–5: subscriptions + platform-admin dashboard, clinic billing + manual invoices, payment provider (after selection and approval), commercial channel authorization (after compliance assessment)
 - ✅ Knowledge embedding spaces (provider, model, dimensions, version): no cross-space retrieval, automatic re-index on provider switch, `pnpm kb:verify` retrieval check (mock verified; OpenAI run pending a key)
 - ✅ Knowledge base workflow, versions, indexing, retrieval preview
 - ⬜ Supabase Realtime in UI (polling used)
@@ -87,6 +89,7 @@ Open items:
    - registering the owner's account, then approving the hardened showcase conversion (`scripts/sql/showcase-conversion.sql`);
    - repeating the authorization assessment on the deployed commit (no standalone Codex security review was performed);
    - explicit activation.
-   - Known limitation: the per-clinic usage log misses two embedding cases (document deleted mid-call, failed chunk write); the authoritative spend ledger covers both (§8 of that document).
+   - Known limitation: the per-clinic usage log misses two embedding cases (document deleted mid-call, failed chunk write); the authoritative spend ledger covers both (§8 of that document). The per-clinic budgets PR moves per-clinic money reporting onto the ledger.
+   - With per-clinic budgets, activation also needs the budget migration applied to the hosted DB and a billing period with an allowance for the showcase (both separate approvals).
 6. ⏸ n8n against the hosted preview: deferred by decision (n8n stays local and free; the production `CRON_SECRET` is never shared with n8n). A future connection needs dedicated, narrowly scoped credentials first (§5 of that document).
 7. ⏸ Direct scheduler-run evidence: `private.scheduler_runs` proposal (§6), deferred by decision; needs separate approval for a migration.

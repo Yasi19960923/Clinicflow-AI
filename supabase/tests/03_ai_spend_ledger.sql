@@ -7,8 +7,11 @@ insert into organizations (id, name, slug) values ('10000000-0000-0000-0000-0000
 insert into organization_memberships (organization_id, user_id, role) values
   ('10000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d1', 'OWNER');
 insert into private.ai_spend_days (day, committed_micro_usd) values ('2026-01-01', 100);
-insert into private.ai_spend_reservations (day, organization_id, kind, model, reserved_micro_usd, charged_micro_usd, status, expires_at)
-  values ('2026-01-01', '10000000-0000-0000-0000-0000000000d1', 'RESPONSE', 'gpt-5-mini', 100, 100, 'RESERVED', now());
+-- A reservation made for an organization names the billing period that admitted it (20261207000100_ai_org_budgets.sql).
+insert into private.ai_budget_periods (id, organization_id, period_start, period_end, allocated_micro_usd, committed_micro_usd)
+  values ('20000000-0000-0000-0000-0000000000d1', '10000000-0000-0000-0000-0000000000d1', '2026-01-01', '2026-02-01', 1000, 100);
+insert into private.ai_spend_reservations (day, organization_id, budget_period_id, kind, model, reserved_micro_usd, charged_micro_usd, status, expires_at)
+  values ('2026-01-01', '10000000-0000-0000-0000-0000000000d1', '20000000-0000-0000-0000-0000000000d1', 'RESPONSE', 'gpt-5-mini', 100, 100, 'RESERVED', now());
 
 do $$
 begin
