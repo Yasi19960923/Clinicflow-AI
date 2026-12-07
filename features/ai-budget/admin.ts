@@ -27,11 +27,18 @@ function assertActor(a: Actor) {
   if (a.reason.trim().length < 3 || a.reason.length > 500) throw new AppError("VALIDATION_FAILED", "A reason (3–500 characters) is required.");
 }
 
-type ExistingAdjustment = { org: string; period: string; kind: string; amount: number };
+type ExistingAdjustment = { org: string; period: string; kind: string; amount: number; start: Date; end: Date };
 async function existingAdjustment(tx: Tx, key: string): Promise<ExistingAdjustment | undefined> {
-  const [a] = await tx<ExistingAdjustment[]>`select organization_id as org, period_id as period, kind, amount_micro_usd::float8 as amount
-    from private.ai_budget_adjustments where idempotency_key = ${key}`;
+  const [a] = await tx<ExistingAdjustment[]>`select a.organization_id as org, a.period_id as period, a.kind, a.amount_micro_usd::float8 as amount,
+      p.period_start as start, p.period_end as "end"
+    from private.ai_budget_adjustments a join private.ai_budget_periods p on p.id = a.period_id where a.idempotency_key = ${key}`;
   return a;
+}
+
+/** Whether a stored opening (ALLOCATION) is exactly the requested one: same clinic, amount and billing dates. */
+function sameOpening(prior: ExistingAdjustment, req: { orgId: string; start: Date; end: Date; allocationMicroUsd: number }) {
+  return prior.kind === "ALLOCATION" && prior.org === req.orgId && prior.amount === req.allocationMicroUsd
+    && prior.start.getTime() === req.start.getTime() && prior.end.getTime() === req.end.getTime();
 }
 
 /**
@@ -48,7 +55,7 @@ export async function openBudgetPeriod(input: { orgId: string; start: Date; end:
     return await withLedger(async (tx) => {
       const prior = await existingAdjustment(tx, input.idempotencyKey);
       if (prior) {
-        if (prior.org !== input.orgId || prior.kind !== "ALLOCATION" || prior.amount !== input.allocationMicroUsd) throw new AppError("CONFLICT", "This idempotency key was already used for a different change.");
+        if (!sameOpening(prior, input)) throw new AppError("CONFLICT", "This idempotency key was already used for a different change.");
         return { periodId: prior.period, created: false };
       }
       const [o] = await tx<{ is_demo: boolean }[]>`select is_demo from public.organizations where id = ${input.orgId}::uuid for share`;
@@ -65,16 +72,14 @@ export async function openBudgetPeriod(input: { orgId: string; start: Date; end:
     });
   } catch (err) {
     if (pgErrorCode(err) === PG.EXCLUSION_VIOLATION) throw new AppError("CONFLICT", "This organization already has a billing period overlapping those dates.");
-    if (pgErrorCode(err) === PG.UNIQUE_VIOLATION) return retryIdempotent(input.idempotencyKey, input.orgId, "ALLOCATION", input.allocationMicroUsd);
+    if (pgErrorCode(err) === PG.UNIQUE_VIOLATION) {
+      // A concurrent request with the same key committed first: return its result only if it is the same change.
+      const prior = await withLedger((tx) => existingAdjustment(tx, input.idempotencyKey));
+      if (prior && sameOpening(prior, input)) return { periodId: prior.period, created: false };
+      throw new AppError("CONFLICT", "This idempotency key was already used for a different change.");
+    }
     throw err;
   }
-}
-
-/** A concurrent request with the same key committed first: return its result if it is the same change. */
-async function retryIdempotent(key: string, orgId: string, kind: AdjustmentKind, amount: number) {
-  const prior = await withLedger((tx) => existingAdjustment(tx, key));
-  if (prior && prior.org === orgId && prior.kind === kind && prior.amount === amount) return { periodId: prior.period, created: false };
-  throw new AppError("CONFLICT", "This idempotency key was already used for a different change.");
 }
 
 /**

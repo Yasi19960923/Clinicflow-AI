@@ -258,6 +258,9 @@ describe("limit management", () => {
     expect(await openBudgetPeriod({ orgId: crescent, start, end, allocationMicroUsd: 10_000_000, idempotencyKey: key, actor })).toEqual({ periodId: first.periodId, created: false });
     await expect(openBudgetPeriod({ orgId: crescent, start: new Date("2027-01-15T00:00:00Z"), end: new Date("2027-03-01T00:00:00Z"), allocationMicroUsd: 1, idempotencyKey: `open-${randomUUID()}`, actor }))
       .rejects.toMatchObject({ code: "CONFLICT" });
+    // The same key for the same clinic and amount but different billing dates is a different change, not a replay.
+    await expect(openBudgetPeriod({ orgId: crescent, start: end, end: new Date("2027-03-01T00:00:00Z"), allocationMicroUsd: 10_000_000, idempotencyKey: key, actor }))
+      .rejects.toMatchObject({ code: "CONFLICT" });
     // Back-to-back periods are fine ([start, end) ranges).
     expect((await openBudgetPeriod({ orgId: crescent, start: end, end: new Date("2027-03-01T00:00:00Z"), allocationMicroUsd: 1, idempotencyKey: `open-${randomUUID()}`, actor })).created).toBe(true);
   });

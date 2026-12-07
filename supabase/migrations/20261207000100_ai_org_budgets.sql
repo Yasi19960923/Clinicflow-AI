@@ -17,9 +17,10 @@
 --    platform kill switch).
 --  * private.ai_platform_controls: a single row holding the platform-wide emergency switch for live AI. It applies
 --    without a redeploy, in addition to OPENAI_DAILY_SPEND_CAP_USD.
---  * private.ai_spend_reservations.budget_period_id: the period a reservation was admitted against. Settlement uses
---    it (never "the current period"), so a request that finishes after a period boundary is charged to the period
---    that admitted it.
+--  * private.ai_spend_reservations.budget_period_id: the period a reservation was admitted against (composite FK with
+--    the reservation's organization). Settlement uses it (never "the current period"), so a request that finishes
+--    after a period boundary is charged to the period that admitted it. Reservations that already exist are marked
+--    `pre_budget` so they can still expire and settle (against the day total only).
 --
 -- Amounts are integer micro-USD (bigint); no floating point is stored or used for balances.
 -- Server-only: the private schema is not exposed through the Data API and is granted to service_role only.
@@ -81,12 +82,24 @@ create table private.ai_platform_controls (
 insert into private.ai_platform_controls (id) values (true) on conflict do nothing;
 
 alter table private.ai_spend_reservations
-  add column budget_period_id uuid references private.ai_budget_periods (id) on delete restrict;
--- Every NEW reservation made for an organization names the period that admitted it. Operator checks without an
--- organization (scripts/live-spend-check.ts) count against the deployment-wide cap only. NOT VALID: existing rows
--- (made before per-organization budgets) are not re-checked.
+  add column budget_period_id uuid,
+  -- true only for reservations that existed before this migration (they were made without a billing period and must
+  -- still be able to expire and settle); never set by the application.
+  add column pre_budget boolean not null default false;
+update private.ai_spend_reservations set pre_budget = true where organization_id is not null;
+-- The period belongs to the reservation's own organization (composite tenant FK), so settling a reservation can only
+-- ever change its own clinic's balance.
 alter table private.ai_spend_reservations
-  add constraint ai_spend_reservations_org_period check (organization_id is null or budget_period_id is not null) not valid;
+  add constraint ai_spend_reservations_period_fk foreign key (organization_id, budget_period_id)
+    references private.ai_budget_periods (organization_id, id) on delete restrict;
+-- Every reservation made for an organization since this migration names the period that admitted it, and a period is
+-- never named without its organization (MATCH SIMPLE would otherwise skip the FK). Operator checks without an
+-- organization (scripts/live-spend-check.ts) count against the deployment-wide cap only.
+alter table private.ai_spend_reservations
+  add constraint ai_spend_reservations_org_period check (
+    (organization_id is null and budget_period_id is null)
+    or (organization_id is not null and (budget_period_id is not null or pre_budget))
+  );
 -- Per-organization rate limiting and per-period reporting.
 create index ai_spend_reservations_org_created_idx on private.ai_spend_reservations (organization_id, created_at desc) where organization_id is not null;
 create index ai_spend_reservations_period_idx on private.ai_spend_reservations (budget_period_id, status) where budget_period_id is not null;
