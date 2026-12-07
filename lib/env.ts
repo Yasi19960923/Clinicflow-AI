@@ -42,6 +42,11 @@ const schema = z.object({
   /** Deployment-wide estimated USD per UTC day for live OpenAI calls; 0 blocks live calls (features/ai-agent/spend.ts). */
   OPENAI_DAILY_SPEND_CAP_USD: z.coerce.number().min(0).max(1000).default(0.5),
   /**
+   * Paid OpenAI requests one organization may START per rolling minute (each agent round and each embedding counts),
+   * enforced in the spend ledger so one clinic cannot monopolize the shared API key's capacity.
+   */
+  AI_ORG_LIVE_REQUESTS_PER_MINUTE: z.coerce.number().int().min(1).max(10000).default(60),
+  /**
    * Organizations allowed to use LIVE AI (comma-separated UUIDs). Empty (default): every organization uses the mock
    * provider even when OPENAI_API_KEY is set. Demo sandboxes always use the mock (features/ai-agent/live-access.ts).
    */

@@ -22,7 +22,8 @@ import { OpenAIAgentProvider } from "@/features/ai-agent/providers/openai";
 import type { AgentProvider, ChatTurn } from "@/features/ai-agent/providers/types";
 import { bookAppointment, cancelAppointment, rescheduleAppointment } from "@/features/appointments/service";
 import { formatSlotLocal } from "@/features/appointments/availability";
-import { liveCallGuard, liveSpendCapReached } from "@/features/ai-agent/spend";
+import { liveCallGuard, liveSpendPrecheck, spendRefusalReason } from "@/features/ai-agent/spend";
+import type { SpendRefusalReason } from "@/features/ai-budget/rules";
 import { liveAccessFor, type LiveAccess } from "@/features/ai-agent/live-access";
 import { getEmbeddingProvider } from "@/features/knowledge-base/openai-embeddings";
 import { createLead } from "@/features/leads/service";
@@ -60,7 +61,12 @@ export type AgentTurnResult = {
   toolCalls: Array<{ name: string; ok: boolean }>;
   provider: string;
   model: string;
+  /** Why the turn was stopped by a limit (outcome BUDGET_EXCEEDED); null otherwise. */
+  limitReason: LimitReason | null;
 };
+
+/** Spend-ledger refusals plus the per-organization daily request count and the public sandbox quota. */
+export type LimitReason = SpendRefusalReason | "DAILY_REQUEST_LIMIT" | "DEMO_QUOTA";
 
 /** Detects a claim that an appointment was booked/changed (negations like "nothing has been booked" excluded). */
 export const BOOKING_CLAIM = /\b(your|the)\s+(appointment|booking|consultation)\b[^.!?\n]{0,60}\b(is|has been|was)\s+(now\s+)?(booked|confirmed|cancell?ed|rescheduled)\b|\byou(?:'re| are) (all )?(booked|confirmed)\b|تم (تأكيد|حجز|إلغاء) (موعدك|الموعد|حجزك)/i;
@@ -132,12 +138,29 @@ export async function runAgentTurn(tx: Tx, input: AgentTurnInput): Promise<Agent
     outcome = "HANDOVER";
     return base(lang, intent, reply, { requires_human: true, handover_reason: reason, safety_category: safety, proposed_actions: [{ type: "HANDOVER", note: reason }] });
   };
-  const budgetHandover = async () => {
+  let limitReason: LimitReason | null = null;
+  /**
+   * A limit stopped the turn: the customer gets the standard "a team member will help" reply (never a mock answer)
+   * and the conversation is handed to staff. Staff are notified once per day and reason; the per-clinic allowance
+   * notices (80/90/100 %) come from the spend ledger itself, and a per-minute rate limit is not notified.
+   */
+  const budgetHandover = async (reason: LimitReason) => {
     const d = handover("BUDGET_EXCEEDED", "unknown", SAFE_REPLIES.AI_UNAVAILABLE[lang]);
     outcome = "BUDGET_EXCEEDED";
-    await tx`insert into notifications (organization_id, recipient_roles, category, title, body, link_path, dedup_key)
-      values (${input.orgId}, ${["OWNER", "ADMIN"]}, 'AI_BUDGET_LIMIT', 'AI daily budget reached', 'Automated replies are paused; conversations are routed to staff.', '/ai-agent', ${`budget:${now.toISOString().slice(0, 10)}`})
-      on conflict do nothing`;
+    limitReason = reason;
+    errCode = `LIMIT_${reason}`;
+    const day = now.toISOString().slice(0, 10);
+    const notice = reason === "ORG_ALLOWANCE" || reason === "ORG_RATE_LIMIT" || reason === "NOT_ELIGIBLE" ? null
+      : reason === "GLOBAL_CAP" || reason === "DAILY_REQUEST_LIMIT" || reason === "DEMO_QUOTA"
+        ? { title: "AI daily budget reached", body: "Automated replies are paused; conversations are routed to staff.", key: `budget:${day}` }
+        : reason === "NO_ALLOWANCE"
+          ? { title: "No AI allowance for this billing period", body: "Automated replies are paused until an AI allowance is set for the current billing period; conversations are routed to staff.", key: `budget:${day}:${reason}` }
+          : { title: "AI replies paused", body: "Automated replies are paused by the platform; conversations are routed to staff.", key: `budget:${day}:${reason}` };
+    if (notice) {
+      await tx`insert into notifications (organization_id, recipient_roles, category, title, body, link_path, dedup_key)
+        values (${input.orgId}, ${["OWNER", "ADMIN"]}, 'AI_BUDGET_LIMIT', ${notice.title}, ${notice.body}, '/ai-agent', ${notice.key})
+        on conflict do nothing`;
+    }
     return d;
   };
 
@@ -145,15 +168,16 @@ export async function runAgentTurn(tx: Tx, input: AgentTurnInput): Promise<Agent
   const budgetUsed = (await tx<{ n: number }[]>`select count(*)::int as n from ai_interactions where organization_id = ${input.orgId} and created_at >= date_trunc('day', now() at time zone 'Asia/Dubai') at time zone 'Asia/Dubai'`)[0]?.n ?? 0;
   const [demo] = await tx<{ ai_requests_used: number; ai_requests_limit: number }[]>`select ai_requests_used, ai_requests_limit from demo_sessions where organization_id = ${input.orgId} order by created_at desc limit 1`;
   const safety = assessSafety(input.message);
-  // Deployment-wide spend cap: only live providers cost money (the mock provider is never capped). This is a fast
-  // pre-check; each paid request is still admitted individually by an atomic reservation (input.liveCall below).
-  const spendCap = provider.name !== "mock" && (await liveSpendCapReached(tx));
+  // Spend limits apply to live providers only (the mock provider never costs money). This is a fast pre-check of the
+  // platform switch, the deployment-wide cap and this clinic's allowance; each paid request is still admitted
+  // individually by an atomic reservation (input.liveCall below).
+  const spendLimit = provider.name !== "mock" ? await liveSpendPrecheck(tx, input.orgId) : null;
 
   if (!config || !config.ai_enabled) {
     decision = handover("AI_DISABLED", "unknown", SAFE_REPLIES.AI_UNAVAILABLE[lang]);
     outcome = "AI_DISABLED";
-  } else if (spendCap || budgetUsed >= config.daily_request_budget || (demo && demo.ai_requests_used >= demo.ai_requests_limit)) {
-    decision = await budgetHandover();
+  } else if (spendLimit || budgetUsed >= config.daily_request_budget || (demo && demo.ai_requests_used >= demo.ai_requests_limit)) {
+    decision = await budgetHandover(spendLimit ?? (budgetUsed >= config.daily_request_budget ? "DAILY_REQUEST_LIMIT" : "DEMO_QUOTA"));
   }
   // 2. Deterministic safety
   else if (safety.category === "URGENT") decision = handover("URGENT_HEALTH_CONCERN", "urgent_health_concern", SAFE_REPLIES.URGENT[lang], "URGENT");
@@ -200,7 +224,7 @@ export async function runAgentTurn(tx: Tx, input: AgentTurnInput): Promise<Agent
         errCode = errorCode(err);
         if (err instanceof AppError && err.code === "BUDGET_EXCEEDED") {
           // The spend ledger refused a paid request (this turn's first or a later tool round): nothing more is sent.
-          decision = await budgetHandover();
+          decision = await budgetHandover(spendRefusalReason(err) ?? "GLOBAL_CAP");
         } else {
           log.warn("ai.provider_error", { orgId: input.orgId, provider: provider.name, code: errCode });
           decision = handover("INTEGRATION_FAILURE", "unknown", SAFE_REPLIES.AI_UNAVAILABLE[lang]);
@@ -234,7 +258,7 @@ export async function runAgentTurn(tx: Tx, input: AgentTurnInput): Promise<Agent
   // Public demo sandboxes: every AI turn counts against the visitor's quota, playground and reply drafts included.
   if (demo) await tx`update demo_sessions set ai_requests_used = ai_requests_used + 1 where organization_id = ${input.orgId}`;
 
-  return { decision, outcome, interactionId, executed, toolCalls, provider: provider.name, model: provider.model };
+  return { decision, outcome, interactionId, executed, toolCalls, provider: provider.name, model: provider.model, limitReason };
 }
 
 async function loadHistory(tx: Tx, orgId: string, conversationId: string, current: string): Promise<ChatTurn[]> {

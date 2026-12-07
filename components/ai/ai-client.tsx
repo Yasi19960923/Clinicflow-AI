@@ -35,7 +35,8 @@ export function AiConfigForm({ initial, canConfigure }: { initial: AiConfig; can
   );
 }
 
-type Turn = { role: "user" | "assistant"; text: string; meta?: { intent: string; outcome: string; safety: string; handover: string | null; tools: Array<{ name: string; ok: boolean }>; sources: string[] } };
+type Turn = { role: "user" | "assistant"; text: string; meta?: { intent: string; outcome: string; safety: string; handover: string | null; tools: Array<{ name: string; ok: boolean }>; sources: string[]; limit: LimitReason | null } };
+type LimitReason = "GLOBAL_CAP" | "PLATFORM_PAUSED" | "NOT_ELIGIBLE" | "NO_ALLOWANCE" | "ORG_PAUSED" | "ORG_ALLOWANCE" | "ORG_RATE_LIMIT" | "DAILY_REQUEST_LIMIT" | "DEMO_QUOTA";
 
 export function Playground({ canUse }: { canUse: boolean }) {
   const t = useTranslations("aiAgent");
@@ -49,8 +50,8 @@ export function Playground({ canUse }: { canUse: boolean }) {
     if (!text.trim()) return;
     setTurns((prev) => [...prev, { role: "user", text }]); setMsg(""); setPending(true);
     try {
-      const r = await api<{ decision: { reply: string; intent: string; safety_category: string; handover_reason: string | null; source_document_ids: string[] }; outcome: string; toolCalls: Array<{ name: string; ok: boolean }> }>("/api/ai/playground", { body: { message: text } });
-      setTurns((prev) => [...prev, { role: "assistant", text: r.decision.reply, meta: { intent: r.decision.intent, outcome: r.outcome, safety: r.decision.safety_category, handover: r.decision.handover_reason, tools: r.toolCalls, sources: r.decision.source_document_ids } }]);
+      const r = await api<{ decision: { reply: string; intent: string; safety_category: string; handover_reason: string | null; source_document_ids: string[] }; outcome: string; toolCalls: Array<{ name: string; ok: boolean }>; limitReason: LimitReason | null }>("/api/ai/playground", { body: { message: text } });
+      setTurns((prev) => [...prev, { role: "assistant", text: r.decision.reply, meta: { intent: r.decision.intent, outcome: r.outcome, safety: r.decision.safety_category, handover: r.decision.handover_reason, tools: r.toolCalls, sources: r.decision.source_document_ids, limit: r.limitReason } }]);
     } catch (e) { toastError(e); } finally { setPending(false); }
   };
   if (!canUse) return <p className="text-sm text-muted-foreground">{t("playgroundDenied")}</p>;
@@ -68,6 +69,7 @@ export function Playground({ canUse }: { canUse: boolean }) {
               {turn.meta.handover && <Badge tone="warning">{t("handoverBadge", { reason: label("handoverReason", turn.meta.handover) })}</Badge>}
               {turn.meta.tools.map((tool, j) => <Badge key={j} tone={tool.ok ? "neutral" : "danger"}><Wrench className="size-3" /><span dir="ltr">{tool.name}</span></Badge>)}
               {turn.meta.sources.length > 0 && <Badge tone="info">{t("sources", { n: turn.meta.sources.length })}</Badge>}
+              {turn.meta.limit && <Badge tone="warning">{t(`limit${turn.meta.limit}`)}</Badge>}
             </div>}
           </div>
         ))}

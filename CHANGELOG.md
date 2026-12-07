@@ -2,6 +2,30 @@
 
 All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Dubai.
 
+## [Unreleased] — per-clinic AI budgets (commercial billing PR 1)
+### Added
+- Per-organization AI budgets on the existing spend ledger (migration `20261207000100_ai_org_budgets`, `docs/commercial-ai-billing.md`). Each paid OpenAI request is reserved in ONE transaction against both the clinic's billing period and the deployment-wide day. If either refuses, nothing is charged and nothing is sent.
+  - Settlement charges the reservation's own period and day, even after a boundary.
+  - In-flight requests settle after a clinic is paused.
+  - Every refusal hands the conversation to staff with the standard customer reply, never a mock answer. The staff UI shows the precise reason.
+- The ledger now re-checks, independently of the caller, that the organization exists, is not archived, is not a demo sandbox and is on `LIVE_AI_ORGANIZATION_IDS`. A forged or wrong id is refused before anything is reserved.
+- Platform kill switch (`private.ai_platform_controls`) and per-clinic pause, both audited.
+- Per-clinic rate limit on paid requests (`AI_ORG_LIVE_REQUESTS_PER_MINUTE`, default 60), enforced in the ledger.
+- Allocations are an append-only adjustment ledger (allocation, increase, decrease, top-up, correction) with idempotency keys: duplicates, including concurrent ones, apply once; reusing a key for a different change is refused.
+- 80 % / 90 % / 100 % in-app notices to OWNER and ADMIN.
+- "AI allowance" card for OWNER/ADMIN on the AI agent page: percentage used and remaining, period, status. No USD shown. EN/AR RTL, accessible progress bar.
+- Operator CLI `pnpm ai:budget`, which refuses non-local databases without `CONFIRM_HOSTED_LEDGER_WRITE=<host>`.
+### Changed
+- Per-clinic AI cost (AI page KPI, analytics) is read from the ledger instead of `ai_usage_events`, which closes the two per-clinic reporting gaps for money. `ai_usage_events` stays the token activity log.
+- A live organization now also needs an ACTIVE billing period with an allowance. No organization is live in the hosted preview, so nothing changes there.
+- The draft-reply API and the playground report the precise limit reason.
+### Tests
+- New `tests/integration/ai-org-budget.test.ts` (16 cases), `supabase/tests/06_ai_org_budgets.sql` and `tests/unit/ai-budget-rules.test.ts`.
+  - One case runs 8 truly parallel reservations on separate connections. A deliberately racy read-then-write version admits 8 of 8 and fails it.
+  - Removing the allowance condition fails 4 cases.
+- Existing spend suites grant their seeded clinics an allowance in setup, and their assertions are unchanged. `03_ai_spend_ledger.sql` gives its fixture reservation a billing period, as the new invariant requires.
+- `embedding-spend-ledger` also asserts each billed call reaches the clinic's period, usage report and analytics cost.
+
 ## [Unreleased] — live AI showcase guard and n8n verification
 ### Security
 - Private showcase hardening (`scripts/sql/showcase-conversion.sql`, `features/conversations/widget.ts`). The conversion of a sandbox into the private showcase now:

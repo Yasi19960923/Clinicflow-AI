@@ -9,6 +9,8 @@ import { liveAccessFor } from "@/features/ai-agent/live-access";
 import { modelStatus } from "@/lib/openai/client";
 import { pct, safeDivide } from "@/lib/utils";
 import { getAiStats, rangeFromPreset } from "@/features/analytics/queries";
+import { orgAiUsage, type OrgAiUsage } from "@/features/ai-budget/usage";
+import { log, errorCode } from "@/lib/observability/logger";
 import { BASE_PROMPT_VERSION } from "@/features/ai-agent/prompt";
 import { INTENTS } from "@/features/ai-agent/schemas";
 import { PageHeader, StatusBadge, formatDateTime, relativeTime } from "@/components/shared/page";
@@ -42,6 +44,18 @@ export default async function AiAgentPage() {
     const [kb] = await tx<{ published: number; chunks: number }[]>`select (select count(*)::int from knowledge_documents where organization_id = ${ctx.orgId} and status = 'PUBLISHED') as published, (select count(*)::int from knowledge_chunks where organization_id = ${ctx.orgId} and is_active) as chunks`;
     return { cfg, stats, recent, versions, evals, kb, monitor };
   });
+  // Owners and admins see their clinic's allowance as percentages (never platform costs or other clinics), read from
+  // the spend ledger. Shown for live clinics and for any clinic that has a billing period.
+  let allowance: OrgAiUsage | "unavailable" | null = null;
+  if (can(ctx.role, "ai:configure")) {
+    try {
+      const u = await orgAiUsage(ctx.orgId);
+      allowance = u.period || live ? u : null;
+    } catch (err) {
+      log.warn("ai.allowance_read_failed", { code: errorCode(err) });
+      allowance = live ? "unavailable" : null;
+    }
+  }
   const s = d.stats as Record<string, number | null>;
   const n = (k: string) => Number(s[k] ?? 0);
   return (
@@ -66,6 +80,7 @@ export default async function AiAgentPage() {
           <Kpi label={t("kpiFailures")} value={`${n("tool_failures")} / ${n("retrieval_misses")}`} />
         </section>
       )}
+      {allowance && <AllowanceCard usage={allowance} t={t} locale={locale} nf={nf} />}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card id="playground"><CardHeader><CardTitle>{t("playground")}</CardTitle></CardHeader><CardContent><Playground canUse={can(ctx.role, "ai:playground")} /></CardContent></Card>
         <Card><CardHeader><CardTitle>{t("configuration")}</CardTitle></CardHeader><CardContent>
@@ -86,5 +101,37 @@ export default async function AiAgentPage() {
         </CardContent></Card>}
       </div>
     </div>
+  );
+}
+
+type T = Awaited<ReturnType<typeof getTranslations<"aiAgent">>>;
+
+function AllowanceCard({ usage, t, locale, nf }: { usage: OrgAiUsage | "unavailable"; t: T; locale: "en" | "ar"; nf: Intl.NumberFormat }) {
+  if (usage === "unavailable" || !usage.period) {
+    return <Card className="mb-4"><CardHeader><CardTitle>{t("allowanceTitle")}</CardTitle></CardHeader><CardContent>
+      <p className="text-sm text-muted-foreground">{usage === "unavailable" ? t("allowanceUnavailable") : t("allowanceNone")}</p>
+    </CardContent></Card>;
+  }
+  const p = usage.period;
+  const tone = p.level >= 100 ? "bg-danger" : p.level >= 80 ? "bg-warning" : "bg-primary";
+  const dateFmt = new Intl.DateTimeFormat(locale === "ar" ? "ar-AE" : "en-AE", { dateStyle: "medium", timeZone: "Asia/Dubai" });
+  return (
+    <Card className="mb-4"><CardHeader><CardTitle>{t("allowanceTitle")}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-medium">{t("allowanceUsed", { pct: nf.format(p.usedPercent) })}</span>
+        <Badge tone={p.status === "ACTIVE" ? "success" : "warning"}>{t(`allowanceStatus${p.status}`)}</Badge>
+      </div>
+      <div role="progressbar" aria-label={t("allowanceTitle")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.usedPercent} aria-valuetext={t("allowanceUsed", { pct: nf.format(p.usedPercent) })}
+        className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+        <div className={`h-full rounded-full ${tone}`} style={{ width: `${p.usedPercent}%` }} />
+      </div>
+      <p className="text-muted-foreground">{t("allowanceRemaining", { pct: nf.format(100 - p.usedPercent) })} · {t("allowancePeriod", { start: dateFmt.format(p.start), end: dateFmt.format(new Date(p.end.getTime() - 1)) })}</p>
+      {p.level >= 80 && <p role="status" className={p.level >= 100 ? "text-danger" : "text-warning"}>{t(`allowanceLevel${p.level as 80 | 90 | 100}`)}</p>}
+      {(p.requests.inFlight > 0 || p.requests.uncertain > 0) && <p className="text-xs text-muted-foreground">
+        {p.requests.inFlight > 0 && t("allowanceInFlight", { n: nf.format(p.requests.inFlight) })}{p.requests.inFlight > 0 && p.requests.uncertain > 0 && " · "}
+        {p.requests.uncertain > 0 && t("allowanceUncertain", { n: nf.format(p.requests.uncertain) })}
+      </p>}
+      <p className="text-xs text-muted-foreground">{t("allowanceNote")}</p>
+    </CardContent></Card>
   );
 }

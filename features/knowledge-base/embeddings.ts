@@ -8,7 +8,8 @@ import { createHash } from "node:crypto";
 
 export const EMBEDDING_DIMENSIONS = 1536;
 
-export type EmbedContext = { orgId: string | null; correlationId?: string | null };
+/** The verified organization a paid embedding is charged to (features/ai-agent/spend.ts). */
+export type EmbedContext = { orgId: string; correlationId?: string | null };
 
 /**
  * The "space" a vector lives in. Vectors are only comparable within one space: a mock (hashed lexical) vector and an
