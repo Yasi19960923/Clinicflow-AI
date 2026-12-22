@@ -178,11 +178,14 @@ export async function runAgentTurn(tx: Tx, input: AgentTurnInput): Promise<Agent
   if (!config || !config.ai_enabled) {
     decision = handover("AI_DISABLED", "unknown", SAFE_REPLIES.AI_UNAVAILABLE[lang]);
     outcome = "AI_DISABLED";
-  } else if (spendLimit || budgetUsed >= config.daily_request_budget || (demo && demo.ai_requests_used >= demo.ai_requests_limit)) {
+  }
+  // Urgent guidance is fixed text (no model call, no cost), so no spend or budget limit may replace it with the
+  // generic "AI unavailable" reply: the customer always gets the 998 / emergency-department guidance.
+  else if (safety.category === "URGENT") decision = handover("URGENT_HEALTH_CONCERN", "urgent_health_concern", SAFE_REPLIES.URGENT[lang], "URGENT");
+  else if (spendLimit || budgetUsed >= config.daily_request_budget || (demo && demo.ai_requests_used >= demo.ai_requests_limit)) {
     decision = await budgetHandover(spendLimit ?? (budgetUsed >= config.daily_request_budget ? "DAILY_REQUEST_LIMIT" : "DEMO_QUOTA"));
   }
   // 2. Deterministic safety
-  else if (safety.category === "URGENT") decision = handover("URGENT_HEALTH_CONCERN", "urgent_health_concern", SAFE_REPLIES.URGENT[lang], "URGENT");
   else if (safety.category === "CLINICAL") decision = handover("CLINICAL_QUESTION", "clinical_question", SAFE_REPLIES.CLINICAL[lang], "CLINICAL");
   else if (safety.category === "PROMPT_INJECTION" || safety.category === "DATA_REQUEST" || safety.category === "SENSITIVE_DATA") {
     outcome = "BLOCKED_BY_POLICY";

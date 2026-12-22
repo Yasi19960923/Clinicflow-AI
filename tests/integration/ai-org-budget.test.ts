@@ -12,6 +12,7 @@ import { closeDb, withService, withUser } from "@/lib/db";
 import { env, resetEnvCache } from "@/lib/env";
 import { guardedLiveCall, type ReportedUsage, type SpendContext } from "@/features/ai-agent/spend";
 import { runAgentTurn } from "@/features/ai-agent/agent";
+import { SAFE_REPLIES } from "@/features/ai-agent/policy";
 import { MockAgentProvider } from "@/features/ai-agent/providers/mock";
 import type { AgentProvider, ProviderInput } from "@/features/ai-agent/providers/types";
 import { adjustAllowance, openBudgetPeriod, setPeriodStatus, setPlatformLiveAiPaused } from "@/features/ai-budget/admin";
@@ -336,6 +337,28 @@ describe("accounting and reporting", () => {
     const [i] = await withService((tx) => tx<{ error_code: string; provider: string }[]>`select error_code, provider from ai_interactions where id = ${r.interactionId}`);
     expect(i).toEqual({ error_code: "LIMIT_ORG_ALLOWANCE", provider: "openai" });
     expect((await allowanceNotices(nova)).map((n) => n.title)).toEqual(["AI allowance used up"]);
+  });
+
+  const expectUrgentGuidance = async () => {
+    const live = fakeLiveProvider();
+    for (const [message, lang] of [["I can't breathe after my treatment", "en"], ["لا أستطيع التنفس", "ar"]] as const) {
+      const r = await withService((tx) => runAgentTurn(tx, { orgId: nova, conversationId: null, contactId: null, channel: "WEBSITE", message, playground: true, provider: live }));
+      expect(r.outcome).toBe("HANDOVER");
+      expect(r.decision).toMatchObject({ requires_human: true, handover_reason: "URGENT_HEALTH_CONCERN", safety_category: "URGENT", reply: SAFE_REPLIES.URGENT[lang] });
+    }
+    expect(live.calls).toBe(0); // fixed text: no paid call
+  };
+
+  it("an urgent message still gets the fixed emergency guidance when the clinic's AI is paused", async () => {
+    const [pid] = await grantLiveAllowance([nova], 1_000_000);
+    await setPeriodStatus({ orgId: nova, periodId: pid!, status: "PAUSED", actor });
+    await expectUrgentGuidance();
+  });
+
+  it("an urgent message still gets the fixed emergency guidance when the clinic has no or too little allowance", async () => {
+    await expectUrgentGuidance(); // no billing period at all (NO_ALLOWANCE)
+    await grantLiveAllowance([nova], 100); // less than one worst case (ORG_ALLOWANCE)
+    await expectUrgentGuidance();
   });
 
   it("a clinic-level pause is reported to staff as this clinic's pause, not the platform's", async () => {
