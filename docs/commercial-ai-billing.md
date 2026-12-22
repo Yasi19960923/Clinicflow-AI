@@ -181,9 +181,40 @@ Proposed plan defaults for PR 2 (all editable by the platform admin; reply count
 
 If the code is deployed first, mock clinics are unaffected and the allowance card is hidden. A live clinic's paid requests would fail closed (precheck error → handover) until the migration is applied.
 
+**Owner release checklist** (every step is the owner's; the commands match `docs/deployment.md` §3). Rehearsed locally on 2026-12-22: `pnpm db:rehearse:hosted` applied 12/12 migrations including this one through Supabase CLI 3.2.0, a second dry run reported "up to date", and the SQL policy tests passed 7/7 on the pushed schema.
+1. Back up the hosted database:
+   ```bash
+   npx supabase@3.2.0 db dump --remote="$SUPABASE_DB_URL" -f schema-$(date +%F).sql
+   ```
+   ```bash
+   npx supabase@3.2.0 db dump --remote="$SUPABASE_DB_URL" --data-only -f data-$(date +%F).sql
+   ```
+2. Dry run. It should list only `20261207000100_ai_org_budgets.sql`; if it lists any other migration, stop and find out why first:
+   ```bash
+   SUPABASE_DB_URL='postgresql://…' pnpm db:push:hosted
+   ```
+3. Apply:
+   ```bash
+   SUPABASE_DB_URL='postgresql://…' CONFIRM_HOSTED_MIGRATION=<db host> pnpm db:push:hosted --apply
+   ```
+4. Check in the Supabase SQL editor:
+   ```sql
+   select to_regclass('private.ai_budget_periods'), to_regclass('private.ai_budget_adjustments'), to_regclass('private.ai_budget_audit'), to_regclass('private.ai_platform_controls');
+   select conname, convalidated from pg_constraint where conname in ('ai_spend_reservations_org_period', 'ai_spend_reservations_period_fk');
+   select live_ai_paused from private.ai_platform_controls;   -- one row, false
+   select grantee, table_name, privilege_type from information_schema.role_table_grants where table_schema = 'private' and table_name like 'ai_budget%' and grantee <> 'postgres';   -- service_role only
+   ```
+5. Merge PR #11, then confirm the Vercel production deployment is READY.
+6. Smoke test the deployment:
+   ```bash
+   SMOKE_BASE_URL=https://clinicflow-ai-azure.vercel.app SMOKE_DEMO=1 pnpm test:smoke
+   ```
+7. Launch a demo sandbox and confirm the AI agent page shows the mock provider and no "AI allowance" card (sandboxes never get an allowance).
+8. If anything fails, follow the rollback below.
+
 **Rollback.**
 - Code: revert the merge commit and redeploy.
-- Migration: it is additive. Old code ignores the new tables. Reservations that already exist when it runs are marked `pre_budget` and keep a null period; they still expire and settle (rehearsed locally: one expired and one in-flight legacy row, both finished, day total correct). The check `ai_spend_reservations_org_period` requires a period on every **new** org reservation, and the old code inserts org reservations without one. **So before reverting the code, drop that constraint:** `alter table private.ai_spend_reservations drop constraint ai_spend_reservations_org_period;`. This only matters once live AI is on.
+- Migration: it is additive. Old code ignores the new tables. Reservations that already exist when it runs are marked `pre_budget` and keep a null period; they still expire and settle (rehearsed locally: one expired and one in-flight legacy row, both finished, day total correct). The check `ai_spend_reservations_org_period` requires a period on every **new** org reservation, and the old code inserts org reservations without one. **So before reverting the code, drop that constraint:** `alter table private.ai_spend_reservations drop constraint ai_spend_reservations_org_period;`. This only matters once live AI is on. (Rehearsed locally: with the constraint in place an old-code reservation without a period is refused; after dropping it the same insert and its settlement succeed.)
 - Emergency stop without a rollback: `pnpm ai:budget platform-pause --reason "…"`, or `OPENAI_DAILY_SPEND_CAP_USD=0` plus a redeploy.
 
 ## 7. Payment providers (PR 4): not evaluated yet

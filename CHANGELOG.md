@@ -15,7 +15,7 @@ All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Du
 - A reservation can only reference its own organization's billing period (composite FK). Reservations that exist before the migration are marked `pre_budget` and still expire and settle normally.
 - 80 % / 90 % / 100 % in-app notices to OWNER and ADMIN.
 - "AI allowance" card for OWNER/ADMIN on the AI agent page: percentage used and remaining, period, status. No USD shown. EN/AR RTL, accessible progress bar.
-- Operator CLI `pnpm ai:budget`, which refuses non-local databases without `CONFIRM_HOSTED_LEDGER_WRITE=<host>`.
+- Operator CLI `pnpm ai:budget`, which refuses non-local databases without `CONFIRM_HOSTED_LEDGER_WRITE=<host>`. "Non-local" also covers a hosted project behind a localhost tunnel or alias: the CLI checks the server fingerprint as `scripts/db.ts` does, and refuses a server it cannot identify.
 ### Changed
 - Per-clinic AI cost (AI page KPI, analytics) is read from the ledger instead of `ai_usage_events`, which closes the two per-clinic reporting gaps for money. `ai_usage_events` stays the token activity log.
 - A live organization now also needs an ACTIVE billing period with an allowance. No organization is live in the hosted preview, so nothing changes there.
