@@ -9,12 +9,13 @@
  *   pnpm ai:budget pause    --org <uuid> --period <uuid> --reason "…"     (resume / close likewise)
  *   pnpm ai:budget platform-pause  --reason "…"                           (platform-resume likewise)
  *
- * Against a LOCAL database it runs directly. Against any other database it refuses unless
+ * Against a LOCAL database it runs directly. Against any other database — judged by the URL, DATABASE_TARGET and the
+ * server's own fingerprint (a hosted project behind a tunnel or alias looks local by URL) — it refuses unless
  * CONFIRM_HOSTED_LEDGER_WRITE is set to that database's host: a hosted ledger change is a production data change
  * and needs the owner's separate approval. The connection string is never printed (host only).
  */
-import { closeDb } from "@/lib/db";
-import { classifyDatabaseUrl, hostOf } from "@/lib/db/target";
+import { closeDb, withLedger } from "@/lib/db";
+import { classifyDatabaseUrl, hostOf, ledgerToolDecision, looksLikeHostedSupabase, SERVER_FINGERPRINT_SQL, type ServerFingerprint } from "@/lib/db/target";
 import { env } from "@/lib/env";
 import { adjustAllowance, openBudgetPeriod, setPeriodStatus, setPlatformLiveAiPaused, type AdjustmentKind } from "@/features/ai-budget/admin";
 import { orgAiUsage } from "@/features/ai-budget/usage";
@@ -49,9 +50,17 @@ function date(name: string): Date {
 async function main() {
   const cmd = process.argv[2];
   const url = env().DATABASE_URL;
-  const host = hostOf(url) ?? "unparseable";
-  if (classifyDatabaseUrl(url, process.env.DATABASE_TARGET) !== "local" && process.env.CONFIRM_HOSTED_LEDGER_WRITE !== host) {
-    fail(`${host} is not a local database. Set CONFIRM_HOSTED_LEDGER_WRITE=${host} only with the owner's approval for this change.`);
+  // The URL alone is not enough: a hosted project reached through a tunnel or alias looks local, so ask the server too.
+  const fp = await withLedger((tx) => tx.unsafe<ServerFingerprint[]>(SERVER_FINGERPRINT_SQL)).then(([r]) => r ?? null, () => null);
+  const decision = ledgerToolDecision({
+    target: classifyDatabaseUrl(url, process.env.DATABASE_TARGET),
+    serverLooksHosted: fp ? looksLikeHostedSupabase(fp) : null,
+    host: hostOf(url),
+    confirmHost: process.env.CONFIRM_HOSTED_LEDGER_WRITE,
+  });
+  if (!decision.allowed) {
+    await closeDb();
+    fail(decision.reason);
   }
   const actor = { userId: null, reason: arg("reason") ?? "" };
   switch (cmd) {
