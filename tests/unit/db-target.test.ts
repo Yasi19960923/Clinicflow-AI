@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyDatabaseUrl, defaultSslMode, looksLikeHostedSupabase, toolingDecision, type DbCommand } from "@/lib/db/target";
+import { classifyDatabaseUrl, defaultSslMode, ledgerToolDecision, looksLikeHostedSupabase, toolingDecision, type DbCommand } from "@/lib/db/target";
 import { IdentityConfigError, identityAdmin, isSyntheticIdentity, localPasswordAuthAllowed } from "@/lib/auth/identity";
 import { safeNextPath } from "@/lib/auth/redirect";
 
@@ -69,6 +69,30 @@ describe("toolingDecision", () => {
     expect(toolingDecision("migrate", "remote").allowed).toBe(false);
     expect(toolingDecision("reset", "remote", { allowRemote: true }).allowed).toBe(true);
     expect(toolingDecision("seed", "remote").allowed).toBe(true);
+  });
+});
+
+describe("ledgerToolDecision (pnpm ai:budget)", () => {
+  it("runs on a local server without confirmation", () => {
+    expect(ledgerToolDecision({ target: "local", serverLooksHosted: false, host: "localhost" }).allowed).toBe(true);
+  });
+  it("refuses a hosted project behind a local-looking tunnel or alias unless that host is confirmed", () => {
+    const d = ledgerToolDecision({ target: "local", serverLooksHosted: true, host: "localhost" });
+    expect(d.allowed).toBe(false);
+    if (!d.allowed) expect(d.reason).toContain("tunnel or alias");
+    expect(ledgerToolDecision({ target: "local", serverLooksHosted: true, host: "localhost", confirmHost: "localhost" }).allowed).toBe(true);
+  });
+  it("needs the exact host confirmed for Supabase and other remote databases", () => {
+    for (const target of ["supabase", "remote"] as const) {
+      expect(ledgerToolDecision({ target, serverLooksHosted: false, host: "db.example.supabase.co" }).allowed).toBe(false);
+      expect(ledgerToolDecision({ target, serverLooksHosted: false, host: "db.example.supabase.co", confirmHost: "other.example" }).allowed).toBe(false);
+      expect(ledgerToolDecision({ target, serverLooksHosted: false, host: "db.example.supabase.co", confirmHost: "db.example.supabase.co" }).allowed).toBe(true);
+    }
+    expect(ledgerToolDecision({ target: "remote", serverLooksHosted: false, host: null, confirmHost: "" }).allowed).toBe(false);
+  });
+  it("refuses when the server cannot be identified", () => {
+    expect(ledgerToolDecision({ target: "local", serverLooksHosted: null, host: "localhost" }).allowed).toBe(false);
+    expect(ledgerToolDecision({ target: "supabase", serverLooksHosted: null, host: "h", confirmHost: "h" }).allowed).toBe(false);
   });
 });
 

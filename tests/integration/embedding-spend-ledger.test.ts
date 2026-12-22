@@ -5,9 +5,10 @@
  * after repeated edits, and a chunk write that fails and rolls back. The reservation is made before the call and
  * settled in its own transaction, independent of the indexing write, so nothing here can be paid for but not counted.
  *
- * ai_usage_events is the per-clinic usage log, written inside the indexing write transaction. It has two KNOWN GAPS
- * (docs/live-ai-and-n8n-verification.md, "Known limitations"): a call whose document was deleted meanwhile, and a call
- * whose chunk write failed, are in the ledger (so the cap counts them) but not in the per-clinic log.
+ * ai_usage_events is the per-interaction ACTIVITY log, written inside the indexing write transaction: a call whose
+ * document was deleted meanwhile, and a call whose chunk write failed, are not in it. They are in the ledger, and
+ * per-clinic FINANCIAL reporting (features/ai-budget/usage.ts, the analytics cost) reads the ledger, so the clinic's
+ * billing period and usage report include them.
  *
  * The provider reports itself as "openai" and reserves through the real guard, but makes no network call: it returns
  * mock vectors in the mock embedding space.
@@ -20,6 +21,8 @@ import { embeddingInputUpperBound, guardedLiveCall } from "@/features/ai-agent/s
 import { MOCK_EMBEDDING_SPACE, mockEmbed, type EmbedContext, type EmbeddingProvider } from "@/features/knowledge-base/embeddings";
 import { indexDocument, KnowledgeDocumentChangingError, MAX_INDEX_ATTEMPTS } from "@/features/knowledge-base/indexing";
 import { orgBySlug } from "../support/fixtures";
+import { orgAiUsage, orgLedgerCostMicroUsd } from "@/features/ai-budget/usage";
+import { clearAllowances, grantLiveAllowance } from "../support/ai-allowance";
 
 const MODEL = "text-embedding-3-small";
 const savedCap = process.env.OPENAI_DAILY_SPEND_CAP_USD;
@@ -39,6 +42,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await resetLedger();
+  await clearAllowances();
   // Leave no published-but-unindexed document behind for other suites that scan this organization.
   if (docId) await withService(async (tx) => {
     await tx`delete from knowledge_chunks where document_id = ${docId}`;
@@ -88,6 +92,8 @@ let org = "";
 let docId = "";
 beforeEach(async () => {
   org ||= await orgBySlug("crescent-dental-studio");
+  await clearAllowances();
+  await grantLiveAllowance([org]);
   docId = (await withService((tx) => tx<{ id: string }[]>`
     insert into knowledge_documents (organization_id, title, category, language, status, body, index_status, published_at)
     values (${org}, ${`Ledger test ${randomUUID().slice(0, 8)}`}, 'ADMIN_FAQ', 'en', 'PUBLISHED', ${bodyFor("v1")}, 'PENDING', now())
@@ -110,7 +116,8 @@ async function accounts() {
     const [u] = await tx<{ n: number; tokens: number }[]>`
       select count(*)::int as n, coalesce(sum(input_tokens), 0)::int as tokens from ai_usage_events where provider = 'openai' and kind = 'EMBEDDING'`;
     const [d] = await tx<{ micro: number }[]>`select coalesce(sum(committed_micro_usd), 0)::float8 as micro from private.ai_spend_days`;
-    return { ledger: l!, usage: u!, committedMicroUsd: Number(d!.micro) };
+    const [o] = await tx<{ micro: number }[]>`select coalesce(sum(committed_micro_usd), 0)::float8 as micro from private.ai_budget_periods where organization_id = ${org}`;
+    return { ledger: l!, usage: u!, committedMicroUsd: Number(d!.micro), orgCommittedMicroUsd: Number(o!.micro) };
   });
 }
 
@@ -120,6 +127,13 @@ async function expectLedgerCovers(p: BilledProvider) {
   expect(p.calls).toBeGreaterThan(0);
   expect(a.ledger).toEqual({ n: p.calls, tokens: p.billedTokens, open: 0 });
   expect(a.committedMicroUsd).toBeGreaterThan(0);
+  // Every call is charged to the clinic's billing period as well as to the deployment-wide day.
+  expect(a.orgCommittedMicroUsd).toBe(a.committedMicroUsd);
+  // The clinic's financial usage report reads the ledger, so it includes every billed call.
+  const report = await orgAiUsage(org);
+  expect(report.period).toMatchObject({ settledMicroUsd: a.committedMicroUsd, requests: { settled: p.calls, uncertain: 0, inFlight: 0 } });
+  const since = new Date(Date.now() - 3_600_000);
+  expect(await orgLedgerCostMicroUsd(org, since, new Date(Date.now() + 60_000))).toBe(a.committedMicroUsd);
   return a;
 }
 
@@ -158,14 +172,17 @@ describe("paid embedding calls and the authoritative spend ledger", () => {
     expect(a.usage).toEqual({ n: MAX_INDEX_ATTEMPTS, tokens: p.billedTokens });
   });
 
-  it("counts a call whose document was deleted meanwhile in the ledger (KNOWN GAP: not in the per-clinic log)", async () => {
+  // The two cases below are the former per-clinic reporting gaps: the ai_usage_events ACTIVITY log still misses them
+  // (it is written in the indexing transaction), but per-clinic FINANCIAL reporting now reads the ledger, which has them
+  // (expectLedgerCovers checks the clinic's period, its usage report and its analytics cost).
+  it("counts a call whose document was deleted meanwhile in the ledger and the clinic's financial report (not in the activity log)", async () => {
     const p = new BilledProvider(() => withService((tx) => tx`delete from knowledge_documents where id = ${docId}`));
     expect((await indexDocument(org, docId, p)).chunks).toBe(0);
     const a = await expectLedgerCovers(p);
     expect(a.usage).toEqual({ n: 0, tokens: 0 });
   });
 
-  it("counts a call whose chunk write failed and rolled back in the ledger (KNOWN GAP: not in the per-clinic log)", async () => {
+  it("counts a call whose chunk write failed and rolled back in the ledger and the clinic's financial report (not in the activity log)", async () => {
     const p = new BilledProvider(undefined, (t) => t.map((x, i) => (i === 1 ? [1, 0, 0] : mockEmbed(x))));
     await expect(indexDocument(org, docId, p)).rejects.toThrow();
     const a = await expectLedgerCovers(p);

@@ -97,6 +97,20 @@ export function toolingDecision(
 }
 
 /**
+ * Policy for scripts/ai-budget.ts (writes to the AI spend ledger). A database that is not local — by URL, by
+ * DATABASE_TARGET, or because the server itself identifies as hosted Supabase (a tunnel or alias with a local-looking
+ * URL) — is a production ledger: the command needs CONFIRM_HOSTED_LEDGER_WRITE set to exactly that host. A server
+ * that could not be identified is refused.
+ */
+export function ledgerToolDecision(opts: { target: DatabaseTarget; serverLooksHosted: boolean | null; host: string | null; confirmHost?: string | null }): ToolingDecision {
+  if (opts.serverLooksHosted === null) return { allowed: false, reason: `cannot reach ${opts.host ?? "the database"} to verify what kind of server it is.` };
+  if (opts.target === "local" && !opts.serverLooksHosted) return { allowed: true };
+  if (opts.host && opts.confirmHost === opts.host) return { allowed: true };
+  const why = opts.target === "local" ? "the server identifies as a hosted Supabase project although the URL looks local (a tunnel or alias)" : `${opts.host ?? "the host"} is not a local database`;
+  return { allowed: false, reason: `${why}. Set CONFIRM_HOSTED_LEDGER_WRITE=${opts.host ?? "<host>"} only with the owner's approval for this change.` };
+}
+
+/**
  * TLS default for the app's connection pool: non-local databases require TLS unless the URL (sslmode=/ssl=) or
  * PGSSLMODE says otherwise explicitly. The postgres driver would otherwise connect without TLS.
  */

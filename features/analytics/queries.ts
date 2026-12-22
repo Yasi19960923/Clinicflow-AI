@@ -12,6 +12,7 @@
  *  handover_rate              = conversations with a handover / conversations created in range
  * Empty denominators return null (rendered as "—").
  */
+import { orgLedgerCostMicroUsd } from "@/features/ai-budget/usage";
 import type { Tx } from "@/lib/db";
 import { safeDivide } from "@/lib/utils";
 
@@ -157,7 +158,9 @@ export async function getAiStats(tx: Tx, orgId: string, f: AnalyticsFilters) {
       count(*) filter (where retrieval_hits = 0 and intent in ('clinic_information','unknown'))::int as retrieval_misses,
       (select count(*) from ai_interactions i, jsonb_array_elements(i.tool_calls) t where i.organization_id = ${orgId} and i.created_at between ${f.from} and ${f.to} and (t->>'ok')::boolean = false)::int as tool_failures,
       (select coalesce(sum(input_tokens + output_tokens), 0) from ai_usage_events where organization_id = ${orgId} and created_at between ${f.from} and ${f.to})::int as tokens,
-      (select coalesce(sum(estimated_cost_micro_usd), 0) from ai_usage_events where organization_id = ${orgId} and created_at between ${f.from} and ${f.to})::float as cost_micro_usd
+      0::float as cost_micro_usd
     from ai_interactions where organization_id = ${orgId} and created_at between ${f.from} and ${f.to} and not is_playground`;
-  return s ?? {};
+  // Cost comes from the authoritative spend ledger (every paid request, including ones ai_usage_events can miss);
+  // tokens above stay the per-interaction activity log, which also counts mock usage.
+  return { ...(s ?? {}), cost_micro_usd: await orgLedgerCostMicroUsd(orgId, f.from, f.to) };
 }
