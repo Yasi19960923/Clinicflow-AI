@@ -337,6 +337,19 @@ describe("accounting and reporting", () => {
     expect(i).toEqual({ error_code: "LIMIT_ORG_ALLOWANCE", provider: "openai" });
     expect((await allowanceNotices(nova)).map((n) => n.title)).toEqual(["AI allowance used up"]);
   });
+
+  it("a clinic-level pause is reported to staff as this clinic's pause, not the platform's", async () => {
+    const [pid] = await grantLiveAllowance([nova], 1_000_000);
+    await setPeriodStatus({ orgId: nova, periodId: pid!, status: "PAUSED", actor });
+    const live = fakeLiveProvider();
+    const r = await withService((tx) => runAgentTurn(tx, { orgId: nova, conversationId: null, contactId: null, channel: "WEBSITE", message: "What are your opening hours?", playground: true, provider: live }));
+    expect(live.calls).toBe(0);
+    expect(r).toMatchObject({ outcome: "BUDGET_EXCEEDED", limitReason: "ORG_PAUSED" });
+    const notices = await withService((tx) => tx<{ title: string; body: string }[]>`select title, body from notifications where organization_id = ${nova} and dedup_key like 'budget:%:ORG_PAUSED'`);
+    expect(notices).toHaveLength(1);
+    expect(notices[0]!.title).toBe("AI replies paused for this clinic");
+    expect(notices[0]!.body).not.toContain("platform");
+  });
 });
 
 describe("authorization of the budget tables", () => {

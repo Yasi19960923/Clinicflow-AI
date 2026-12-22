@@ -155,7 +155,9 @@ export async function runAgentTurn(tx: Tx, input: AgentTurnInput): Promise<Agent
         ? { title: "AI daily budget reached", body: "Automated replies are paused; conversations are routed to staff.", key: `budget:${day}` }
         : reason === "NO_ALLOWANCE"
           ? { title: "No AI allowance for this billing period", body: "Automated replies are paused until an AI allowance is set for the current billing period; conversations are routed to staff.", key: `budget:${day}:${reason}` }
-          : { title: "AI replies paused", body: "Automated replies are paused by the platform; conversations are routed to staff.", key: `budget:${day}:${reason}` };
+          : reason === "ORG_PAUSED"
+            ? { title: "AI replies paused for this clinic", body: "Automated replies are paused for this clinic's current billing period; conversations are routed to staff.", key: `budget:${day}:${reason}` }
+            : { title: "AI replies paused", body: "Automated replies are paused by the platform; conversations are routed to staff.", key: `budget:${day}:${reason}` };
     if (notice) {
       await tx`insert into notifications (organization_id, recipient_roles, category, title, body, link_path, dedup_key)
         values (${input.orgId}, ${["OWNER", "ADMIN"]}, 'AI_BUDGET_LIMIT', ${notice.title}, ${notice.body}, '/ai-agent', ${notice.key})

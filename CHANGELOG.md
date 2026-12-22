@@ -12,7 +12,7 @@ All notable changes to this project. Format: Keep a Changelog. Dates are Asia/Du
 - Platform kill switch (`private.ai_platform_controls`) and per-clinic pause, both audited.
 - Per-clinic rate limit on paid requests (`AI_ORG_LIVE_REQUESTS_PER_MINUTE`, default 60), enforced in the ledger.
 - Allocations are an append-only adjustment ledger (allocation, increase, decrease, top-up, correction) with idempotency keys: duplicates, including concurrent ones, apply once (concurrent identical period openings replay the committed one instead of reporting an overlap); reusing a key for a different change (organization, amount or billing dates) is refused.
-- A reservation can only reference its own organization's billing period (composite FK). Reservations that exist before the migration are marked `pre_budget` and still expire and settle normally.
+- A reservation, and a period-level audit entry, can only reference its own organization's billing period (composite FKs). Reservations that exist before the migration are marked `pre_budget` and still expire and settle normally.
 - 80 % / 90 % / 100 % in-app notices to OWNER and ADMIN.
 - "AI allowance" card for OWNER/ADMIN on the AI agent page: percentage used and remaining, period, status. No USD shown. EN/AR RTL, accessible progress bar. A period that has ended without a successor is shown as ended, with nothing available (the ledger refuses requests then).
 - Operator CLI `pnpm ai:budget`, which refuses non-local databases without `CONFIRM_HOSTED_LEDGER_WRITE=<host>`. "Non-local" also covers a hosted project behind a localhost tunnel or alias: the CLI checks the server fingerprint as `scripts/db.ts` does, and refuses a server it cannot identify.

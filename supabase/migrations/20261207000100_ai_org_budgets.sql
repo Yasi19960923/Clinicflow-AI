@@ -65,12 +65,16 @@ create index ai_budget_adjustments_period_idx on private.ai_budget_adjustments (
 create table private.ai_budget_audit (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid references public.organizations (id) on delete restrict,
-  period_id uuid references private.ai_budget_periods (id) on delete restrict,
+  period_id uuid,
   action text not null check (action in ('PERIOD_OPENED','PERIOD_STATUS_CHANGED','PLATFORM_PAUSED','PLATFORM_RESUMED')),
   actor_user_id uuid references auth.users (id) on delete set null,
   reason text not null check (char_length(reason) between 3 and 500),
   details jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  -- A period-level entry names a period of its OWN organization (composite tenant FK); platform-wide entries name
+  -- neither. A period is never named without its organization (MATCH SIMPLE would otherwise skip the FK).
+  foreign key (organization_id, period_id) references private.ai_budget_periods (organization_id, id) on delete restrict,
+  check (period_id is null or organization_id is not null)
 );
 create index ai_budget_audit_org_idx on private.ai_budget_audit (organization_id, created_at desc);
 

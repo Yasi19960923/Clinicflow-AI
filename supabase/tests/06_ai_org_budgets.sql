@@ -71,6 +71,22 @@ begin
     raise exception 'reservation charged to another organization''s period accepted';
   exception when foreign_key_violation then null;
   end;
+  begin -- an audit entry can only name a period of its OWN organization (composite tenant FK)
+    insert into private.ai_budget_audit (organization_id, period_id, action, reason)
+      values ('10000000-0000-0000-0000-0000000000e1', '20000000-0000-0000-0000-0000000000e2', 'PERIOD_STATUS_CHANGED', 'cross-tenant audit');
+    raise exception 'audit entry naming another organization''s period accepted';
+  exception when foreign_key_violation then null;
+  end;
+  begin -- nor a period without its organization
+    insert into private.ai_budget_audit (period_id, action, reason)
+      values ('20000000-0000-0000-0000-0000000000e1', 'PERIOD_STATUS_CHANGED', 'period without org');
+    raise exception 'audit entry with a period but no organization accepted';
+  exception when check_violation then null;
+  end;
+  -- platform-wide entries (no organization, no period) and same-clinic period entries are accepted
+  insert into private.ai_budget_audit (action, reason) values ('PLATFORM_PAUSED', 'sql test platform pause');
+  insert into private.ai_budget_audit (organization_id, period_id, action, reason)
+    values ('10000000-0000-0000-0000-0000000000e1', '20000000-0000-0000-0000-0000000000e1', 'PERIOD_STATUS_CHANGED', 'same clinic');
   begin -- a period is never named without its organization
     insert into private.ai_spend_reservations (day, budget_period_id, kind, model, reserved_micro_usd, charged_micro_usd, status, expires_at)
       values ('2027-01-02', '20000000-0000-0000-0000-0000000000e1', 'RESPONSE', 'gpt-5.4-mini', 100, 100, 'RESERVED', now());
