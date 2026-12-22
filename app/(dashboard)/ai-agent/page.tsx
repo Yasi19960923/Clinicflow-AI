@@ -113,8 +113,15 @@ function AllowanceCard({ usage, t, locale, nf }: { usage: OrgAiUsage | "unavaila
     </CardContent></Card>;
   }
   const p = usage.period;
-  const tone = p.level >= 100 ? "bg-danger" : p.level >= 80 ? "bg-warning" : "bg-primary";
   const dateFmt = new Intl.DateTimeFormat(locale === "ar" ? "ar-AE" : "en-AE", { dateStyle: "medium", timeZone: "Asia/Dubai" });
+  if (!p.current) {
+    // The last period has ended and no new one has started: nothing is available, whatever its old balance was.
+    return <Card className="mb-4"><CardHeader><CardTitle>{t("allowanceTitle")}</CardTitle></CardHeader><CardContent className="space-y-2 text-sm">
+      <Badge tone="warning">{t("allowanceStatusEXPIRED")}</Badge>
+      <p role="status" className="text-muted-foreground">{t("allowanceExpired", { end: dateFmt.format(new Date(p.end.getTime() - 1)) })}</p>
+    </CardContent></Card>;
+  }
+  const tone = p.level >= 100 ? "bg-danger" : p.level >= 80 ? "bg-warning" : "bg-primary";
   return (
     <Card className="mb-4"><CardHeader><CardTitle>{t("allowanceTitle")}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">

@@ -24,6 +24,11 @@ export type OrgAiUsage = {
     start: Date;
     end: Date;
     status: "ACTIVE" | "PAUSED" | "CLOSED";
+    /**
+     * Whether the period covers now. A period that has ended without a successor admits nothing (requests are
+     * refused with NO_ALLOWANCE, as in reserveSpend), so its remaining balance is not available: availableMicroUsd is 0.
+     */
+    current: boolean;
     allocatedMicroUsd: number;
     committedMicroUsd: number;
     /** Requests in flight, counted at their worst case until they settle. */
@@ -42,11 +47,12 @@ export type OrgAiUsage = {
 
 const n = (v: unknown) => Number(v ?? 0);
 
-/** The billing period that covers now (or, if none does, the most recent one) with its ledger breakdown. */
+/** The billing period that covers now (or, if none does, the most recent one, with `current: false`) with its ledger breakdown. */
 export async function orgAiUsage(orgId: string): Promise<OrgAiUsage> {
   return withLedger(async (tx) => {
-    const [p] = await tx<{ id: string; start: Date; end: Date; status: "ACTIVE" | "PAUSED" | "CLOSED"; allocated: number; committed: number }[]>`
-      select id, period_start as start, period_end as "end", status, allocated_micro_usd::float8 as allocated, committed_micro_usd::float8 as committed
+    const [p] = await tx<{ id: string; start: Date; end: Date; status: "ACTIVE" | "PAUSED" | "CLOSED"; current: boolean; allocated: number; committed: number }[]>`
+      select id, period_start as start, period_end as "end", status, period_end > now() as current,
+        allocated_micro_usd::float8 as allocated, committed_micro_usd::float8 as committed
       from private.ai_budget_periods where organization_id = ${orgId}::uuid and period_start <= now()
       order by (period_end > now()) desc, period_start desc limit 1`;
     if (!p) return { period: null };
@@ -66,10 +72,10 @@ export async function orgAiUsage(orgId: string): Promise<OrgAiUsage> {
     const committed = n(p.committed);
     return {
       period: {
-        id: p.id, start: p.start, end: p.end, status: p.status,
+        id: p.id, start: p.start, end: p.end, status: p.status, current: p.current,
         allocatedMicroUsd: allocated, committedMicroUsd: committed,
         reservedMicroUsd: n(r?.reserved), settledMicroUsd: n(r?.settled), uncertainMicroUsd: n(r?.uncertain),
-        availableMicroUsd: Math.max(0, allocated - committed),
+        availableMicroUsd: p.current ? Math.max(0, allocated - committed) : 0,
         usedPercent: usedPercent(committed, allocated), level: usageLevel(committed, allocated),
         requests: { settled: n(r?.n_settled), uncertain: n(r?.n_uncertain), released: n(r?.n_released), inFlight: n(r?.n_reserved) },
         byKind: { response: n(r?.response), embedding: n(r?.embedding) },

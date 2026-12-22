@@ -69,7 +69,7 @@ async function main() {
       if (!u.period) console.log("No billing period: live AI requests for this organization are refused (NO_ALLOWANCE).");
       else {
         const p = u.period;
-        console.log({ period: p.id, start: p.start.toISOString(), end: p.end.toISOString(), status: p.status,
+        console.log({ period: p.id, start: p.start.toISOString(), end: p.end.toISOString(), status: p.status, current: p.current,
           allocated: formatMicroUsd(p.allocatedMicroUsd, 6), committed: formatMicroUsd(p.committedMicroUsd, 6), settled: formatMicroUsd(p.settledMicroUsd, 6),
           inFlight: formatMicroUsd(p.reservedMicroUsd, 6), uncertain: formatMicroUsd(p.uncertainMicroUsd, 6), available: formatMicroUsd(p.availableMicroUsd, 6),
           usedPercent: p.usedPercent, requests: p.requests, note: "Conservative estimates from the spend ledger, not the provider invoice." });

@@ -266,6 +266,46 @@ describe("limit management", () => {
   });
 });
 
+describe("Codex review on a7cd7b7", () => {
+  it("replays concurrent identical period openings instead of reporting an overlap", async () => {
+    const start = new Date("2027-04-01T00:00:00Z");
+    const end = new Date("2027-05-01T00:00:00Z");
+    const req = { orgId: crescent, start, end, allocationMicroUsd: 7_000_000, idempotencyKey: `open-race-${randomUUID()}`, actor };
+    // An 8-connection ledger pool, so the openings run in truly parallel transactions (as on separate instances).
+    const saved = globalThis.__clinicflowLedgerSql;
+    globalThis.__clinicflowLedgerSql = postgres(env().DATABASE_URL, { max: 8, prepare: false, onnotice: () => {}, transform: { undefined: null } });
+    let out: PromiseSettledResult<{ periodId: string; created: boolean }>[];
+    try {
+      out = await Promise.allSettled(Array.from({ length: 8 }, () => openBudgetPeriod(req)));
+    } finally {
+      await globalThis.__clinicflowLedgerSql?.end({ timeout: 5 });
+      globalThis.__clinicflowLedgerSql = saved;
+    }
+    expect(out.filter((o) => o.status === "rejected").map((o) => (o as PromiseRejectedResult).reason?.message)).toEqual([]);
+    const ok = out.map((o) => (o as PromiseFulfilledResult<{ periodId: string; created: boolean }>).value);
+    expect(ok.filter((o) => o.created)).toHaveLength(1);
+    expect(new Set(ok.map((o) => o.periodId)).size).toBe(1);
+    // A genuinely overlapping opening with another key is still a conflict.
+    await expect(openBudgetPeriod({ ...req, start: new Date("2027-04-15T00:00:00Z"), end: new Date("2027-06-01T00:00:00Z"), idempotencyKey: `open-${randomUUID()}` }))
+      .rejects.toMatchObject({ code: "CONFLICT", message: expect.stringContaining("overlapping") });
+  });
+
+  it("reports an ended period without a successor as not current with nothing available, matching the ledger's refusal", async () => {
+    process.env.LIVE_AI_ORGANIZATION_IDS = nova;
+    resetEnvCache();
+    const ended = await openBudgetPeriod({ orgId: nova, start: new Date(Date.now() - 31 * 86_400_000), end: new Date(Date.now() - 86_400_000),
+      allocationMicroUsd: 5_000_000, idempotencyKey: `open-ended-${randomUUID()}`, actor });
+    const u = await orgAiUsage(nova);
+    expect(u.period).toMatchObject({ id: ended.periodId, status: "ACTIVE", current: false, availableMicroUsd: 0 });
+    const c = paid(nova);
+    await expect(c).rejects.toEqual(refusal("NO_ALLOWANCE"));
+    expect(c.p.calls).toBe(0);
+    // A period that covers now is current, with its balance available.
+    const [pid] = await grantLiveAllowance([nova], 2_000_000);
+    expect((await orgAiUsage(nova)).period).toMatchObject({ id: pid, current: true, availableMicroUsd: 2_000_000 });
+  });
+});
+
 describe("accounting and reporting", () => {
   it("keeps failed, timed-out and usage-less requests distinct and charges uncertain ones to the clinic", async () => {
     const [pid] = await grantLiveAllowance([nova], 1_000_000);

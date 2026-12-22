@@ -8,7 +8,7 @@
     "allowanceTitle": "AI allowance — current billing period", "allowanceNone": "No AI allowance is set for this billing period. Live AI replies are paused and conversations are routed to staff.",
     "allowanceUsed": "{pct}% used", "allowanceRemaining": "{pct}% remaining", "allowancePeriod": "Billing period: {start} – {end}",
     "allowanceInFlight": "{n} requests in progress", "allowanceUncertain": "{n} requests with unconfirmed usage (counted at their maximum)",
-    "allowanceStatusACTIVE": "Active", "allowanceStatusPAUSED": "Paused by the platform", "allowanceStatusCLOSED": "Closed",
+    "allowanceStatusACTIVE": "Active", "allowanceStatusPAUSED": "Paused by the platform", "allowanceStatusCLOSED": "Closed", "allowanceStatusEXPIRED": "Ended", "allowanceExpired": "The last billing period ended on {end} and no new period has started. Live AI replies are paused and conversations are routed to staff until a new period begins.",
     "allowanceLevel80": "80% of the allowance is used.", "allowanceLevel90": "90% of the allowance is used. AI replies stop at 100%.", "allowanceLevel100": "The allowance is used up. AI replies are paused and conversations are routed to staff until it is renewed or increased.",
     "allowanceNote": "Conservative estimate from this platform's AI usage ledger, updated with every AI request. It is not an invoice.", "allowanceUnavailable": "AI allowance information is temporarily unavailable.",
     "limitGLOBAL_CAP": "The platform's daily AI safety limit has been reached; the conversation was routed to staff.", "limitPLATFORM_PAUSED": "AI replies are temporarily paused by the platform.",

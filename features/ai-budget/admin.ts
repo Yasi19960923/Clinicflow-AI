@@ -71,12 +71,14 @@ export async function openBudgetPeriod(input: { orgId: string; start: Date; end:
       return { periodId: p!.id, created: true };
     });
   } catch (err) {
-    if (pgErrorCode(err) === PG.EXCLUSION_VIOLATION) throw new AppError("CONFLICT", "This organization already has a billing period overlapping those dates.");
-    if (pgErrorCode(err) === PG.UNIQUE_VIOLATION) {
-      // A concurrent request with the same key committed first: return its result only if it is the same change.
+    const code = pgErrorCode(err);
+    if (code === PG.EXCLUSION_VIOLATION || code === PG.UNIQUE_VIOLATION) {
+      // A concurrent request with the same key may have committed first. Its identical period then trips the
+      // no-overlap constraint (or the key's unique index) here: that is a replay, not a conflict.
       const prior = await withLedger((tx) => existingAdjustment(tx, input.idempotencyKey));
       if (prior && sameOpening(prior, input)) return { periodId: prior.period, created: false };
-      throw new AppError("CONFLICT", "This idempotency key was already used for a different change.");
+      if (prior || code === PG.UNIQUE_VIOLATION) throw new AppError("CONFLICT", "This idempotency key was already used for a different change.");
+      throw new AppError("CONFLICT", "This organization already has a billing period overlapping those dates.");
     }
     throw err;
   }
